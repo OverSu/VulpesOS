@@ -32,26 +32,27 @@ Updates by date and platform. Within each group: Add, Change, Fix, Note, Test. E
 
 ## 27/10/2026: 2.7-preview.23 — built, not published
 
-### All Platforms
+![APK built · not published](https://img.shields.io/badge/APK%20built%20%C2%B7%20not%20published-334155?style=flat-square)
 
-- [Fix][Home] End-of-page spacing, icon editing and web pinning improved.
-- [Fix][Keyboard] Hiding on focus changes and first-tap search input corrected.
-- [Fix][Settings] Selectors, shortcuts, permissions and battery estimates improved.
-- [Fix][Marketplace] Catalogue return restored; unsupported privileged apps now show a clear message.
-- [Fix][Camera] Photo/video switching and viewfinder recovery improved; hardware qualification remains.
-- [Fix][System] Gaia screenshots added and shutdown animation no longer has an overlaid logo.
+### ![All Platforms](https://img.shields.io/badge/All%20Platforms-2563EB?style=flat-square)
 
-### Android / APK
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Home](https://img.shields.io/badge/Home-475569?style=flat-square) : End-of-page spacing, icon editing and web pinning improved.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Keyboard](https://img.shields.io/badge/Keyboard-475569?style=flat-square) : Hiding on focus changes and first-tap search input corrected.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Settings](https://img.shields.io/badge/Settings-475569?style=flat-square) : Selectors, shortcuts, permissions and battery estimates improved.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) : Catalogue return restored; unsupported privileged apps now show a clear message.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Camera](https://img.shields.io/badge/Camera-475569?style=flat-square) : Photo/video switching and viewfinder recovery improved; hardware qualification remains.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![System](https://img.shields.io/badge/System-475569?style=flat-square) : Gaia screenshots added and shutdown animation no longer has an overlaid logo.
 
-- [Test][Installation] APK installed and launched on Android 16 (API 36); Gaia reached its lock screen. Unlocking and app flows remain to be qualified.
+### ![Android / APK](https://img.shields.io/badge/Android%20%2F%20APK-2563EB?style=flat-square)
 
-### Pixel 3a / Sargo
+- ![Test](https://img.shields.io/badge/Test-6B7280?style=flat-square) ![Installation](https://img.shields.io/badge/Installation-475569?style=flat-square) : APK installed and launched on Android 16 (API 36); Gaia reached its lock screen. Unlocking and app flows remain to be qualified.
 
-- [Change][Startup] Boot waits and checks reduced; battery standby qualification remains in progress.
-- [Note][Testing] System image and RAM boot built and verified; transfer to the Pixel awaits reconnection.
+### ![Pixel 3a / Sargo](https://img.shields.io/badge/Pixel%203a%20%2F%20Sargo-2563EB?style=flat-square)
 
+- ![Change](https://img.shields.io/badge/Change-64748B?style=flat-square) ![Startup](https://img.shields.io/badge/Startup-475569?style=flat-square) : Boot waits and checks reduced; battery standby qualification remains in progress.
+- ![Note](https://img.shields.io/badge/Note-6B7280?style=flat-square) ![Testing](https://img.shields.io/badge/Testing-475569?style=flat-square) : System image and RAM boot built and verified; transfer to the Pixel awaits reconnection.
 
-**Limitations :** Nothing was published to Forgejo; reconnect the Pixel for RAM-boot qualification.
+**Limitations:** Nothing was published to Forgejo; reconnect the Pixel for RAM-boot qualification.
 
 <a id="2.7-preview.22"></a>
 

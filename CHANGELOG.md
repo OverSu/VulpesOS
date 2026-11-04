@@ -32,24 +32,25 @@ Les nouveautés, par date et par plateforme. Dans chaque groupe : Add, Change, F
 
 ## 27/10/2026 : 2.7-preview.23 — construite, non publiée
 
-### Toutes les plateformes
+![APK construit · non publié](https://img.shields.io/badge/APK%20construit%20%C2%B7%20non%20publi%C3%A9-334155?style=flat-square)
 
-- [Fix][Accueil] Espacement de fin de page, édition des icônes et épinglage web repris.
-- [Fix][Clavier] Masquage au changement de focus et premier appui sur la recherche corrigés.
-- [Fix][Paramètres] Sélecteurs, raccourcis, permissions et estimation batterie améliorés.
-- [Fix][Marketplace] Retour catalogue restauré; les applications privilégiées non prises en charge sont signalées clairement.
-- [Fix][Caméra] Cycle photo/vidéo et reprise du viseur fiabilisés; qualification matérielle encore requise.
-- [Fix][Système] Capture d’écran Gaia et animation d’arrêt sans logo superposé.
+### ![Toutes les plateformes](https://img.shields.io/badge/Toutes%20les%20plateformes-2563EB?style=flat-square)
 
-### Android / APK
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Accueil](https://img.shields.io/badge/Accueil-475569?style=flat-square) : Espacement de fin de page, édition des icônes et épinglage web repris.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Clavier](https://img.shields.io/badge/Clavier-475569?style=flat-square) : Masquage au changement de focus et premier appui sur la recherche corrigés.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Paramètres](https://img.shields.io/badge/Param%C3%A8tres-475569?style=flat-square) : Sélecteurs, raccourcis, permissions et estimation batterie améliorés.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) : Retour catalogue restauré; les applications privilégiées non prises en charge sont signalées clairement.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Caméra](https://img.shields.io/badge/Cam%C3%A9ra-475569?style=flat-square) : Cycle photo/vidéo et reprise du viseur fiabilisés; qualification matérielle encore requise.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Système](https://img.shields.io/badge/Syst%C3%A8me-475569?style=flat-square) : Capture d’écran Gaia et animation d’arrêt sans logo superposé.
 
-- [Test][Installation] APK installée et lancée sur Android 16 (API 36); Gaia a affiché son écran de verrouillage. Déverrouillage et parcours des apps restent à qualifier.
+### ![Android / APK](https://img.shields.io/badge/Android%20%2F%20APK-2563EB?style=flat-square)
 
-### Pixel 3a / Sargo
+- ![Test](https://img.shields.io/badge/Test-6B7280?style=flat-square) ![Installation](https://img.shields.io/badge/Installation-475569?style=flat-square) : APK installée et lancée sur Android 16 (API 36); Gaia a affiché son écran de verrouillage. Déverrouillage et parcours des apps restent à qualifier.
 
-- [Change][Démarrage] Temps d’attente et vérifications au boot réduits; qualification batterie en veille toujours en cours.
-- [Note][Essais] Image système et boot RAM construits et vérifiés; transfert au Pixel en attente de sa reconnexion.
+### ![Pixel 3a / Sargo](https://img.shields.io/badge/Pixel%203a%20%2F%20Sargo-2563EB?style=flat-square)
 
+- ![Change](https://img.shields.io/badge/Change-64748B?style=flat-square) ![Démarrage](https://img.shields.io/badge/D%C3%A9marrage-475569?style=flat-square) : Temps d’attente et vérifications au boot réduits; qualification batterie en veille toujours en cours.
+- ![Note](https://img.shields.io/badge/Note-6B7280?style=flat-square) ![Essais](https://img.shields.io/badge/Essais-475569?style=flat-square) : Image système et boot RAM construits et vérifiés; transfert au Pixel en attente de sa reconnexion.
 
 **Limites :** Aucun changement Forgejo publié; le Pixel doit être reconnecté pour le démarrage de qualification.
 
