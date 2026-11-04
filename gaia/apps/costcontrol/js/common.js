@@ -142,6 +142,11 @@ var Common = {
   },
 
   closeApplication: function() {
+    if (window.VulpesCompat) {
+      return window.VulpesCompat.call('apps.close', {}).catch(function(error) {
+        console.error('Unable to close Usage:', error);
+      });
+    }
     return setTimeout(function _close() {
       debug('Closing.');
       window.close();

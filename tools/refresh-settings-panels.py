@@ -18,6 +18,8 @@ modules = [
     ('modules/date_time', 'js/modules/date_time.js'),
     ('panels/downloads/download_api_manager', 'js/panels/downloads/panel.js'),
     ('panels/help/support', 'js/panels/help/panel.js'),
+    ('panels/app_permissions_list/app_permissions_list',
+     'js/panels/app_permissions_list/panel.js'),
 ]
 names=list(dict.fromkeys(name for name,relative in modules))
 base=ROOT/'assets/webapps/settings.gaiamobile.org'

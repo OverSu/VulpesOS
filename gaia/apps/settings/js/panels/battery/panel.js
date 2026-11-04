@@ -31,6 +31,8 @@ define(function(require) {
         }
       } else if (time !== Infinity && time === 0) {
         l10nAttrs.id = 'battery-' + type + '-complete';
+      } else {
+        l10nAttrs.id = 'battery-' + type + '-unavailable';
       }
 
       return l10nAttrs;

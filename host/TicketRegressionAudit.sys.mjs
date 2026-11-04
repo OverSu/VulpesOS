@@ -13,7 +13,7 @@ export async function auditTickets({win,evaluate,wait,tap,sleep,root}) {
     await sleep(600);
   };
   win.focus();win.document.getElementById('system').focus();
-  await step('unlock',()=>ev('system','ScreenManager.turnScreenOn(true);if(Service.query("locked"))await Service.request("unlock",{forcibly:true});return true;'));
+  await step('unlock',()=>ev('system','ScreenManager.turnScreenOn(true);if(Service.query("locked"))lockScreen.unlock(true);return !Service.query("locked");'));
   await step('cameraOpen',async()=>{
     await launch('camera');
     await wait('camera','return !!app.camera.mozCamera && !app.camera.isBusy;',15000);

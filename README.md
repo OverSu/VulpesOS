@@ -4,7 +4,7 @@
 <p align="center">Firefox OS fork · Open source</p>
 
 <p align="center">
-<a href="https://nnsprod.com/git/oversu/VulpesOS/releases"><img src="https://img.shields.io/badge/Vulpes-2.7%20Preview%2022-0755be?style=flat-square" alt="Vulpes: 2.7 Preview 22"></a>
+<a href="https://nnsprod.com/git/oversu/VulpesOS/releases"><img src="https://img.shields.io/badge/Vulpes-2.7%20Preview%2024-0755be?style=flat-square" alt="Vulpes: 2.7 Preview 24"></a>
 <img src="https://img.shields.io/badge/Gaia-2.7-0755be?style=flat-square" alt="Gaia: 2.7">
 <img src="https://img.shields.io/badge/Gecko-156.0.1-0099cc?style=flat-square" alt="Gecko: 156.0.1">
 <img src="https://img.shields.io/badge/Tundra-0.1.0-0099cc?style=flat-square" alt="Tundra: 0.1.0">
@@ -38,11 +38,9 @@ I’m OverSu, and I develop Vulpes mostly on my own, with help from people who t
 
 On the Pixel 3a, **Tundra boots Gecko and Gaia directly** and provides access to the hardware. Droidian was used as a testing environment early in development. It is not included in Vulpes OS, and Tundra is not based on it.
 
-### Preview 22 · 22 October 2026
+### Preview 24 · released
 
-[Download the Preview 22 APK](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.22). Shared Gaia fixes cover browser sharing and web input; PC checks passed. The release also includes the current Tundra/Nokia sources. Android 11 emulator installation and upgrade passed; physical Android devices still need qualification. The Nokia T9 keyboard also needs physical qualification.
-
-An experimental Pixel 3a (Sargo) image is attached to Preview 22. It was flashed, but boot is not yet qualified. **Flashing erases all data in `userdata`, including the existing OS, files, apps and settings. Back up first.** See the [release](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.22) and [changelog](CHANGELOG.en.md) for details.
+Preview 24 includes the Desktop source, APK and an experimental Pixel 3a image. Boot is not qualified; installation fully erases `userdata`. Read the [changelog](CHANGELOG.en.md) and the [release warnings](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.24) before installing.
 
 Desktop/Sargo use Gecko **156.0.1**; Android uses GeckoView **156.0**. Android 8 / API 26 minimum is declared. The APK is a signed development build with debugging available through authorized ADB.
 ### Linux

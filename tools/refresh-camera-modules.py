@@ -7,7 +7,18 @@ TARGET=ROOT/'overrides/camera.gaiamobile.org/js/main.js'
 dcf=ROOT/'overrides/camera.gaiamobile.org/js/lib/dcf.js'
 dcf.parent.mkdir(parents=True,exist_ok=True)
 dcf.write_text((ROOT/'gaia/apps/camera/js/lib/dcf.js').read_text())
-for name in ['lib/storage','controllers/storage','controllers/activity']:
+for name in [
+    'app',
+    'lib/camera/camera',
+    'lib/storage',
+    'controllers/activity',
+    'controllers/battery',
+    'controllers/overlay',
+    'controllers/settings',
+    'controllers/storage',
+    'controllers/viewfinder',
+    'views/viewfinder',
+]:
     source=(ROOT/'gaia/apps/camera/js'/f'{name}.js').read_text()
     deps=list(dict.fromkeys(re.findall(r"require\(['\"]([^'\"]+)['\"]\)",source)))
     source=source.replace('define(function(require, exports, module)', 'define('+json.dumps(name)+','+json.dumps(['require','exports','module',*deps])+',function(require, exports, module)',1)

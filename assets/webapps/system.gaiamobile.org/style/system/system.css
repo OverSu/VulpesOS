@@ -88,17 +88,17 @@ textarea,
 
 #poweroff-ring-1 {
   top: 25%;
-  background-color: #e66600;
+  background-color: #36a9e8;
 }
 
 #poweroff-ring-2 {
   top: 50%;
-  background-color: #dc4e00;
+  background-color: #218bd1;
 }
 
 #poweroff-ring-3 {
   top: 75%;
-  background-color: #d24500;
+  background-color: #1473b8;
 }
 
 .poweroff-ring > span {

@@ -265,7 +265,8 @@
       // until it works. It may fail at the moment the screenchange
       // event has been fired, so we may need to try it several times.
       var tryLockOrientation = () => {
-        if (screen.mozLockOrientation('portrait-primary')) {
+        // Allow the lock screen to follow the physical display orientation.
+        if (screen.mozLockOrientation('any')) {
           if (!this.orientationLockID) {
             throw new Error('No orientation ID. This function should only' +
                 'be invoked as a interval callback');

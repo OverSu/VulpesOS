@@ -1,0 +1,17 @@
+{
+  "schema": 2,
+  "device": "/dev/mmcblk0p72",
+  "table": "direct",
+  "size": "53648801280",
+  "blkid": "/dev/mmcblk0p72: UUID=\"fed927a8-c694-4c9b-a8ec-48ad5a71139b\" TYPE=\"ext4\" PARTLABEL=\"userdata\" PARTUUID=\"dc37ac3d-ddc2-4350-a86d-5adaf76fcd78\"",
+  "partitionLabel": "userdata",
+  "filesystem": "ext4",
+  "storage": "raw-userdata-ext4",
+  "filesystemUuid": "fed927a8-c694-4c9b-a8ec-48ad5a71139b",
+  "backingDevice": "259:40",
+  "firstMiBSha256": "dc8f304baa35a09f82fdc4caa862b3dd71edfe05da34279c7a2d78cadb88cf4b",
+  "activeSlot": "a",
+  "serialSha256": "8c024ab1ad147c85b56ae800d741120291d1e5aaf97b81f6a935c0294845f6fe",
+  "observed": "2026-10-27T22:xxZ via temporary rescue; read-only block inspection",
+  "observedAt": "2026-10-27T22:xx:xxZ (temporary rescue; block reads only)"
+}

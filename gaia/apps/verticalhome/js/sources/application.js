@@ -253,9 +253,15 @@
         }
       };
 
+      // The Browser artwork changed with Vulpes branding. Don't keep its
+      // decorated icon from an older homescreen database; let mozApps return
+      // the manifest icon at the current grid's best available resolution.
+      var isVulpesBrowser = /^(?:app:\/\/search\.gaiamobile\.org|http:\/\/search\.localhost(?::\d+)?)\/manifest\.webapp$/
+        .test(entry.manifestURL);
+
       return new GaiaGrid.Mozapp(app, entry.entryPoint, {
         // cached decorated icon blob to load faster
-        decoratedIconBlob: entry.decoratedIconBlob
+        decoratedIconBlob: isVulpesBrowser ? null : entry.decoratedIconBlob
       });
     },
 

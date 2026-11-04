@@ -4,7 +4,7 @@
 <p align="center">Firefox OS fork · Open source</p>
 
 <p align="center">
-<a href="https://nnsprod.com/git/oversu/VulpesOS/releases"><img src="https://img.shields.io/badge/Vulpes-2.7%20Preview%2022-0755be?style=flat-square" alt="Vulpes : 2.7 Preview 22"></a>
+<a href="https://nnsprod.com/git/oversu/VulpesOS/releases"><img src="https://img.shields.io/badge/Vulpes-2.7%20Preview%2024-0755be?style=flat-square" alt="Vulpes : 2.7 Preview 24"></a>
 <img src="https://img.shields.io/badge/Gaia-2.7-0755be?style=flat-square" alt="Gaia: 2.7">
 <img src="https://img.shields.io/badge/Gecko-156.0.1-0099cc?style=flat-square" alt="Gecko: 156.0.1">
 <img src="https://img.shields.io/badge/Tundra-0.1.0-0099cc?style=flat-square" alt="Tundra: 0.1.0">
@@ -38,11 +38,9 @@ Je développe Vulpes principalement seul, sous le nom d’OverSu, avec l’aide 
 
 Sur Pixel 3a, **Tundra démarre directement Gecko et Gaia** et assure leur accès au matériel. Droidian a servi d’environnement de test au début du projet : il n’est pas inclus dans Vulpes OS et Tundra ne repose pas dessus.
 
-### Preview 22 · 22 octobre 2026
+### Preview 24 · publiée
 
-[Télécharger l’APK Preview 22](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.22). Les corrections Gaia concernent le partage du navigateur et la saisie web ; les contrôles PC ont réussi. La release comprend aussi les sources Tundra/Nokia actuelles. L’installation et la mise à jour ont réussi sur émulateur Android 11 ; les téléphones Android réels restent à qualifier. Le clavier T9 du Nokia demande aussi un essai physique.
-
-Une image expérimentale pour le Pixel 3a (Sargo) est jointe à la Preview 22. Elle a été flashée, mais son démarrage n’est pas encore qualifié. **Le flash efface toutes les données de `userdata`, y compris l’ancien système, les fichiers, applications et réglages. Sauvegardez avant l’installation.** Consultez la [release](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.22) et le [changelog](CHANGELOG.md).
+La Preview 24 réunit les sources Desktop, l’APK et une image expérimentale pour Pixel 3a. Le démarrage de cette image n’est pas qualifié; son installation efface entièrement `userdata`. Consultez le [changelog](CHANGELOG.md) et les avertissements de la [release](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.24) avant toute installation.
 
 PC/Sargo utilisent Gecko **156.0.1** ; Android utilise GeckoView **156.0**. Android 8 / API 26 minimum est déclaré. L’APK est un build de développement signé, avec débogage via ADB autorisé.
 ### Linux

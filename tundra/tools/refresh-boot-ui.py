@@ -17,6 +17,7 @@ import io
 import tarfile
 from ramdisk_reference import read_newc
 from shared_ui import build_payload, compress_archive
+from kernel_cmdline import vulpes_cmdline
 from tundra import ROOT, checked_source, cpio, digest, save
 
 
@@ -46,6 +47,8 @@ def main():
         options=shlex.split(text);fields=dict(zip(options[::2],options[1::2]))
         if fields['--header_version']!='0' or digest(temp/'base/kernel')!=build['kernelSha256']:
             raise ValueError('Unexpected boot format or kernel')
+        source_cmdline=fields['--cmdline']
+        fields['--cmdline'],removed_kernel_parameters=vulpes_cmdline(source_cmdline)
         original=read_newc((temp/'base/ramdisk').read_bytes())
         if 'shared-ui.tar' not in original or 'standalone-mount.sh' not in original:
             raise ValueError('Missing standalone UI overlay')
@@ -112,12 +115,13 @@ def main():
     for name in hashes:
         target=out/'sources'/name;target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copy2(ROOT.parent/name,target)
-    for path in (Path(__file__).resolve(),ROOT/'tools/shared_ui.py',*native_sources.values(),*([ROOT/'runtime/prepare-native.py'] if args.settings_adapters else [])):
+    for path in (Path(__file__).resolve(),ROOT/'tools/kernel_cmdline.py',ROOT/'tools/shared_ui.py',*native_sources.values(),*([ROOT/'runtime/prepare-native.py'] if args.settings_adapters else [])):
         target=out/'sources'/path.relative_to(ROOT.parent)
         target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(path,target)
         build['sources'][str(path.relative_to(ROOT))]=digest(path)
     shutil.copy2(base/'client-key',out/'client-key')
     build.update(image='boot.img',imageSha256=digest(out/'boot.img'),ramdiskSha256=digest(ramdisk),
+                 removedKernelParameters=removed_kernel_parameters,
                  sharedUiHashes=hashes,builtAtUnix=int(time.time()),flashReady=False,
                  baseImageSha256=args.expected_sha256,uiOnlyRefresh=not args.settings_adapters,changedRamdiskEntries=changed,
                  scope='Private RAM Settings update; kernel and storage configuration preserved')

@@ -50,8 +50,8 @@ for path in (ROOT/'assets').iterdir():
     if path.is_file():os.chown(path,2000,2000)
 
 
-def unprivileged():
-    Path('/proc/self/oom_score_adj').write_text('800')
+def unprivileged(oom_score=800):
+    Path('/proc/self/oom_score_adj').write_text(str(oom_score))
     # Android's paranoid-network kernel requires inet even for private loopback.
     os.setgroups([3003])
     os.setgid(2000)
@@ -64,15 +64,15 @@ env.update(HOME='/work',TMPDIR='/tmp',DISPLAY=':0',MOZ_ENABLE_WAYLAND='0',
     VULPES_FULLSCREEN='1',VULPES_KEYPAD='1',VULPES_NATIVE_TOUCH='1',
     VULPES_DEVICE='beatles',VULPES_TUNDRA_STATUS='1',
     MOZ_CRASHREPORTER_DISABLE='1',FONTCONFIG_PATH='/etc/fonts')
-duration=1780 if os.environ.get("VULPES_TRIAL_MANUAL")=="1" else 160
+duration=1780 if os.environ.get("VULPES_TRIAL_MANUAL")=="1" else 220
 processes=[]
 handles=[]
 try:
-    def start(command,log,drop=False):
+    def start(command,log,drop=False,oom_score=800):
         path=Path('/work/'+log)
         output=path.open('w');os.chmod(path,0o644);handles.append(output)
         proc=subprocess.Popen(command,env=env,stdout=output,stderr=subprocess.STDOUT,
-                              preexec_fn=unprivileged if drop else None)
+                              preexec_fn=(lambda: unprivileged(oom_score)) if drop else None)
         processes.append(proc)
         return proc
     xorg=start(['/usr/lib/xorg/Xorg',':0','vt1','-config','/etc/X11/xorg.conf',
@@ -101,7 +101,7 @@ try:
             with socket.create_connection(('127.0.0.1',8765),timeout=.2):break
         except OSError:time.sleep(.1)
     gecko=start(['/opt/firefox/firefox','-no-remote','-purgecaches','-profile',str(PROFILE),
-        '-chrome','chrome://vulpes/content/shell.xhtml'],'gecko.log',True)
+        '-chrome','chrome://vulpes/content/shell.xhtml'],'gecko.log',True,oom_score=200)
     begin=time.monotonic()
     last_key_sequence=0
     last_memory_sample=0

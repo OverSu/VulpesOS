@@ -1,6 +1,7 @@
 export function isGaiaActivity(source) {
   return source?.name === 'pick' || source?.name === 'share' ||
     (source?.name === 'moz_configure_window' && source.data?.target === 'device') ||
+    (source?.name === 'configure' && source.data?.target === 'device') ||
     (source?.name === 'configure' && source.data?.target === 'ringtone') ||
     (source?.name === 'dial' && source.data?.type === 'webtelephony/number') ||
     (source?.name === 'new' && source.data?.type === 'websms/sms') ||
@@ -33,6 +34,7 @@ export class Activities {
       else if (types.some(t=>typeof t==='string' && t.startsWith('audio/'))) id='music';
       else if (types.some(t=>typeof t==='string' && t.startsWith('video/'))) id='video';
     } else if (name === 'configure' && source.data?.target === 'ringtone') id='ringtones';
+    else if (name === 'configure' && source.data?.target === 'device') id='settings';
     else if (name === 'dial' && types.includes('webtelephony/number')) id='communications';
     else if (name === 'new' && types.includes('websms/sms')) id='sms';
     else if (['new','update','open'].includes(name) && types.includes('webcontacts/contact')) id='communications';

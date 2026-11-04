@@ -4,9 +4,58 @@
 
 Updates by date and platform. Within each group: Add, Change, Fix, Note, Test. Entries describe the state at their date; a fix in development requires an updated installed version.
 
+<a id="2.7-preview.24"></a>
+
+## 04/11/2026: 2.7-preview.24
+
+![Published · experimental Sargo image](https://img.shields.io/badge/Release-experimental-334155?style=flat-square)
+
+### ![All Platforms](https://img.shields.io/badge/All%20Platforms-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![System](https://img.shields.io/badge/System-475569?style=flat-square) : Gaia shutdown animation now shows three blue rings without a background logo.
+
+### ![Android / APK](https://img.shields.io/badge/Android%20%2F%20APK-2563EB?style=flat-square)
+
+- ![Add](https://img.shields.io/badge/Add-487768?style=flat-square) ![Preview](https://img.shields.io/badge/Preview-475569?style=flat-square) : Preview 24 APK.
+
+### ![Desktop](https://img.shields.io/badge/Desktop-2563EB?style=flat-square)
+
+- ![Change](https://img.shields.io/badge/Change-64748B?style=flat-square) ![Source](https://img.shields.io/badge/Source-475569?style=flat-square) : Desktop and Gaia source published in the repository; launch with `./run.sh`.
+
+### ![Pixel 3a / Sargo](https://img.shields.io/badge/Pixel%203a%20%2F%20Sargo-2563EB?style=flat-square)
+
+- ![Add](https://img.shields.io/badge/Add-487768?style=flat-square) ![Experimental image](https://img.shields.io/badge/Experimental%20image-475569?style=flat-square) : Native package available. Flashing fully erases `userdata`; boot is not qualified.
+
+[Release](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.24)
+
+<a id="2.7-preview.23"></a>
+
+## 27/10/2026: 2.7-preview.23 — built, not published
+
+### All Platforms
+
+- [Fix][Home] End-of-page spacing, icon editing and web pinning improved.
+- [Fix][Keyboard] Hiding on focus changes and first-tap search input corrected.
+- [Fix][Settings] Selectors, shortcuts, permissions and battery estimates improved.
+- [Fix][Marketplace] Catalogue return restored; unsupported privileged apps now show a clear message.
+- [Fix][Camera] Photo/video switching and viewfinder recovery improved; hardware qualification remains.
+- [Fix][System] Gaia screenshots added and shutdown animation no longer has an overlaid logo.
+
+### Android / APK
+
+- [Test][Installation] APK installed and launched on Android 16 (API 36); Gaia reached its lock screen. Unlocking and app flows remain to be qualified.
+
+### Pixel 3a / Sargo
+
+- [Change][Startup] Boot waits and checks reduced; battery standby qualification remains in progress.
+- [Note][Testing] System image and RAM boot built and verified; transfer to the Pixel awaits reconnection.
+
+
+**Limitations :** Nothing was published to Forgejo; reconnect the Pixel for RAM-boot qualification.
+
 <a id="2.7-preview.22"></a>
 
-## 22/10/2026 : 2.7-preview.22
+## 23/10/2026 : 2.7-preview.22
 
 ![Published](https://img.shields.io/badge/Published-334155?style=flat-square)
 
@@ -33,7 +82,20 @@ Updates by date and platform. Within each group: Add, Change, Fix, Note, Test. E
 
 ### ![Pixel 3a / Sargo](https://img.shields.io/badge/Pixel%203a%20%2F%20Sargo-2563EB?style=flat-square)
 
-- ![Note](https://img.shields.io/badge/Note-6B7280?style=flat-square) ![Native image](https://img.shields.io/badge/Native%20image-475569?style=flat-square) : This release does not include a new Pixel image. Preview 21 remains the latest published image; this Preview's changes are not installed on the phone.
+- ![Add](https://img.shields.io/badge/Add-487768?style=flat-square) ![Native image](https://img.shields.io/badge/Native%20image-475569?style=flat-square) : Experimental Preview 22 package for Pixel 3a Sargo added to this release. Fastboot wrote the planned partitions and rebooted the phone; Gaia startup is not yet confirmed.
+- ![Note](https://img.shields.io/badge/Note-6B7280?style=flat-square) ![Data wipe](https://img.shields.io/badge/Data%20wipe-475569?style=flat-square) : Flashing completely erases `userdata`, including the old OS, files, apps and settings. Back up before installation.
+
+<a id="development-2026-10-26-sargo-startup"></a>
+
+## 26/10/2026 : Sargo startup and battery life — in development
+
+### ![Tundra / Pixel 3a](https://img.shields.io/badge/Tundra%20%2F%20Pixel%203a-2563EB?style=flat-square)
+
+- ![Change](https://img.shields.io/badge/Change-64748B?style=flat-square) ![Startup](https://img.shields.io/badge/Startup-475569?style=flat-square) : Boot no longer rereads the 3 GiB system image to calculate SHA-256. Provenance remains checked during preparation; boot checks file type and size before mounting read-only. The HAL wait is capped at 8 seconds.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Battery life](https://img.shields.io/badge/Battery%20life-475569?style=flat-square) : Tundra waits for HAL initialization to finish, then enables Qualcomm low-power states. RAM boot v23 confirms `sleep_disabled=N`; CPU0 spent 3.6–4.0 seconds in C3 over 5.2-second samples.
+- ![Change](https://img.shields.io/badge/Change-64748?style=flat-square) ![Display](https://img.shields.io/badge/Display-475569?style=flat-square) : Gaia startup no longer waits for the network login barrier.
+- ![Test](https://img.shields.io/badge/Test-6B7280?style=flat-square) ![Screen off](https://img.shields.io/badge/Screen%20off-475569?style=flat-square) : With the backlight off in RAM, `Isolated Web Co` still used 21%, `crtc_commit` 13% and Firefox 10% of one core. Battery was 29.5 °C and CPU around 38 °C; the phone was plugged in, so discharge rate was not measured.
+- ![Note](https://img.shields.io/badge/Note-6B7280?style=flat-square) ![Qualification](https://img.shields.io/badge/Qualification-475569?style=flat-square) : Private v23 image booted in RAM without partition writes. Gaia process profiling and a longer unplugged measurement remain.
 
 <a id="development-2026-10-20-web-nokia"></a>
 

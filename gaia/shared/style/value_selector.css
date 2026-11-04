@@ -54,7 +54,7 @@
   position: relative;
   font-weight: 300;
   font-size: 2.2rem;
-  line-height: 3.9rem;
+  line-height: normal;
   color: #fff;
   transition: background-color 0.2s ease;
 }
@@ -81,8 +81,10 @@ html[dir="rtl"] [role="dialog"][data-type="value-selector"] [role="listbox"] li 
 
 [role="dialog"][data-type="value-selector"] [role="listbox"] li label span {
   display: block;
-  padding: 1rem 1.5rem;
-  line-height: 4rem;
+  box-sizing: border-box;
+  min-height: 5.2rem;
+  padding: 1.2rem 1.5rem;
+  line-height: 2.8rem;
   word-wrap: break-word;
 }
 

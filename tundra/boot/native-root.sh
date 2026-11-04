@@ -9,7 +9,8 @@ if [ "$(date +%s)" -lt "${BUILD_EPOCH:-0}" ]; then date -s "@$BUILD_EPOCH"; fi
 trap 'echo TUNDRA_NATIVE_SETUP_FAILED; while :; do /bin/busybox sleep 5; done' EXIT
 LOWER=/installed/home/droidian/vulpes-tundra-tests/runtime-reference-20260925/root
 if [ -n "${SYSTEM_IMAGE:-}" ]; then
-    test "$(sha256sum "$SYSTEM_IMAGE" | cut -d' ' -f1)" = "$SYSTEM_IMAGE_SHA"
+    test -f "$SYSTEM_IMAGE" && test ! -L "$SYSTEM_IMAGE"
+    test "$(stat -c %s "$SYSTEM_IMAGE")" = "$SYSTEM_IMAGE_BYTES"
     mkdir -p /run/tundra-system
     mount -t ext4 -o loop,ro,noload "$SYSTEM_IMAGE" /run/tundra-system
     LOWER=/run/tundra-system

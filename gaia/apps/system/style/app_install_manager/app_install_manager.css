@@ -70,7 +70,7 @@
   text-overflow: ellipsis;
 }
 #app-install-dialog p {
-  font-size: 1.6rem;
+  font-size: 1.4rem;
   font-weight: 400;
   line-height: normal;
   border-top: none;
@@ -79,7 +79,7 @@
   margin-top: 0;
 }
 #app-install-dialog span {
-  font-size: 1.6rem;
+  font-size: 1.4rem;
   font-weight: 400;
   line-height: normal;
   color: inherit;

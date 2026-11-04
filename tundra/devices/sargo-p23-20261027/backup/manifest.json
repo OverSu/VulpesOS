@@ -1,0 +1,42 @@
+{
+  "recordedAt": "2026-09-24T18:33:08.938157+00:00",
+  "device": "sargo",
+  "rawPartitions": true,
+  "restorationTested": false,
+  "scope": "Boot, DTBO and vbmeta only; excludes userdata, vendor and system",
+  "files": {
+    "boot_a.img": {
+      "source": "/dev/mmcblk0p13",
+      "bytes": 67108864,
+      "sha256": "df961004d4d455f62635c080a3f2543cdf893a683626a0fb4da9104f69f70699"
+    },
+    "boot_b.img": {
+      "source": "/dev/mmcblk0p14",
+      "bytes": 67108864,
+      "sha256": "da4a4ba50191ed6fba8dda50c155c53e21c973ccf504f0a9aff0e2acffc48350"
+    },
+    "dtbo_a.img": {
+      "source": "/dev/mmcblk0p44",
+      "bytes": 8417280,
+      "sha256": "0e43a57d6423e8d24cd944fcad0939ed81160e847a6d4203e2f7c16a86d69c03"
+    },
+    "dtbo_b.img": {
+      "source": "/dev/mmcblk0p45",
+      "bytes": 8417280,
+      "sha256": "2453dbdb75d8e67e47ac531dc7a0b2cb36f00710b824e5d86019523f8d92cfe9"
+    },
+    "vbmeta_a.img": {
+      "source": "/dev/mmcblk0p63",
+      "bytes": 65536,
+      "sha256": "add7e48f84f3e98061f33aabb4cc678b6a631af66834f0fae579324b7acc681a"
+    },
+    "vbmeta_b.img": {
+      "source": "/dev/mmcblk0p64",
+      "bytes": 65536,
+      "sha256": "3e168134406526bc068e8f401231ce53b96f49ddf5a400a0a3ec25e118186cf2"
+    }
+  },
+  "serialSha256": "8c024ab1ad147c85b56ae800d741120291d1e5aaf97b81f6a935c0294845f6fe",
+  "activeSlot": "a",
+  "qualificationSha256": "e9ad84d2659114786b409eb27b6fba9c71bf6e5580252cd7297425500235face"
+}

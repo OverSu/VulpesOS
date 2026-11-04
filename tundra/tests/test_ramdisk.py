@@ -113,11 +113,12 @@ on boot
                     self.assertIn(line.split(':')[-1], shells)
             config = (root/'etc/tundra/lxc.conf').read_text()
             self.assertIn('lxc.cgroup.devices.deny = b *:* rwm', config)
-            self.assertIn('lxc.cgroup2.devices.deny = b *:* rwm', config)
+            self.assertNotIn('lxc.cgroup2.devices.deny', config)
             self.assertNotIn('host', config)
             self.assertIn('lxc.cgroup2.memory.max = 536870912', config)
             service=(root/'etc/systemd/system/tundra-display.service').read_text()
             self.assertIn('ExecStartPre=+chvt 7', service)
+            self.assertIn('Environment=VULPES_DEVICE=sargo', service)
             self.assertNotIn('ExecStartPost=', service)
             # systemd-user's PAM stack includes these on the reference root.
             for name in ('common-account', 'common-session-noninteractive'):

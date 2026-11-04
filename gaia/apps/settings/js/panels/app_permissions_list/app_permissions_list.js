@@ -290,8 +290,12 @@ define(function(require) {
      */
     _loadApps: function pl__loadApps(apps) {
       var table = this._permissionTable;
+      var internalRoles = ['system', 'input', 'homescreen', 'search', 'addon', 'langpack'];
       apps.forEach(function(app) {
         var manifest = app.manifest ? app.manifest : app.updateManifest;
+        if (manifest.role && internalRoles.indexOf(manifest.role) !== -1) {
+          return;
+        }
         if (manifest.type != 'certified') {
           this._apps.push(app);
           return;

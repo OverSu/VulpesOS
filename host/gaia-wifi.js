@@ -191,7 +191,7 @@
       }
       // Settings follows delayed power changes. Adapters with live association
       // state also refresh System, so reconnects update the status-bar icon.
-      if(location.hostname.startsWith('settings.') || state.state) {
+      if(location.hostname.startsWith('settings.') || location.hostname.startsWith('system.')) {
         let pending=false;
         const refresh=setInterval(async()=>{
           if((location.hostname.startsWith('settings.') && document.hidden) || pending) return;

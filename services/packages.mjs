@@ -51,6 +51,8 @@ export async function unpackPackage(bytes, source) {
   if(cursor!==end || !files['manifest.webapp'])throw Error('MISSING_MANIFEST');
   const original=JSON.parse(decoder.decode(Uint8Array.from(atob(files['manifest.webapp']),c=>c.charCodeAt(0))));
   if(typeof original.name!=='string' || !original.name.trim() || original.name.length>120)throw Error('INVALID_MANIFEST');
+  if (original.type === 'privileged' || original.type === 'certified')
+    throw Error('PRIVILEGED_APP_UNSUPPORTED');
   function path(value) {if(typeof value!=='string')throw Error('INVALID_MANIFEST');const u=new URL(value,'https://app.invalid/');
     if(u.origin!=='https://app.invalid' || !Object.hasOwn(files,decodeURIComponent(u.pathname.slice(1))))throw Error('MISSING_APP_FILE');return u.pathname+u.search+u.hash;}
   const launch=path(original.launch_path || '/index.html'),icons={};

@@ -6,7 +6,7 @@
   "abi": "armeabi-v7a",
   "soc": "MSM8905",
   "board": "msm8909",
-  "taVariant": null,
+  "taVariant": "TA-1175",
   "observedFirmware": {
     "kaios": "2.5.2.2",
     "gecko": "48.0a2",
@@ -128,7 +128,7 @@
     "Predictive T9 lexicons are generated from Gaia keyboard wordlists; 12,000 frequent words per locale, loaded on demand. User-dictionary learning is not implemented"
   ],
   "privateBootBuild": {
-    "path": "tundra/out/beatles/boot-trial-20261018-r5",
+    "path": "tundra/out/beatles/boot-trial-20261022-r7",
     "signed": false,
     "bootTested": false,
     "standalone": false,

@@ -2649,812 +2649,1496 @@ define('lib/mixin', [
         return a;
     };
 });
-define('lib/camera/camera', [
-    'require',
-    'exports',
-    'module',
-    'lib/camera-utils',
-    'lib/orientation',
-    'lib/camera/focus',
-    'debug',
-    'lib/debounce',
-    'lib/bind-all',
-    'lib/mixin',
-    'model'
-], function (require, exports, module) {
-    'use strict';
-    var CameraUtils = require('lib/camera-utils');
-    var orientation = require('lib/orientation');
-    var Focus = require('lib/camera/focus');
-    var debug = require('debug')('camera');
-    var debounce = require('lib/debounce');
-    var bindAll = require('lib/bind-all');
-    var mix = require('lib/mixin');
-    var model = require('model');
-    model(Camera.prototype);
-    module.exports = Camera;
-    function Camera(options) {
-        debug('initializing');
-        bindAll(this);
-        options = options || {};
-        this.cacheConfig = options.cacheConfig !== false;
-        this.minRecordingTime = options.minRecordingTime || 1500;
-        this.recordSpacePadding = options.recordSpacePadding || 1024 * 1024 * 1;
-        this.recordSpaceMin = options.recordSpaceMin || 1024 * 1024 * 2;
-        this.requestAttempts = options.requestAttempts || 3;
-        this.orientation = options.orientation || orientation;
-        this.configStorage = options.configStorage || localStorage;
-        this.cameraList = navigator.mozCameras.getListOfCameras();
-        this.mozCamera = null;
-        this.storage = options.storage || {};
-        this.video = {
-            filepath: null,
-            minSpace: this.recordSpaceMin,
-            spacePadding: this.recordSpacePadding,
-            poster: { filepath: null }
-        };
-        this.focus = new Focus(options.focus);
-        this.suspendedFlashCount = 0;
-        this.mode = 'picture';
-        this.selectedCamera = 'back';
-        this.configure = debounce(this.configure);
-        debug('initialized');
+define("lib/camera/camera",["require", "exports", "module", "lib/camera-utils", "lib/orientation", "lib/camera/focus", "debug", "lib/debounce", "lib/bind-all", "lib/mixin", "model"],function(require, exports, module) {
+'use strict';
+
+/**
+ * Module Dependencies
+ */
+
+var CameraUtils = require('lib/camera-utils');
+var orientation = require('lib/orientation');
+var Focus = require('lib/camera/focus');
+var debug = require('debug')('camera');
+var debounce = require('lib/debounce');
+var bindAll = require('lib/bind-all');
+var mix = require('lib/mixin');
+var model = require('model');
+
+/**
+ * Mixin `Model` API (inc. events)
+ */
+
+model(Camera.prototype);
+
+/**
+ * Exports
+ */
+
+module.exports = Camera;
+
+/**
+ * Initialize a new 'Camera'
+ *
+ * Options:
+ *
+ *   - {object} `focus`
+ *
+ * @param {Object} options
+ */
+function Camera(options) {
+  debug('initializing');
+  bindAll(this);
+
+  // Options
+  options = options || {};
+
+  // mozCamera config is cached by default
+  this.cacheConfig = options.cacheConfig !== false;
+
+  // Minimum video duration length for creating a
+  // video that contains at least few samples, see bug 899864.
+  // Empirical testing has shown that it is common to get corrupted
+  // files under 1400ms (e.g. on the nexus 5).
+  this.minRecordingTime = options.minRecordingTime || 1500;
+
+  // Number of bytes left on disk to let us stop recording.
+  this.recordSpacePadding = options.recordSpacePadding || 1024 * 1024 * 1;
+
+  // The minimum available disk space to start recording a video.
+  this.recordSpaceMin = options.recordSpaceMin || 1024 * 1024 * 2;
+
+  // The number of times to attempt
+  // hardware request before giving up
+  this.requestAttempts = options.requestAttempts || 3;
+
+  // Test hooks
+  this.orientation = options.orientation || orientation;
+  this.configStorage = options.configStorage || localStorage;
+
+  this.cameraList = navigator.mozCameras.getListOfCameras();
+  this.mozCamera = null;
+
+  this.storage = options.storage || {};
+
+  // Video config
+  this.video = {
+    filepath: null,
+    minSpace: this.recordSpaceMin,
+    spacePadding : this.recordSpacePadding,
+    poster: {
+      filepath: null,
     }
-    Camera.prototype.load = function () {
-        debug('load camera');
-        var loadingNewCamera = this.selectedCamera !== this.lastLoadedCamera;
-        var self = this;
-        if (this.releasing) {
-            debug('wait for camera release');
-            this.once('released', function () {
-                self.load();
-            });
-            return;
-        }
-        if (this.mozCamera && !loadingNewCamera) {
-            debug('camera not changed');
-            this.ready();
-            return;
-        }
-        if (this.mozCamera) {
-            this.release(ready);
-        } else {
-            ready();
-        }
-        function ready() {
-            self.requestCamera(self.selectedCamera);
-            self.lastLoadedCamera = self.selectedCamera;
-        }
+  };
+
+  this.focus = new Focus(options.focus);
+  this.suspendedFlashCount = 0;
+
+  // Always boot in 'picture' mode
+  // with 'back' camera. This may need
+  // to be configurable at some point.
+  this.mode = 'picture';
+  this.selectedCamera = 'back';
+
+  // Allow `configure` to be called multiple
+  // times in the same frame, but only ever run once.
+  this.configure = debounce(this.configure);
+
+  debug('initialized');
+}
+
+/**
+ * Loads the currently selected camera.
+ *
+ * There are cases whereby the camera
+ * may still be 'releasing' its hardware.
+ * If this is the case we wait for the
+ * release process to finish, then attempt
+ * to load again.
+ *
+ * @public
+ */
+Camera.prototype.load = function() {
+  debug('load camera');
+
+  var loadingNewCamera = this.selectedCamera !== this.lastLoadedCamera;
+  var self = this;
+
+  // If hardware is still being released
+  // we're not allowed to request the camera.
+  if (this.releasing) {
+    debug('wait for camera release');
+    this.once('released', function() { self.load(); });
+    return;
+  }
+
+  // Don't re-load hardware if selected camera is the same.
+  if (this.mozCamera && !loadingNewCamera) {
+    debug('camera not changed');
+    this.ready();
+    return;
+  }
+
+  // If a camera is already loaded,
+  // it must be 'released' first.
+  // We also discard the `mozCameraConfig`
+  // as the previous camera config
+  // won't apply to the new camera.
+  if (this.mozCamera) {
+    this.release(ready);
+  } else {
+    ready();
+  }
+
+  // Once ready we request the camera
+  // with the currently `selectedCamera`
+  // and any `mozCameraConfig` that may
+  // be in memory.
+  //
+  // The only time there should be a
+  // valid `mozCameraConfig` in memory
+  // is when the app becomes visible again
+  // after being hidden. and we wish to
+  // request the camera again in exactly
+  // the same state it was previously in.
+  function ready() {
+    self.requestCamera(self.selectedCamera);
+    self.lastLoadedCamera = self.selectedCamera;
+  }
+};
+
+/**
+ * Requests the mozCamera object,
+ * then configures it.
+ *
+ * @private
+ */
+Camera.prototype.requestCamera = function(camera, config) {
+  if (!config) {
+    config = {
+      mode: this.mode
     };
-    Camera.prototype.requestCamera = function (camera, config) {
-        if (!config) {
-            config = { mode: this.mode };
-        }
-        debug('request camera', camera, config);
-        if (this.isBusy) {
-            return;
-        }
-        var attempts = this.requestAttempts;
-        var self = this;
-        this.configured = false;
-        this.busy('requestingCamera');
-        request();
-        function request() {
-            navigator.mozCameras.getCamera(camera, config).then(onSuccess, onError);
-            self.emit('requesting');
-            debug('camera requested', camera, config);
-            attempts--;
-        }
-        function onSuccess(result) {
-            debug('successfully got mozCamera', result);
-            if (document.hidden) {
-                self.mozCamera = result.camera;
-                self.release();
-                return;
-            }
-            self.updateConfig(result.configuration);
-            self.setupNewCamera(result.camera);
-            self.configureFocus();
-            self.emit('focusconfigured', {
-                mode: self.mozCamera.focusMode,
-                touchFocus: self.focus.touchFocus,
-                faceDetection: self.focus.faceDetection,
-                maxDetectedFaces: self.focus.maxDetectedFaces
-            });
-            if (self.configured) {
-                self.emit('configured');
-                self.onPreviewStateChange({ newState: 'started' });
-            }
-            self.ready();
-        }
-        function onError(err) {
-            debug('error requesting camera', err);
-            if (err.name === 'NS_ERROR_NOT_INITIALIZED' && attempts) {
-                self.cameraRequestTimeout = setTimeout(request, 1000);
-                return;
-            }
-            self.emit('error', 'request-fail');
-            self.ready();
-        }
+  }
+
+  debug('request camera', camera, config);
+  if (this.isBusy) { return; }
+
+  var attempts = this.requestAttempts;
+  var self = this;
+
+  // Indicate 'busy'
+  this.configured = false;
+  this.busy('requestingCamera');
+
+  // Make initial request
+  request();
+
+  /**
+   * Requests the camera hardware.
+   *
+   * @private
+   */
+  function request() {
+    navigator.mozCameras.getCamera(camera, config)
+      .then(onSuccess, onError);
+
+    self.emit('requesting');
+    debug('camera requested', camera, config);
+    attempts--;
+  }
+
+  function onSuccess(result) {
+    debug('successfully got mozCamera', result);
+
+    // release camera when press power key
+    // as soon as you open a camera app
+    if (document.hidden) {
+      self.mozCamera = result.camera;
+      self.release();
+      return;
+    }
+
+    self.updateConfig(result.configuration);
+    self.setupNewCamera(result.camera);
+    self.configureFocus();
+    self.emit('focusconfigured', {
+      mode: self.mozCamera.focusMode,
+      touchFocus: self.focus.touchFocus,
+      faceDetection: self.focus.faceDetection,
+      maxDetectedFaces: self.focus.maxDetectedFaces
+    });
+
+    // If the camera was configured in the
+    // `mozCamera.getCamera()` call, we can
+    // fire the 'configured' event now. We
+    // can also start the preview because
+    // gecko ensures that configuration only
+    // completes after the preview has been
+    // started. While we will get a preview
+    // started event after this, we can often
+    // save ourselves getting delayed by an
+    // extra refresh by configuring the
+    // viewfinder now.
+    if (self.configured) {
+      self.emit('configured');
+      self.onPreviewStateChange({newState: 'started'});
+    }
+
+    self.ready();
+  }
+
+  /**
+   * Called when the request for camera
+   * hardware fails.
+   *
+   * If the hardware is 'closed' we attempt
+   * to re-request it one second later, until
+   * all our attempts have run out.
+   *
+   * @param  {String} err
+   */
+  function onError(err) {
+    debug('error requesting camera', err);
+
+    if (err.name === 'NS_ERROR_NOT_INITIALIZED' && attempts) {
+      self.cameraRequestTimeout = setTimeout(request, 1000);
+      return;
+    }
+
+    self.emit('error', 'request-fail');
+    self.ready();
+  }
+};
+
+Camera.prototype.updateConfig = function(config) {
+  this.givenPreviewSize = config.previewSize;
+  this.pictureSize = config.pictureSize;
+  this.recorderProfile = config.recorderProfile;
+  this.configured = true;
+};
+
+/**
+ * Configures the newly recieved
+ * mozCamera object.
+ *
+ * Setting the 'cababilities' key
+ * triggers 'change' callback inside
+ * the CameraController that sets the
+ * app up for the new camera.
+ *
+ * @param  {MozCamera} mozCamera
+ * @private
+ */
+Camera.prototype.setupNewCamera = function(mozCamera) {
+  debug('configuring camera');
+  var capabilities = mozCamera.capabilities;
+  this.mozCamera = mozCamera;
+
+  // Bind to some events
+  this.mozCamera.addEventListener('shutter', this.onShutter);
+  this.mozCamera.addEventListener('close', this.onClosed);
+  this.mozCamera.addEventListener('previewstatechange',
+                                  this.onPreviewStateChange);
+  this.mozCamera.addEventListener('recorderstatechange',
+                                  this.onRecorderStateChange);
+  this.mozCamera.addEventListener('poster', this.onPoster);
+
+  this.capabilities = this.formatCapabilities(capabilities);
+
+  this.emit('newcamera', {
+    capabilities: this.capabilities,
+    pictureSize: this.pictureSize,
+    recorderProfile: this.recorderProfile
+  });
+
+  debug('configured new camera');
+};
+
+/**
+ * Camera capablities need to be in
+ * a consistent format.
+ *
+ * We shallow clone to make sure the
+ * app doesnt' make changes to the
+ * original `capabilities` object.
+ *
+ * @param  {Object} capabilities
+ * @return {Object}
+ */
+Camera.prototype.formatCapabilities = function(capabilities) {
+  var hasHDR = capabilities.sceneModes.indexOf('hdr') > -1;
+  var hdr = hasHDR ? ['on', 'off'] : undefined;
+  return mix({ hdr: hdr }, capabilities);
+};
+
+/**
+ * Configure the camera hardware
+ * with the current `mode`, `previewSize`
+ * and `recorderProfile`.
+ *
+ * @private
+ */
+Camera.prototype.configure = function() {
+  debug('configuring hardware...');
+  var self = this;
+
+  // As soon as a request to configure
+  // comes in, the confuguration is now
+  // dirty (out-of-date), and the hardware
+  // must be reconfigured at some point.
+  this.configured = false;
+
+  // Ensure that any requests that
+  // come in whilst busy get run once
+  // camera is ready again.
+  if (this.isBusy) {
+    debug('defering configuration');
+    this.once('ready', this.configure);
+    return;
+  }
+
+  // Exit here if there is no camera
+  if (!this.mozCamera) {
+    debug('no mozCamera');
+    return;
+  }
+
+  // In some extreme cases the mode can
+  // get changed and configured whilst
+  // video recording is in progress.
+  this.stopRecording();
+
+  // Indicate 'busy'
+  this.busy();
+
+  // Create a new `mozCameraConfig`
+  var mozCameraConfig = {
+    mode: this.mode,
+    pictureSize: this.pictureSize,
+    recorderProfile: this.recorderProfile
+  };
+
+  // Configure the camera hardware
+  this.mozCamera.setConfiguration(mozCameraConfig)
+    .then(onSuccess, onError);
+  debug('mozCamera configuring', mozCameraConfig);
+
+  function onSuccess(config) {
+    debug('configuration success');
+    if (!self.mozCamera) { return; }
+    self.updateConfig(config);
+    self.configureFocus();
+    self.emit('configured');
+    self.ready();
+  }
+
+  function onError(err) {
+    debug('Error configuring camera');
+    self.configured = true;
+    self.ready();
+  }
+};
+
+Camera.prototype.configureFocus = function() {
+  this.focus.configure(this.mozCamera, this.mode);
+  this.focus.onFacesDetected = this.onFacesDetected;
+  this.focus.onAutoFocusChanged = this.onAutoFocusChanged;
+};
+
+Camera.prototype.shutdown = function() {
+  this.stopRecording();
+  this.set('previewActive', false);
+  this.set('focus', 'none');
+  this.release();
+};
+
+Camera.prototype.onAutoFocusChanged = function(state) {
+  this.set('focus', state);
+};
+
+Camera.prototype.onFacesDetected = function(faces) {
+  this.emit('facesdetected', faces);
+};
+
+/**
+ * Plugs Video Stream into Video Element.
+ *
+ * @param  {Elmement} videoElement
+ * @public
+ */
+Camera.prototype.loadStreamInto = function(videoElement) {
+  debug('loading stream into element');
+  if (!this.mozCamera) {
+    debug('error - `mozCamera` is undefined or null');
+    return;
+  }
+
+  // REVIEW: Something is wrong if we are
+  // calling this without a video element.
+  if (!videoElement) {
+    debug('error - `videoElement` is undefined or null');
+    return;
+  }
+
+  // Don't load the same camera stream again
+  var isCurrent = videoElement.mozSrcObject === this.mozCamera;
+  if (isCurrent) { return debug('camera didn\'t change'); }
+
+  videoElement.mozSrcObject = this.mozCamera;
+  videoElement.play();
+  debug('stream loaded into video');
+};
+
+/**
+ * Return available preview sizes.
+ *
+ * @return {Array}
+ * @private
+ */
+Camera.prototype.previewSizes = function() {
+  if (!this.mozCamera) { return; }
+  return this.mozCamera.capabilities.previewSizes;
+};
+
+/**
+ * Return the current optimal preview size.
+ *
+ * @return {Object}
+ * @private
+ */
+Camera.prototype.previewSize = function() {
+  return this.givenPreviewSize;
+};
+
+/**
+ * Get the current recording resolution.
+ *
+ * @return {Object}
+ */
+Camera.prototype.resolution = function() {
+  switch (this.mode) {
+    case 'picture': return this.pictureSize;
+    case 'video': return this.getRecorderProfile().video;
+  }
+};
+
+/**
+ * Set the picture size.
+ *
+ * If the given size is the same as the
+ * currently set pictureSize then no
+ * action is taken.
+ *
+ * The camera is 'configured' a soon as the
+ * pictureSize is changed. `.configure` is
+ * debounced so it will only ever run once
+ * per turn.
+ *
+ * Options:
+ *
+ *   - {Boolean} `configure`
+ *
+ * @param {Object} size
+ */
+Camera.prototype.setPictureSize = function(size, options) {
+  debug('set picture size', size);
+  if (!size) { return; }
+
+  // Configure unless `false`
+  var configure = !(options && options.configure === false);
+
+  // Don't do waste time re-configuring the
+  // hardware if the pictureSize hasn't changed.
+  if (this.isPictureSize(size)) {
+    debug('pictureSize didn\'t change');
+    return;
+  }
+
+  this.pictureSize = size;
+
+  // Configure the hardware only when required
+  if (configure) {
+    this.configure();
+  } else {
+    this.mozCamera.setPictureSize(size);
+  }
+  this.setThumbnailSize();
+
+  debug('pictureSize changed');
+  return this;
+};
+
+Camera.prototype.isPictureSize = function(size) {
+  if (!this.pictureSize) { return false; }
+  var sameWidth = size.width === this.pictureSize.width;
+  var sameHeight = size.height === this.pictureSize.height;
+  return sameWidth && sameHeight;
+};
+
+/**
+ * Set the recorder profile.
+ *
+ * If the given profile is the same as
+ * the current profile, no action is
+ * taken.
+ *
+ * The camera is 'configured' a soon as the
+ * recorderProfile is changed (`.configure()` is
+ * debounced so it will only ever run once
+ * per turn).
+ *
+ * Options:
+ *
+ *   - {Boolean} `configure`
+ *
+ * @param {String} key
+ */
+Camera.prototype.setRecorderProfile = function(key, options) {
+  debug('set recorderProfile: %s', key);
+  if (!key) { return; }
+
+  // Configure unless `false`
+  var configure = !(options && options.configure === false);
+
+  // Exit if not changed
+  if (this.isRecorderProfile(key)) {
+    debug('recorderProfile didn\'t change');
+    return;
+  }
+
+  this.recorderProfile = key;
+  if (configure) { this.configure(); }
+
+  debug('recorderProfile changed: %s', key);
+  return this;
+};
+
+Camera.prototype.isRecorderProfile = function(key) {
+  return key === this.recorderProfile;
+};
+
+/**
+ * Returns the full profile of the
+ * currently set recordrProfile.
+ *
+ * @return {Object}
+ */
+Camera.prototype.getRecorderProfile = function() {
+  var key = this.recorderProfile;
+  return this.mozCamera.capabilities.recorderProfiles[key];
+};
+
+Camera.prototype.setThumbnailSize = function() {
+  var sizes = this.mozCamera.capabilities.thumbnailSizes;
+  var pictureSize = this.mozCamera.getPictureSize();
+  var picked = this.pickThumbnailSize(sizes, pictureSize);
+  if (picked) { this.mozCamera.setThumbnailSize(picked); }
+};
+
+/**
+ * Sets the current flash mode,
+ * both on the Camera instance
+ * and on the cameraObj hardware.
+ * If flash is suspended, it
+ * updates the cached state that
+ * will be restored.
+ *
+ * @param {String} key
+ */
+Camera.prototype.setFlashMode = function(key) {
+  if (this.mozCamera) {
+    // If no key was provided, set it to 'off' which is
+    // a valid flash mode.
+    key = key || 'off';
+
+    if (this.suspendedFlashCount > 0) {
+      this.suspendedFlashMode = key;
+      debug('flash mode set while suspended: %s', key);
+    } else {
+      this.mozCamera.flashMode = key;
+      debug('flash mode set: %s', key);
+    }
+  }
+
+  return this;
+};
+
+/**
+ * Releases the camera hardware.
+ *
+ * @param  {Function} done
+ */
+Camera.prototype.release = function(done) {
+  debug('release');
+  done = done || function() {};
+  var self = this;
+
+  // Clear any pending hardware requests
+  clearTimeout(this.cameraRequestTimeout);
+  clearTimeout(this.zoomChangeTimeout);
+  this.zoomChangeTimeout = null;
+
+  // Ignore if there is no loaded camera
+  if (!this.mozCamera) {
+    done();
+    return;
+  }
+
+  this.busy();
+  this.stopRecording();
+  this.set('focus', 'none');
+  this.mozCamera.release().then(onSuccess, onError);
+  this.releasing = true;
+  this.mozCamera = null;
+
+  // Reset cached parameters
+  delete this.pictureSize;
+  delete this.recorderProfile;
+  delete this.givenPreviewSize;
+
+  function onSuccess() {
+    debug('successfully released');
+    self.ready();
+    self.releasing = false;
+    self.emit('released');
+    done();
+  }
+
+  function onError(err) {
+    debug('failed to release hardware');
+    self.ready();
+    self.releasing = false;
+    done(err);
+  }
+};
+
+// TODO: Perhaps this function should be moved into a separate lib
+Camera.prototype.pickThumbnailSize = function(thumbnailSizes, pictureSize) {
+  var screenWidth = window.innerWidth * window.devicePixelRatio;
+  var screenHeight = window.innerHeight * window.devicePixelRatio;
+  var pictureAspectRatio = pictureSize.width / pictureSize.height;
+  var currentThumbnailSize;
+  var i;
+
+  // Coping the array to not modify the original
+  thumbnailSizes = thumbnailSizes.slice(0);
+  if (!thumbnailSizes || !pictureSize) {
+    return;
+  }
+
+  function imageSizeFillsScreen(pixelsWidth, pixelsHeight) {
+    return ((pixelsWidth >= screenWidth || // portrait
+             pixelsHeight >= screenHeight) &&
+            (pixelsWidth >= screenHeight || // landscape
+             pixelsHeight >= screenWidth));
+  }
+
+  // Removes the sizes with the wrong aspect ratio
+  thumbnailSizes = thumbnailSizes.filter(function(thumbnailSize) {
+    var thumbnailAspectRatio = thumbnailSize.width / thumbnailSize.height;
+    return Math.abs(thumbnailAspectRatio - pictureAspectRatio) < 0.05;
+  });
+
+  if (thumbnailSizes.length === 0) {
+    console.error('Error while selecting thumbnail size. ' +
+      'There are no thumbnail sizes that match the ratio of ' +
+      'the selected picture size: ' + JSON.stringify(pictureSize));
+    return;
+  }
+
+  // Sorting the array from smaller to larger sizes
+  thumbnailSizes.sort(function(a, b) {
+    return a.width * a.height - b.width * b.height;
+  });
+
+  for (i = 0; i < thumbnailSizes.length; ++i) {
+    currentThumbnailSize = thumbnailSizes[i];
+    if (imageSizeFillsScreen(currentThumbnailSize.width,
+                             currentThumbnailSize.height)) {
+      return currentThumbnailSize;
+    }
+  }
+
+  return thumbnailSizes[thumbnailSizes.length - 1];
+};
+
+/**
+ * Takes a photo, or begins/ends
+ * a video capture session.
+ *
+ * Options:
+ *
+ *   - `position` {Object} - geolocation to store in EXIF
+ *
+ * @param  {Object} options
+ * @public
+ */
+Camera.prototype.capture = function(options) {
+  if (!this.mozCamera) { return false; }
+  switch (this.mode) {
+    case 'picture': this.takePicture(options); break;
+    case 'video': this.toggleRecording(options); break;
+  }
+};
+
+/**
+ * Take a picture.
+ *
+ * Options:
+ *
+ *   - {Number} `position` - geolocation to store in EXIF
+ *
+ * @param  {Object} options
+ */
+Camera.prototype.takePicture = function(options) {
+  debug('take picture', options);
+  this.busy();
+
+  var rotation = this.orientation.get();
+  var selectedCamera = this.selectedCamera;
+  var self = this;
+  var position = options && options.position;
+  var config = {
+    dateTime: Date.now() / 1000,
+    pictureSize: self.pictureSize,
+    fileFormat: 'jpeg'
+  };
+
+  // If position has been passed in,
+  // add it to the config object.
+  if (position) {
+    config.position = position;
+  }
+
+  // Front camera is inverted, so flip rotation
+  config.rotation = selectedCamera === 'front' ? -rotation : rotation;
+
+  // If the camera focus is 'continuous' or 'infinity'
+  // we can take the picture straight away.
+  if (this.focus.getMode() === 'auto') {
+    this.focus.focus(onFocused);
+  } else {
+    takePicture();
+  }
+
+  function onFocused(state) {
+    takePicture();
+  }
+
+  function takePicture() {
+    self.busy('takingPicture');
+    self.mozCamera.takePicture(config).then(onSuccess, onError);
+  }
+
+  function onError(error) {
+    // if taking a picture fails because there's
+    // already a picture being taken we ignore it.
+    if (error.name === 'NS_ERROR_IN_PROGRESS') {
+      complete();
+    } else {
+      document.l10n.formatValue('error-saving').then((value) => {
+        alert(value);
+        complete();
+      });
+    }
+  }
+
+  function onSuccess(blob) {
+    var image = { blob: blob };
+    self.resumePreview();
+    self.set('focus', 'none');
+    self.emit('newimage', image);
+    debug('success taking picture');
+    complete();
+  }
+
+  function complete() {
+    self.set('focus', 'none');
+    self.ready();
+  }
+};
+
+Camera.prototype.updateFocusArea = function(rect, done) {
+  this.focus.updateFocusArea(rect, focusDone);
+  function focusDone(state) {
+    if (done) {
+      done(state);
+    }
+  }
+};
+
+/**
+ * Start/stop recording.
+ *
+ * @param  {Object} options
+ */
+Camera.prototype.toggleRecording = function(options) {
+  var state = this.get('recording');
+  if (state && state !== 'stopped') { this.stopRecording(); }
+  else { this.startRecording(options); }
+};
+
+/**
+ * Seet the storage for video.
+ *
+ * @public
+ */
+Camera.prototype.setStorage = function(storage) {
+  this.storage.video = storage.video;
+};
+
+/**
+ * Start recording a video.
+ *
+ * @public
+ */
+Camera.prototype.startRecording = function(options) {
+  debug('start recording');
+  var frontCamera = this.selectedCamera === 'front';
+  var rotation = this.orientation.get();
+  var storage = this.storage.video;
+  var video = this.video;
+  var self = this;
+
+  // Rotation is flipped for front camera
+  if (frontCamera) { rotation = -rotation; }
+
+  this.set('recording', 'starting');
+  this.busy();
+
+  // Lock orientation during video recording
+  //
+  // REVIEW: This should *not* be here. This
+  // is an App concern and should live in
+  // the `CameraController`.
+  this.orientation.stop();
+
+  var profile = this.resolution();
+  video.width = profile.width;
+  video.height = profile.height;
+
+  // Calculate what the configured rotation of the video will be
+  // so that we don't have to load the metadata to find this out
+  video.rotation = this.orientation.rationalize(this.getSensorAngle(),
+                                                rotation);
+
+  var previewSize = this.previewSize();
+  video.poster.width = previewSize.width;
+  video.poster.height = previewSize.height;
+  video.poster.rotation = video.rotation;
+
+  // First check if there is enough free space
+  this.getFreeVideoStorageSpace(gotStorageSpace);
+
+  function gotStorageSpace(err, freeBytes) {
+    if (self.get('recording') === 'stopping') {
+      debug('start recording interrupted (getFreeVideoStorageSpace)');
+      return self.stoppedRecording();
+    }
+
+    if (err) { return self.onStartRecordingError(); }
+
+    var notEnoughSpace = freeBytes < self.video.minSpace;
+    var remaining = freeBytes - self.video.spacePadding;
+    var targetFileSize = self.get('maxFileSizeBytes');
+    var maxFileSizeBytes = targetFileSize || remaining;
+
+    // Don't continue if there
+    // is not enough space
+    if (notEnoughSpace) {
+      self.onStartRecordingError('nospace2');
+      return;
+    }
+
+    // TODO: Callee should
+    // pass in orientation
+    var config = {
+      rotation: rotation,
+      maxFileSizeBytes: maxFileSizeBytes,
+      createPoster: true
     };
-    Camera.prototype.updateConfig = function (config) {
-        this.givenPreviewSize = config.previewSize;
-        this.pictureSize = config.pictureSize;
-        this.recorderProfile = config.recorderProfile;
-        this.configured = true;
-    };
-    Camera.prototype.setupNewCamera = function (mozCamera) {
-        debug('configuring camera');
-        var capabilities = mozCamera.capabilities;
-        this.mozCamera = mozCamera;
-        this.mozCamera.addEventListener('shutter', this.onShutter);
-        this.mozCamera.addEventListener('close', this.onClosed);
-        this.mozCamera.addEventListener('previewstatechange', this.onPreviewStateChange);
-        this.mozCamera.addEventListener('recorderstatechange', this.onRecorderStateChange);
-        this.mozCamera.addEventListener('poster', this.onPoster);
-        this.capabilities = this.formatCapabilities(capabilities);
-        this.emit('newcamera', {
-            capabilities: this.capabilities,
-            pictureSize: this.pictureSize,
-            recorderProfile: this.recorderProfile
-        });
-        debug('configured new camera');
-    };
-    Camera.prototype.formatCapabilities = function (capabilities) {
-        var hasHDR = capabilities.sceneModes.indexOf('hdr') > -1;
-        var hdr = hasHDR ? [
-            'on',
-            'off'
-        ] : undefined;
-        return mix({ hdr: hdr }, capabilities);
-    };
-    Camera.prototype.configure = function () {
-        debug('configuring hardware...');
-        var self = this;
-        this.configured = false;
-        if (this.isBusy) {
-            debug('defering configuration');
-            this.once('ready', this.configure);
-            return;
-        }
-        if (!this.mozCamera) {
-            debug('no mozCamera');
-            return;
-        }
-        this.stopRecording();
-        this.busy();
-        var mozCameraConfig = {
-            mode: this.mode,
-            pictureSize: this.pictureSize,
-            recorderProfile: this.recorderProfile
-        };
-        this.mozCamera.setConfiguration(mozCameraConfig).then(onSuccess, onError);
-        debug('mozCamera configuring', mozCameraConfig);
-        function onSuccess(config) {
-            debug('configuration success');
-            if (!self.mozCamera) {
-                return;
-            }
-            self.updateConfig(config);
-            self.configureFocus();
-            self.emit('configured');
-            self.ready();
-        }
-        function onError(err) {
-            debug('Error configuring camera');
-            self.configured = true;
-            self.ready();
-        }
-    };
-    Camera.prototype.configureFocus = function () {
-        this.focus.configure(this.mozCamera, this.mode);
-        this.focus.onFacesDetected = this.onFacesDetected;
-        this.focus.onAutoFocusChanged = this.onAutoFocusChanged;
-    };
-    Camera.prototype.shutdown = function () {
-        this.stopRecording();
-        this.set('previewActive', false);
-        this.set('focus', 'none');
-        this.release();
-    };
-    Camera.prototype.onAutoFocusChanged = function (state) {
-        this.set('focus', state);
-    };
-    Camera.prototype.onFacesDetected = function (faces) {
-        this.emit('facesdetected', faces);
-    };
-    Camera.prototype.loadStreamInto = function (videoElement) {
-        debug('loading stream into element');
-        if (!this.mozCamera) {
-            debug('error - `mozCamera` is undefined or null');
-            return;
-        }
-        if (!videoElement) {
-            debug('error - `videoElement` is undefined or null');
-            return;
-        }
-        var isCurrent = videoElement.mozSrcObject === this.mozCamera;
-        if (isCurrent) {
-            return debug('camera didn\'t change');
-        }
-        videoElement.mozSrcObject = this.mozCamera;
-        videoElement.play();
-        debug('stream loaded into video');
-    };
-    Camera.prototype.previewSizes = function () {
-        if (!this.mozCamera) {
-            return;
-        }
-        return this.mozCamera.capabilities.previewSizes;
-    };
-    Camera.prototype.previewSize = function () {
-        return this.givenPreviewSize;
-    };
-    Camera.prototype.resolution = function () {
-        switch (this.mode) {
-        case 'picture':
-            return this.pictureSize;
-        case 'video':
-            return this.getRecorderProfile().video;
-        }
-    };
-    Camera.prototype.setPictureSize = function (size, options) {
-        debug('set picture size', size);
-        if (!size) {
-            return;
-        }
-        var configure = !(options && options.configure === false);
-        if (this.isPictureSize(size)) {
-            debug('pictureSize didn\'t change');
-            return;
-        }
-        this.pictureSize = size;
-        if (configure) {
-            this.configure();
-        } else {
-            this.mozCamera.setPictureSize(size);
-        }
-        this.setThumbnailSize();
-        debug('pictureSize changed');
-        return this;
-    };
-    Camera.prototype.isPictureSize = function (size) {
-        if (!this.pictureSize) {
-            return false;
-        }
-        var sameWidth = size.width === this.pictureSize.width;
-        var sameHeight = size.height === this.pictureSize.height;
-        return sameWidth && sameHeight;
-    };
-    Camera.prototype.setRecorderProfile = function (key, options) {
-        debug('set recorderProfile: %s', key);
-        if (!key) {
-            return;
-        }
-        var configure = !(options && options.configure === false);
-        if (this.isRecorderProfile(key)) {
-            debug('recorderProfile didn\'t change');
-            return;
-        }
-        this.recorderProfile = key;
-        if (configure) {
-            this.configure();
-        }
-        debug('recorderProfile changed: %s', key);
-        return this;
-    };
-    Camera.prototype.isRecorderProfile = function (key) {
-        return key === this.recorderProfile;
-    };
-    Camera.prototype.getRecorderProfile = function () {
-        var key = this.recorderProfile;
-        return this.mozCamera.capabilities.recorderProfiles[key];
-    };
-    Camera.prototype.setThumbnailSize = function () {
-        var sizes = this.mozCamera.capabilities.thumbnailSizes;
-        var pictureSize = this.mozCamera.getPictureSize();
-        var picked = this.pickThumbnailSize(sizes, pictureSize);
-        if (picked) {
-            this.mozCamera.setThumbnailSize(picked);
-        }
-    };
-    Camera.prototype.setFlashMode = function (key) {
-        if (this.mozCamera) {
-            key = key || 'off';
-            if (this.suspendedFlashCount > 0) {
-                this.suspendedFlashMode = key;
-                debug('flash mode set while suspended: %s', key);
-            } else {
-                this.mozCamera.flashMode = key;
-                debug('flash mode set: %s', key);
-            }
-        }
-        return this;
-    };
-    Camera.prototype.release = function (done) {
-        debug('release');
-        done = done || function () {
-        };
-        var self = this;
-        clearTimeout(this.cameraRequestTimeout);
-        clearTimeout(this.zoomChangeTimeout);
-        this.zoomChangeTimeout = null;
-        if (!this.mozCamera) {
-            done();
-            return;
-        }
-        this.busy();
-        this.stopRecording();
-        this.set('focus', 'none');
-        this.mozCamera.release().then(onSuccess, onError);
-        this.releasing = true;
-        this.mozCamera = null;
-        delete this.pictureSize;
-        delete this.recorderProfile;
-        delete this.givenPreviewSize;
-        function onSuccess() {
-            debug('successfully released');
-            self.ready();
-            self.releasing = false;
-            self.emit('released');
-            done();
-        }
-        function onError(err) {
-            debug('failed to release hardware');
-            self.ready();
-            self.releasing = false;
-            done(err);
-        }
-    };
-    Camera.prototype.pickThumbnailSize = function (thumbnailSizes, pictureSize) {
-        var screenWidth = window.innerWidth * window.devicePixelRatio;
-        var screenHeight = window.innerHeight * window.devicePixelRatio;
-        var pictureAspectRatio = pictureSize.width / pictureSize.height;
-        var currentThumbnailSize;
-        var i;
-        thumbnailSizes = thumbnailSizes.slice(0);
-        if (!thumbnailSizes || !pictureSize) {
-            return;
-        }
-        function imageSizeFillsScreen(pixelsWidth, pixelsHeight) {
-            return (pixelsWidth >= screenWidth || pixelsHeight >= screenHeight) && (pixelsWidth >= screenHeight || pixelsHeight >= screenWidth);
-        }
-        thumbnailSizes = thumbnailSizes.filter(function (thumbnailSize) {
-            var thumbnailAspectRatio = thumbnailSize.width / thumbnailSize.height;
-            return Math.abs(thumbnailAspectRatio - pictureAspectRatio) < 0.05;
-        });
-        if (thumbnailSizes.length === 0) {
-            console.error('Error while selecting thumbnail size. ' + 'There are no thumbnail sizes that match the ratio of ' + 'the selected picture size: ' + JSON.stringify(pictureSize));
-            return;
-        }
-        thumbnailSizes.sort(function (a, b) {
-            return a.width * a.height - b.width * b.height;
-        });
-        for (i = 0; i < thumbnailSizes.length; ++i) {
-            currentThumbnailSize = thumbnailSizes[i];
-            if (imageSizeFillsScreen(currentThumbnailSize.width, currentThumbnailSize.height)) {
-                return currentThumbnailSize;
-            }
-        }
-        return thumbnailSizes[thumbnailSizes.length - 1];
-    };
-    Camera.prototype.capture = function (options) {
-        if (!this.mozCamera) {
-            return false;
-        }
-        switch (this.mode) {
-        case 'picture':
-            this.takePicture(options);
-            break;
-        case 'video':
-            this.toggleRecording(options);
-            break;
-        }
-    };
-    Camera.prototype.takePicture = function (options) {
-        debug('take picture', options);
-        this.busy();
-        var rotation = this.orientation.get();
-        var selectedCamera = this.selectedCamera;
-        var self = this;
-        var position = options && options.position;
-        var config = {
-            dateTime: Date.now() / 1000,
-            pictureSize: self.pictureSize,
-            fileFormat: 'jpeg'
-        };
-        if (position) {
-            config.position = position;
-        }
-        config.rotation = selectedCamera === 'front' ? -rotation : rotation;
-        if (this.focus.getMode() === 'auto') {
-            this.focus.focus(onFocused);
-        } else {
-            takePicture();
-        }
-        function onFocused(state) {
-            takePicture();
-        }
-        function takePicture() {
-            self.busy('takingPicture');
-            self.mozCamera.takePicture(config).then(onSuccess, onError);
-        }
-        function onError(error) {
-            if (error.name === 'NS_ERROR_IN_PROGRESS') {
-                complete();
-            } else {
-                document.l10n.formatValue('error-saving').then(value => {
-                    alert(value);
-                    complete();
-                });
-            }
-        }
-        function onSuccess(blob) {
-            var image = { blob: blob };
-            self.resumePreview();
-            self.set('focus', 'none');
-            self.emit('newimage', image);
-            debug('success taking picture');
-            complete();
-        }
-        function complete() {
-            self.set('focus', 'none');
-            self.ready();
-        }
-    };
-    Camera.prototype.updateFocusArea = function (rect, done) {
-        this.focus.updateFocusArea(rect, focusDone);
-        function focusDone(state) {
-            if (done) {
-                done(state);
-            }
-        }
-    };
-    Camera.prototype.toggleRecording = function (options) {
-        var state = this.get('recording');
-        if (state && state !== 'stopped') {
-            this.stopRecording();
-        } else {
-            this.startRecording(options);
-        }
-    };
-    Camera.prototype.setStorage = function (storage) {
-        this.storage.video = storage.video;
-    };
-    Camera.prototype.startRecording = function (options) {
-        debug('start recording');
-        var frontCamera = this.selectedCamera === 'front';
-        var rotation = this.orientation.get();
-        var storage = this.storage.video;
-        var video = this.video;
-        var self = this;
-        if (frontCamera) {
-            rotation = -rotation;
-        }
-        this.set('recording', 'starting');
-        this.busy();
-        this.orientation.stop();
-        var profile = this.resolution();
-        video.width = profile.width;
-        video.height = profile.height;
-        video.rotation = this.orientation.rationalize(this.getSensorAngle(), rotation);
-        var previewSize = this.previewSize();
-        video.poster.width = previewSize.width;
-        video.poster.height = previewSize.height;
-        video.poster.rotation = video.rotation;
-        this.getFreeVideoStorageSpace(gotStorageSpace);
-        function gotStorageSpace(err, freeBytes) {
-            if (self.get('recording') === 'stopping') {
-                debug('start recording interrupted (getFreeVideoStorageSpace)');
-                return self.stoppedRecording();
-            }
-            if (err) {
-                return self.onStartRecordingError();
-            }
-            var notEnoughSpace = freeBytes < self.video.minSpace;
-            var remaining = freeBytes - self.video.spacePadding;
-            var targetFileSize = self.get('maxFileSizeBytes');
-            var maxFileSizeBytes = targetFileSize || remaining;
-            if (notEnoughSpace) {
-                self.onStartRecordingError('nospace2');
-                return;
-            }
-            var config = {
-                rotation: rotation,
-                maxFileSizeBytes: maxFileSizeBytes,
-                createPoster: true
-            };
-            self.createVideoFilepath(createVideoFilepathDone);
-            function createVideoFilepathDone(errorMsg, filepath) {
-                if (self.get('recording') === 'stopping') {
-                    debug('start recording interrupted (createVideoFilepath)');
-                    return self.stoppedRecording();
-                }
-                if (typeof filepath === 'undefined') {
-                    debug(errorMsg);
-                    return self.onStartRecordingError('error-video-file-path');
-                }
-                video.filepath = filepath;
-                self.emit('willrecord');
-                self.mozCamera.startRecording(config, storage, filepath).then(onSuccess, onError);
-            }
-        }
-        function onError(err) {
-            storage.delete(video.filepath);
-            if (err.name === 'NS_ERROR_IN_PROGRESS') {
-                debug('start recording error (in progress)');
-                return;
-            }
-            if (err.name === 'NS_ERROR_ABORT') {
-                debug('start recording error (abort)');
-                return self.stoppedRecording();
-            }
-            self.onStartRecordingError();
-        }
-        function onSuccess() {
-            self.ready();
-            if (document.hidden) {
-                self.stopRecording();
-            }
-        }
-    };
-    Camera.prototype.startedRecording = function () {
-        debug('started recording');
-        this.startVideoTimer();
-        this.set('recording', 'started');
-    };
-    Camera.prototype.stopRecording = function () {
-        debug('stop recording');
-        var state = this.get('recording');
-        if (!state || state === 'stopping' || state === 'stopped' || state === 'error') {
-            debug('not recording or stop pending');
-            return;
-        }
-        this.set('recording', 'stopping');
-        this.busy();
-        this.mozCamera.stopRecording();
-    };
-    Camera.prototype.stoppedRecording = function (recorded) {
-        debug('stopped recording');
-        this.stopVideoTimer();
-        if (!recorded) {
-            this.set('recording', 'error');
-        }
-        this.set('recording', 'stopped');
-        this.orientation.start();
-        var self = this;
-        var video;
-        if (recorded) {
-            video = mix({}, this.video);
-            video.poster = mix({}, video.poster);
-            this.storage.video.get(video.filepath).then(function (blob) {
-                video.blob = blob;
-                self.emit('newvideo', video);
-                self.ready();
-            }, function () {
-                if (self) {
-                    self.onStopRecordingError(video);
-                    self = null;
-                }
-            });
-        }
-    };
-    Camera.prototype.onRecordingError = function (id) {
-        if (id) {
-            document.l10n.formatValue(id).then(value => {
-                alert(value);
-            });
-        }
-        this.ready();
-    };
-    Camera.prototype.onStartRecordingError = function (id) {
-        debug('start record error');
-        this.stoppedRecording();
-        this.onRecordingError(id);
-    };
-    Camera.prototype.onStopRecordingError = function (video) {
-        debug('stop record error');
-        this.storage.video.delete(video.filepath);
-        var elapsedTime = this.get('videoElapsed');
-        if (elapsedTime < this.minRecordingTime) {
-            this.ready();
-        } else {
-            this.onRecordingError();
-        }
-    };
-    Camera.prototype.onShutter = function () {
-        this.emit('shutter');
-    };
-    Camera.prototype.onClosed = function (e) {
-        this.shutdown();
-        this.emit('closed', e.reason);
-    };
-    Camera.prototype.onPreviewStateChange = function (e) {
-        var state = e.newState;
-        debug('preview state change: %s', state);
-        if (state === this.previewState) {
-            return;
-        }
-        this.previewState = state;
-        this.emit('preview:' + state);
-    };
-    Camera.prototype.onRecorderStateChange = function (e) {
-        var msg = e.newState;
-        debug('recorder state change: %s', msg);
-        if (msg === 'FileSizeLimitReached') {
-            this.emit('filesizelimitreached');
-        } else if (msg === 'Started') {
-            this.startedRecording();
-        } else if (msg === 'Stopped') {
-            if (this.stopRecordError) {
-                this.onStopRecordingError(this.video);
-            }
-            this.stoppedRecording(!this.stopRecordError);
-            this.stopRecordError = false;
-        } else if (msg === 'PosterFailed' || msg === 'TrackFailed' || msg === 'MediaRecorderFailed' || msg === 'MediaServerFailed') {
-            this.stopRecordError = true;
-            this.stopRecording();
-        }
-    };
-    Camera.prototype.onPoster = function (e) {
-        debug('poster created');
-        this.video.poster.blob = e.data;
-    };
-    Camera.prototype.getFreeVideoStorageSpace = function (done) {
-        debug('get free storage space');
-        var storage = this.storage.video;
-        var req = storage.freeSpace();
-        req.onerror = onError;
-        req.onsuccess = onSuccess;
-        function onSuccess() {
-            var freeBytes = req.result;
-            debug('%d free space found', freeBytes);
-            done(null, freeBytes);
-        }
-        function onError() {
-            done('error');
-        }
-    };
-    Camera.prototype.createVideoFilepath = function (done) {
-        done(null, Date.now() + '_tmp.3gp');
-    };
-    Camera.prototype.resumePreview = function () {
-        this.mozCamera.resumePreview();
-        this.focus.startFaceDetection();
-        this.emit('previewresumed');
-    };
-    Camera.prototype.setCamera = function (camera) {
-        debug('set camera: %s', camera);
-        if (this.selectedCamera === camera) {
-            return;
-        }
-        this.selectedCamera = camera;
-        this.load();
-    };
-    Camera.prototype.setMode = function (mode) {
-        debug('setting mode to: %s', mode);
-        if (this.isMode(mode)) {
-            return;
-        }
-        this.mode = mode;
-        this.configure();
-        return this;
-    };
-    Camera.prototype.isMode = function (mode) {
-        return this.mode === mode;
-    };
-    Camera.prototype.startVideoTimer = function () {
-        this.set('videoStart', new Date().getTime());
-        this.videoTimer = setInterval(this.updateVideoElapsed, 1000);
-        this.updateVideoElapsed();
-    };
-    Camera.prototype.stopVideoTimer = function () {
-        clearInterval(this.videoTimer);
-        this.videoTimer = null;
-        this.updateVideoElapsed();
-    };
-    Camera.prototype.updateVideoElapsed = function () {
-        var now = new Date().getTime();
-        var start = this.get('videoStart');
-        this.set('videoElapsed', now - start);
-    };
-    Camera.prototype.setISOMode = function (value) {
-        var isoModes = this.mozCamera.capabilities.isoModes;
-        if (isoModes && isoModes.indexOf(value) > -1) {
-            this.mozCamera.isoMode = value;
-        }
-    };
-    Camera.prototype.setWhiteBalance = function (value) {
-        var capabilities = this.mozCamera.capabilities;
-        var modes = capabilities.whiteBalanceModes;
-        if (modes && modes.indexOf(value) > -1) {
-            this.mozCamera.whiteBalanceMode = value;
-        }
-    };
-    Camera.prototype.setHDR = function (value) {
-        debug('set hdr: %s', value);
-        if (!value) {
-            return;
-        }
-        var scene = value === 'on' ? 'hdr' : 'auto';
-        this.setSceneMode(scene);
-    };
-    Camera.prototype.setSceneMode = function (value) {
-        var modes = this.mozCamera.capabilities.sceneModes;
-        if (modes.indexOf(value) > -1) {
-            this.mozCamera.sceneMode = value;
-        }
-    };
-    Camera.prototype.isZoomSupported = function () {
-        if (!this.mozCamera) {
-            return false;
-        }
-        return this.mozCamera.capabilities.zoomRatios.length > 1;
-    };
-    Camera.prototype.configureZoom = function () {
-        var previewSize = this.previewSize();
-        var maxPreviewSize = CameraUtils.getMaximumPreviewSize(this.previewSizes());
-        var maxHardwareZoom = maxPreviewSize.width / previewSize.width;
-        this.set('maxHardwareZoom', maxHardwareZoom);
-        this.setZoom(this.getMinimumZoom());
-        this.emit('zoomconfigured', this.getZoom());
-        return this;
-    };
-    Camera.prototype.getMinimumZoom = function () {
-        var zoomRatios = this.mozCamera.capabilities.zoomRatios;
-        if (zoomRatios.length === 0) {
-            return 1;
-        }
-        return zoomRatios[0];
-    };
-    Camera.prototype.getMaximumZoom = function () {
-        var zoomRatios = this.mozCamera.capabilities.zoomRatios;
-        if (zoomRatios.length === 0) {
-            return 1;
-        }
-        return zoomRatios[zoomRatios.length - 1];
-    };
-    Camera.prototype.getZoom = function () {
-        return this.mozCamera.zoom;
-    };
-    Camera.prototype.setZoom = function (zoom) {
-        this.zoom = zoom;
-        this.emit('zoomchanged', this.zoom);
-        if (this.zoomChangeTimeout) {
-            return;
-        }
-        var self = this;
-        this.zoomChangeTimeout = window.setTimeout(function () {
-            self.zoomChangeTimeout = null;
-            self.mozCamera.zoom = self.zoom;
-        }, 150);
-    };
-    Camera.prototype.getZoomPreviewAdjustment = function () {
-        var zoom = this.mozCamera.zoom;
-        var maxHardwareZoom = this.get('maxHardwareZoom');
-        if (zoom <= maxHardwareZoom) {
-            return 1;
-        }
-        return zoom / maxHardwareZoom;
-    };
-    Camera.prototype.getSensorAngle = function () {
-        return this.mozCamera && this.mozCamera.sensorAngle;
-    };
-    Camera.prototype.busy = function (type) {
-        debug('busy %s', type || '');
-        this.isBusy = true;
-        this.emit('busy', type);
-        clearTimeout(this.readyTimeout);
-    };
-    Camera.prototype.ready = function () {
-        var self = this;
-        this.isBusy = false;
-        clearTimeout(this.readyTimeout);
-        this.readyTimeout = setTimeout(function () {
-            debug('ready');
-            self.emit('ready');
-        }, 150);
-    };
+
+    self.createVideoFilepath(createVideoFilepathDone);
+
+    function createVideoFilepathDone(errorMsg, filepath) {
+      if (self.get('recording') === 'stopping') {
+        debug('start recording interrupted (createVideoFilepath)');
+        return self.stoppedRecording();
+      }
+
+      if (typeof filepath === 'undefined') {
+        debug(errorMsg);
+        return self.onStartRecordingError('error-video-file-path');
+      }
+
+      video.filepath = filepath;
+      self.emit('willrecord');
+      self.mozCamera.startRecording(config, storage, filepath)
+        .then(onSuccess, onError);
+    }
+  }
+
+  function onError(err) {
+    // Regardless of error, if we called out to mozCamera, it may have
+    // created an empty file and we need to clean that up.
+    storage.delete(video.filepath);
+    // IN_PROGRESS means there is already a startRecording call in
+    // progress; we can ignore it because it will have its own duplicated
+    // success/error path.
+    if (err.name === 'NS_ERROR_IN_PROGRESS') {
+      debug('start recording error (in progress)');
+      return;
+    }
+    // ABORT means a stopRecording call interrupted us. Since it never
+    // transitioned to the Started recording state, we need to stop
+    // explicitly here.
+    if (err.name === 'NS_ERROR_ABORT') {
+      debug('start recording error (abort)');
+      return self.stoppedRecording();
+    }
+    // Ignore err as we use our own set of error
+    // codes; instead trigger using the default
+    self.onStartRecordingError();
+  }
+
+  function onSuccess() {
+    self.ready();
+
+    // User closed app while
+    // recording was trying to start
+    //
+    // TODO: Not sure this should be here
+    if (document.hidden) {
+      self.stopRecording();
+    }
+  }
+};
+
+Camera.prototype.startedRecording = function() {
+  debug('started recording');
+  this.startVideoTimer();
+  this.set('recording', 'started');
+};
+
+/**
+ * Stop recording the video.
+ *
+ * Once we have told the camera to stop recording
+ * the video we attach a 'change' listener to the
+ * video storage and wait. Once the listener fires
+ * we know that the video file has been saved.
+ *
+ * At this point we fetch the file Blob from
+ * storage and then call the `.onNewVideo()`
+ * method to handle the final stages.
+ *
+ * @public
+ */
+Camera.prototype.stopRecording = function() {
+  debug('stop recording');
+
+  var state = this.get('recording');
+
+  // Even if we have requested a recording to stop, that doesn't
+  // mean it has finished yet, as we need to wait for the recorder
+  // state change event.
+  if (!state || state === 'stopping' || state === 'stopped' ||
+                state === 'error') {
+    debug('not recording or stop pending');
+    return;
+  }
+
+  this.set('recording', 'stopping');
+  this.busy();
+  this.mozCamera.stopRecording();
+};
+
+Camera.prototype.stoppedRecording = function(recorded) {
+  debug('stopped recording');
+  this.stopVideoTimer();
+  if (!recorded) {
+    this.set('recording', 'error');
+  }
+  this.set('recording', 'stopped');
+
+  // Unlock orientation when stopping video recording.
+  // REVIEW:WP This logic is out of scope of the
+  // Camera hardware. Only the App should be
+  // making such high level decicions.
+  this.orientation.start();
+
+  var self = this;
+  var video;
+
+  if (recorded) {
+    video = mix({}, this.video);
+    video.poster = mix({}, video.poster);
+
+    // Re-fetch the blobs from storage
+    this.storage.video.get(video.filepath).then(function(blob) {
+      video.blob = blob;
+      // Tell the app the new video is ready
+      self.emit('newvideo', video);
+      self.ready();
+    }, function() {
+      if (self) {
+        self.onStopRecordingError(video);
+        self = null;
+      }
+    });
+  }
+};
+
+// TODO: This is UI stuff, so
+// shouldn't be handled in this file.
+Camera.prototype.onRecordingError = function(id) {
+  if (id) {
+    document.l10n.formatValue(id).then((value) => {
+      alert(value);
+    });
+  }
+  this.ready();
+};
+
+Camera.prototype.onStartRecordingError = function(id) {
+  debug('start record error');
+  this.stoppedRecording();
+  this.onRecordingError(id);
+};
+
+Camera.prototype.onStopRecordingError = function(video) {
+  debug('stop record error');
+
+  // This file may or may not exist, delete it just in case
+  this.storage.video.delete(video.filepath);
+
+  // If the time between start/stop was really short, suppress the
+  // error dialog to the user -- they wouldn't have expected to
+  // get a recording anyways
+  var elapsedTime = this.get('videoElapsed');
+  if (elapsedTime < this.minRecordingTime) {
+    this.ready();
+  } else {
+    this.onRecordingError();
+  }
+};
+
+/**
+ * Emit a 'shutter' event so that
+ * app UI can respond with shutter
+ * animations and sounds effects.
+ *
+ * @private
+ */
+Camera.prototype.onShutter = function() {
+  this.emit('shutter');
+};
+
+/**
+ * Emit a 'closed' event when camera controller
+ * closes
+ *
+ * @private
+ */
+Camera.prototype.onClosed = function(e) {
+  this.shutdown();
+  this.emit('closed', e.reason);
+};
+
+/**
+ * The preview state change events come
+ * from the camera hardware. If 'stopped'
+ * or 'paused' the camera must not be used.
+ *
+ * @param  event with {String} newState ['started', 'stopped', 'paused']
+ * @private
+ */
+Camera.prototype.onPreviewStateChange = function(e) {
+  var state = e.newState;
+  debug('preview state change: %s', state);
+  if (state === this.previewState) { return; }
+  this.previewState = state;
+  this.emit('preview:' + state);
+};
+
+/**
+ * Emit useful event hook.
+ *
+ * @param  {String} msg
+ * @private
+ */
+Camera.prototype.onRecorderStateChange = function(e) {
+  var msg = e.newState;
+  debug('recorder state change: %s', msg);
+  if (msg === 'FileSizeLimitReached') {
+    this.emit('filesizelimitreached');
+  } else if(msg === 'Started') {
+    this.startedRecording();
+  } else if(msg === 'Stopped') {
+    // The last event to come in is always Stopped; if an asynchronous
+    // error happened (i.e. couldn't create the poster), we need to
+    // report the error to the user.
+    if (this.stopRecordError) {
+      this.onStopRecordingError(this.video);
+    }
+    this.stoppedRecording(!this.stopRecordError);
+    this.stopRecordError = false;
+  } else if(msg === 'PosterFailed' || msg === 'TrackFailed' ||
+            msg === 'MediaRecorderFailed' || msg === 'MediaServerFailed')
+  {
+    // TrackFailed is triggered when the video has no samples (i.e.
+    // is too short) and would fail to be loaded by the application
+    this.stopRecordError = true;
+    this.stopRecording();
+  }
+};
+
+/**
+ * Requested poster got created while recording a video.
+ *
+ * @private
+ */
+Camera.prototype.onPoster = function(e) {
+  debug('poster created');
+  this.video.poster.blob = e.data;
+};
+
+/**
+ * Get the number of remaining
+ * bytes in video storage.
+ *
+ * @param  {Function} done
+ * @async
+ * @private
+ */
+Camera.prototype.getFreeVideoStorageSpace = function(done) {
+  debug('get free storage space');
+
+  var storage = this.storage.video;
+  var req = storage.freeSpace();
+  req.onerror = onError;
+  req.onsuccess = onSuccess;
+
+  function onSuccess() {
+    var freeBytes = req.result;
+    debug('%d free space found', freeBytes);
+    done(null, freeBytes);
+  }
+
+  function onError() {
+    done('error');
+  }
+};
+
+/**
+ * Get a unique video filepath
+ * to record a new video to.
+ *
+ * Your application can overwrite
+ * this method with something
+ * so that you can record directly
+ * to final location. We do this
+ * in CameraController.
+ *
+ * Callback function signature used
+ * so that an async override can
+ * be used if you wish.
+ *
+ * @param  {Function} done
+ */
+Camera.prototype.createVideoFilepath = function(done) {
+  done(null, Date.now() + '_tmp.3gp');
+};
+
+/**
+ * Resume the preview stream.
+ *
+ * After a photo has been taken the
+ * preview stream freezes on the
+ * taken frame. We call this function
+ * to start the stream flowing again.
+ *
+ * @private
+ */
+Camera.prototype.resumePreview = function() {
+  this.mozCamera.resumePreview();
+  // After calling takePicture(Camera.ShutterCallback, Camera.PictureCallback,
+  // Camera.PictureCallback) or stopPreview(), and then resuming preview with
+  // startPreview(), the apps should call this method again to resume face
+  // detection. See Bug 1070791.
+  this.focus.startFaceDetection();
+  this.emit('previewresumed');
+};
+
+/**
+ * Sets the selected camera to the
+ * given string and then reloads
+ * the camera.
+ *
+ * If the given camera is already
+ * selected, no action is taken.
+ *
+ * @param {String} camera 'front'|'back'
+ * @public
+ */
+Camera.prototype.setCamera = function(camera) {
+  debug('set camera: %s', camera);
+  if (this.selectedCamera === camera) { return; }
+  this.selectedCamera = camera;
+  this.load();
+};
+
+/**
+ * Toggles between 'picture'
+ * and 'video' capture modes.
+ *
+ * @return {String}
+ * @public
+ */
+Camera.prototype.setMode = function(mode) {
+  debug('setting mode to: %s', mode);
+  if (this.isMode(mode)) { return; }
+  this.mode = mode;
+  this.configure();
+  return this;
+};
+
+/**
+ * States if the camera is currently
+ * set to the passed mode.
+ *
+ * @param  {String}  mode  ['picture'|'video']
+ * @return {Boolean}
+ * @public
+ */
+Camera.prototype.isMode = function(mode) {
+  return this.mode === mode;
+};
+
+/**
+ * Sets a start time and begins
+ * updating the elapsed time
+ * every second.
+ *
+ * @private
+ */
+Camera.prototype.startVideoTimer = function() {
+  this.set('videoStart', new Date().getTime());
+  this.videoTimer = setInterval(this.updateVideoElapsed, 1000);
+  this.updateVideoElapsed();
+};
+
+/**
+ * Clear the video timer interval.
+ *
+ * @private
+ */
+Camera.prototype.stopVideoTimer = function() {
+  clearInterval(this.videoTimer);
+  this.videoTimer = null;
+  this.updateVideoElapsed();
+};
+
+/**
+ * Calculates the elapse time
+ * and updateds the 'videoElapsed'
+ * value.
+ *
+ * We listen for the 'change:'
+ * event emitted elsewhere to
+ * update the UI accordingly.
+ *
+ */
+Camera.prototype.updateVideoElapsed = function() {
+  var now = new Date().getTime();
+  var start = this.get('videoStart');
+  this.set('videoElapsed', (now - start));
+};
+
+/**
+ * Set ISO value.
+ *
+ * @param {String} value
+ * @public
+ */
+Camera.prototype.setISOMode = function(value) {
+  var isoModes = this.mozCamera.capabilities.isoModes;
+  if (isoModes && isoModes.indexOf(value) > -1) {
+    this.mozCamera.isoMode = value;
+  }
+};
+
+/**
+ * Set the mozCamera white-balance value.
+ *
+ * @param {String} value
+ * @public
+ */
+Camera.prototype.setWhiteBalance = function(value){
+  var capabilities = this.mozCamera.capabilities;
+  var modes = capabilities.whiteBalanceModes;
+  if (modes && modes.indexOf(value) > -1) {
+    this.mozCamera.whiteBalanceMode = value;
+  }
+};
+
+/**
+ * Set HDR mode.
+ *
+ * HDR is a scene mode, so we
+ * transform the hdr value to
+ * the appropriate scene value.
+ *
+ * @param {String} value
+ * @public
+ */
+Camera.prototype.setHDR = function(value){
+  debug('set hdr: %s', value);
+  if (!value) { return; }
+  var scene = value === 'on' ? 'hdr' : 'auto';
+  this.setSceneMode(scene);
+};
+
+/**
+ * Set scene mode.
+ *
+ * @param {String} value
+ * @public
+ */
+Camera.prototype.setSceneMode = function(value){
+  var modes = this.mozCamera.capabilities.sceneModes;
+  if (modes.indexOf(value) > -1) {
+    this.mozCamera.sceneMode = value;
+  }
+};
+
+/**
+ * Check if the hardware supports zoom.
+ *
+ * @return {Boolean}
+ */
+Camera.prototype.isZoomSupported = function() {
+  if (!this.mozCamera) {
+    return false;
+  }
+  return this.mozCamera.capabilities.zoomRatios.length > 1;
+};
+
+Camera.prototype.configureZoom = function() {
+  var previewSize = this.previewSize();
+  var maxPreviewSize =
+    CameraUtils.getMaximumPreviewSize(this.previewSizes());
+
+  // Calculate the maximum amount of zoom that the hardware will
+  // perform. This calculation is determined by taking the maximum
+  // supported preview size *width* and dividing by the current preview
+  // size *width*.
+  var maxHardwareZoom = maxPreviewSize.width / previewSize.width;
+  this.set('maxHardwareZoom', maxHardwareZoom);
+
+  this.setZoom(this.getMinimumZoom());
+  this.emit('zoomconfigured', this.getZoom());
+  return this;
+};
+
+Camera.prototype.getMinimumZoom = function() {
+  var zoomRatios = this.mozCamera.capabilities.zoomRatios;
+  if (zoomRatios.length === 0) {
+    return 1.0;
+  }
+
+  return zoomRatios[0];
+};
+
+Camera.prototype.getMaximumZoom = function() {
+  var zoomRatios = this.mozCamera.capabilities.zoomRatios;
+  if (zoomRatios.length === 0) {
+    return 1.0;
+  }
+
+  return zoomRatios[zoomRatios.length - 1];
+};
+
+Camera.prototype.getZoom = function() {
+  return this.mozCamera.zoom;
+};
+
+Camera.prototype.setZoom = function(zoom) {
+  this.zoom = zoom;
+  this.emit('zoomchanged', this.zoom);
+
+  // Stop here if we're already waiting for
+  // `mozCamera.zoom` to be updated.
+  if (this.zoomChangeTimeout) {
+    return;
+  }
+
+  var self = this;
+
+  // Throttle to prevent hammering the Camera API.
+  this.zoomChangeTimeout = window.setTimeout(function() {
+    self.zoomChangeTimeout = null;
+
+    self.mozCamera.zoom = self.zoom;
+  }, 150);
+};
+
+Camera.prototype.getZoomPreviewAdjustment = function() {
+  var zoom = this.mozCamera.zoom;
+  var maxHardwareZoom = this.get('maxHardwareZoom');
+  if (zoom <= maxHardwareZoom) {
+    return 1.0;
+  }
+
+  return zoom / maxHardwareZoom;
+};
+
+/**
+ * Retrieves the angle of orientation of the camera hardware's
+ * image sensor. This value is calculated as the angle that the
+ * camera image needs to be rotated (clockwise) so that it appears
+ * correctly on the display in the device's natural (portrait)
+ * orientation
+ *
+ * Reference:
+ * http://developer.android.com/reference/android/hardware/Camera.CameraInfo.html#orientation
+ *
+ * @return {Number}
+ * @public
+ */
+Camera.prototype.getSensorAngle = function() {
+  return this.mozCamera && this.mozCamera.sensorAngle;
+};
+
+/**
+ * A central place to indicate
+ * the camera is 'busy'.
+ *
+ * @private
+ */
+Camera.prototype.busy = function(type) {
+  debug('busy %s', type || '');
+  this.isBusy = true;
+  this.emit('busy', type);
+  clearTimeout(this.readyTimeout);
+};
+
+/**
+ * A central place to indicate
+ * the camera is 'ready'.
+ *
+ * @private
+ */
+Camera.prototype.ready = function() {
+  var self = this;
+  this.isBusy = false;
+  clearTimeout(this.readyTimeout);
+  this.readyTimeout = setTimeout(function() {
+    debug('ready');
+    self.emit('ready');
+  }, 150);
+};
+
 });
 (function (exports) {
     'use strict';
@@ -3919,492 +4603,831 @@ define('lib/pinch', [
         return newDistance - oldDistance;
     }
 });
-define('app', [
-    'require',
-    'exports',
-    'module',
-    'stop-recording-event',
-    'views/notification',
-    'views/loading-screen',
-    'lib/orientation',
-    'lib/bind-all',
-    'debug',
-    'lib/pinch',
-    'lib/bind',
-    'model'
-], function (require, exports, module) {
-    'use strict';
-    var stopRecordingEvent = require('stop-recording-event');
-    var NotificationView = require('views/notification');
-    var LoadingView = require('views/loading-screen');
-    var orientation = require('lib/orientation');
-    var bindAll = require('lib/bind-all');
-    var debug = require('debug')('app');
-    var Pinch = require('lib/pinch');
-    var bind = require('lib/bind');
-    var model = require('model');
-    module.exports = App;
-    model(App.prototype);
-    function App(options) {
-        debug('initialize');
-        bindAll(this);
-        this.views = {};
-        this.dynamicLazy = {};
-        this.el = options.el;
-        this.win = options.win;
-        this.doc = options.doc;
-        this.perf = options.perf || {};
-        this.pinch = options.pinch || new Pinch(this.el);
-        this.require = options.require || window.requirejs;
-        this.LoadingView = options.LoadingView || LoadingView;
-        this.orientation = options.orientation || orientation;
-        this.inSecureMode = this.win.location.hash === '#secure';
-        this.controllers = options.controllers;
-        this.geolocation = options.geolocation;
-        this.settings = options.settings;
-        this.camera = options.camera;
-        this.activity = {};
-        this.sounds = options.sounds;
-        debug('initialized');
-    }
-    App.prototype.boot = function () {
-        debug('boot');
-        if (this.booted) {
-            return;
-        }
-        this.showSpinner('requestingCamera');
-        this.bindEvents();
-        this.initializeViews();
-        this.runControllers();
-        window.performance.mark('navigationLoaded');
-        window.performance.mark('navigationInteractive');
-        this.injectViews();
-        this.booted = true;
-        debug('booted');
-    };
-    App.prototype.dispatchEvent = function (name) {
-        this.win.dispatchEvent(new CustomEvent(name));
-    };
-    App.prototype.runControllers = function () {
-        debug('run controllers');
-        this.controllers.overlay(this);
-        this.controllers.battery(this);
-        this.controllers.settings(this);
-        this.controllers.activity(this);
-        this.controllers.camera(this);
-        this.controllers.viewfinder(this);
-        this.controllers.hud(this);
-        this.controllers.controls(this);
-        this.controllers.storage(this);
-        debug('controllers run');
-    };
-    App.prototype.loadLazyController = function (controller) {
-        if (!this.criticalPathDone) {
-            this.controllers.lazy.push(controller);
-            return;
-        }
-        if (!this.dynamicLazy[controller]) {
-            this.dynamicLazy[controller] = this.loadLazyControllers([controller]);
-        }
-        return this.dynamicLazy[controller];
-    };
-    App.prototype.loadLazyControllers = function (controllers) {
-        debug('load lazy controllers');
-        var self = this;
-        return new Promise(function (resolve, reject) {
-            self.require(controllers, function () {
-                [].forEach.call(arguments, function (controller) {
-                    controller(self);
-                });
-                debug('controllers loaded');
-                self.emit('lazyloaded');
-                resolve();
-            });
-        });
-    };
-    App.prototype.initializeViews = function () {
-        debug('initializing views');
-        this.views.notification = new NotificationView();
-        debug('views initialized');
-    };
-    App.prototype.injectViews = function () {
-        debug('injecting views');
-        this.views.notification.appendTo(this.el);
-        debug('views injected');
-    };
-    App.prototype.bindEvents = function () {
-        debug('binding events');
-        this.once('storage:checked:healthy', this.geolocationWatch);
-    this.on('storage:checked', function() { this.storageChecked = true; }.bind(this));
-        this.once('viewfinder:visible', this.onCriticalPathDone);
-        this.once('camera:error', this.onCriticalPathDone);
-        this.once('activity', this.onActivity);
-        this.once('newthumbnail', this.onNewThumbnail);
-        this.once('preview', this.onPreview);
-        this.once('camera:willchange', this.onWillChange);
-        this.on('camera:willchange', this.firer('busy'));
-        this.on('ready', this.clearSpinner);
-        this.on('visible', this.onVisible);
-        this.on('hidden', this.onHidden);
-        this.on('reboot', this.onReboot);
-        this.on('busy', this.onBusy);
-        if (this.settings.countdown.selected('key') !== 'off') {
-            this.onCountdown();
-        } else {
-            this.settings.countdown.once('change:selected', this.onCountdown);
-        }
-        this.pinch.on('changed', this.firer('pinch:changed'));
-        this.on('previewgallery:opened', this.pinch.disable);
-        this.on('previewgallery:closed', this.pinch.enable);
-        this.on('settings:opened', this.pinch.disable);
-        this.on('settings:closed', this.pinch.enable);
-        bind(this.doc, 'visibilitychange', this.onVisibilityChange);
-        bind(this.doc, 'DOMRetranslated', this.firer('localized'));
-        bind(this.win, 'beforeunload', this.onBeforeUnload);
-        bind(this.win, 'keydown', this.onKeyDown);
-        bind(this.el, 'click', this.onClick);
-        debug('events bound');
-    };
-    App.prototype.onVisible = function () {
-        this.geolocationWatch();
-        this.orientation.start();
-        this.orientation.lock();
-        debug('visible');
-    };
-    App.prototype.onHidden = function () {
-        this.geolocation.stopWatching();
-        this.orientation.stop();
-        debug('hidden');
-    };
-    App.prototype.onReboot = function () {
-        debug('reboot');
-        window.location.reload();
-    };
-    App.prototype.onClick = function () {
-        debug('click');
-        this.emit('click');
-    };
-    App.prototype.onCriticalPathDone = function () {
-        if (this.criticalPathDone) {
-            return;
-        }
-        debug('critical path done');
-        window.performance.mark('visuallyLoaded');
-        this.listenForStopRecordingEvent();
-        this.loadLazyModules();
-        this.perf.criticalPath = Date.now();
-        this.criticalPathDone = true;
-        this.emit('criticalpathdone');
-    };
-    App.prototype.onActivity = function () {
-        this.loadLazyController('controllers/confirm');
-    };
-    App.prototype.onCountdown = function () {
-        this.loadLazyController('controllers/countdown');
-    };
-    App.prototype.onNewThumbnail = function () {
-        this.loadLazyController('controllers/preview-gallery');
-    };
-    App.prototype.onPreview = function () {
-        var self = this;
-        this.emit('busy', 'lazyLoading');
-        this.loadLazyController('controllers/preview-gallery').then(function () {
-            self.emit('preview');
-            self.emit('ready');
-        });
-    };
-    App.prototype.onWillChange = function () {
-        this.loadLazyController('controllers/recording-timer');
-    };
-    App.prototype.loadLazyModules = function () {
-        debug('load lazy modules');
-        var self = this;
-        var load = this.loadLazyControllers(this.controllers.lazy);
-        var storage = new Promise(function (resolve, reject) {
-            if (self.storageChecked) { resolve(); }
+define("app",["require", "exports", "module", "stop-recording-event", "views/notification", "views/loading-screen", "lib/orientation", "lib/bind-all", "debug", "lib/pinch", "lib/bind", "model"],function(require, exports, module) {
+'use strict';
+
+/**
+ * Dependencies
+ */
+
+var stopRecordingEvent = require('stop-recording-event');
+var NotificationView = require('views/notification');
+var LoadingView = require('views/loading-screen');
+var orientation = require('lib/orientation');
+var bindAll = require('lib/bind-all');
+var debug = require('debug')('app');
+var Pinch = require('lib/pinch');
+var bind = require('lib/bind');
+var model = require('model');
+
+/**
+ * Exports
+ */
+
+module.exports = App;
+
+/**
+ * Mixin `Model` API
+ */
+
+model(App.prototype);
+
+/**
+ * Initialize a new `App`
+ *
+ * Options:
+ *
+ *   - `root` The node to inject content into
+ *
+ * @param {Object} options
+ * @constructor
+ */
+function App(options) {
+  debug('initialize');
+  bindAll(this);
+  this.views = {};
+  this.dynamicLazy = {};
+  this.el = options.el;
+  this.win = options.win;
+  this.doc = options.doc;
+  this.perf = options.perf || {};
+  this.pinch = options.pinch || new Pinch(this.el); // Test hook
+  this.require = options.require || window.requirejs; // Test hook
+  this.LoadingView = options.LoadingView || LoadingView; // test hook
+  this.orientation = options.orientation || orientation; // test hook
+  this.inSecureMode = (this.win.location.hash === '#secure');
+  this.controllers = options.controllers;
+  this.geolocation = options.geolocation;
+  this.settings = options.settings;
+  this.camera = options.camera;
+  this.activity = {};
+  this.sounds = options.sounds;
+  debug('initialized');
+}
+
+/**
+ * Runs all the methods to boot the app.
+ *
+ * The loading screen is shown until the
+ * camera is 'ready', then it is taken down.
+ *
+ * @public
+ */
+App.prototype.boot = function() {
+  debug('boot');
+  if (this.booted) { return; }
+  this.showSpinner('requestingCamera');
+  this.bindEvents();
+  this.initializeViews();
+  this.runControllers();
+
+  // PERFORMANCE MARKER (1): navigationLoaded
+  // Designates that the app's *core* chrome or navigation interface
+  // exists in the DOM and is marked as ready to be displayed.
+  // PERFORMANCE MARKER (2): navigationInteractive
+  // Designates that the app's *core* chrome or navigation interface
+  // has its events bound and is ready for user interaction.
+  window.performance.mark('navigationLoaded');
+  window.performance.mark('navigationInteractive');
+
+  this.injectViews();
+  this.booted = true;
+  debug('booted');
+};
+
+App.prototype.dispatchEvent = function(name) {
+  this.win.dispatchEvent(new CustomEvent(name));
+};
+
+/**
+ * Runs controllers to glue all
+ * the parts of the app together.
+ *
+ * @private
+ */
+App.prototype.runControllers = function() {
+  debug('run controllers');
+  this.controllers.overlay(this);
+  this.controllers.battery(this);
+  this.controllers.settings(this);
+  this.controllers.activity(this);
+  this.controllers.camera(this);
+  this.controllers.viewfinder(this);
+  this.controllers.hud(this);
+  this.controllers.controls(this);
+  this.controllers.storage(this);
+  debug('controllers run');
+};
+
+/**
+ * Load an extra lazy controller. Used for
+ * controllers only needed based on configuration.
+ *
+ * @param {String} controller
+ */
+App.prototype.loadLazyController = function(controller) {
+  if (!this.criticalPathDone) {
+    this.controllers.lazy.push(controller);
+    return;
+  }
+  if (!this.dynamicLazy[controller]) {
+    this.dynamicLazy[controller] = this.loadLazyControllers([controller]);
+  }
+  return this.dynamicLazy[controller];
+};
+
+/**
+ * Load and run all the lazy controllers.
+ *
+ * @param  {Function} done
+ */
+App.prototype.loadLazyControllers = function(controllers) {
+  debug('load lazy controllers');
+  var self = this;
+  return new Promise(function(resolve, reject) {
+    self.require(controllers, function() {
+      [].forEach.call(arguments, function(controller) { controller(self); });
+      debug('controllers loaded');
+      self.emit('lazyloaded');
+      resolve();
+    });
+  });
+};
+
+/**
+ * Initialize views.
+ *
+ * @private
+ */
+App.prototype.initializeViews = function() {
+  debug('initializing views');
+  this.views.notification = new NotificationView();
+  debug('views initialized');
+};
+
+/**
+ * Put views in the DOM.
+ *
+ * @private
+ */
+App.prototype.injectViews = function() {
+  debug('injecting views');
+  this.views.notification.appendTo(this.el);
+  debug('views injected');
+};
+
+/**
+ * Attaches event handlers.
+ *
+ * @private
+ */
+App.prototype.bindEvents = function() {
+  debug('binding events');
+
+  // App
+  this.once('storage:checked:healthy', this.geolocationWatch);
+  this.on('storage:checked', function() { this.storageChecked = true; }.bind(this));
+  this.once('viewfinder:visible', this.onCriticalPathDone);
+  this.once('camera:error', this.onCriticalPathDone);
+  this.once('activity', this.onActivity);
+  this.once('newthumbnail', this.onNewThumbnail);
+  this.once('preview', this.onPreview);
+  this.once('camera:willchange', this.onWillChange);
+  this.on('camera:willchange', this.firer('busy'));
+  this.on('ready', this.clearSpinner);
+  this.on('visible', this.onVisible);
+  this.on('hidden', this.onHidden);
+  this.on('reboot', this.onReboot);
+  this.on('busy', this.onBusy);
+
+  // Settings
+  if (this.settings.countdown.selected('key') !== 'off') {
+    this.onCountdown();
+  } else {
+    this.settings.countdown.once('change:selected', this.onCountdown);
+  }
+
+  // Pinch
+  this.pinch.on('changed', this.firer('pinch:changed'));
+  this.on('previewgallery:opened', this.pinch.disable);
+  this.on('previewgallery:closed', this.pinch.enable);
+  this.on('settings:opened', this.pinch.disable);
+  this.on('settings:closed', this.pinch.enable);
+
+  // DOM
+  bind(this.doc, 'visibilitychange', this.onVisibilityChange);
+
+  // we bind to window.onlocalized in order not to depend
+  // on l10n.js loading (which is lazy). See bug 999132
+  bind(this.doc, 'DOMRetranslated', this.firer('localized'));
+
+  bind(this.win, 'beforeunload', this.onBeforeUnload);
+  bind(this.win, 'keydown', this.onKeyDown);
+  bind(this.el, 'click', this.onClick);
+  debug('events bound');
+};
+
+/**
+ * Tasks to run when the
+ * app becomes visible.
+ *
+ * Check the storage again as users
+ * may have made changes since the
+ * app was minimised
+ */
+App.prototype.onVisible = function() {
+  this.geolocationWatch();
+  this.orientation.start();
+  this.orientation.lock();
+  debug('visible');
+};
+
+/**
+ * Tasks to run when the
+ * app is minimised/hidden.
+ *
+ * @private
+ */
+App.prototype.onHidden = function() {
+  this.geolocation.stopWatching();
+  this.orientation.stop();
+  debug('hidden');
+};
+
+
+/**
+ * Reboots the application
+ *
+ * @private
+ */
+App.prototype.onReboot = function() {
+  debug('reboot');
+  window.location.reload();
+};
+
+
+/**
+ * Emit a click event that other
+ * modules can listen to.
+ *
+ * @private
+ */
+App.prototype.onClick = function() {
+  debug('click');
+  this.emit('click');
+};
+
+/**
+ * Log when critical path has completed.
+ *
+ * @private
+ */
+App.prototype.onCriticalPathDone = function() {
+  if (this.criticalPathDone) { return; }
+  debug('critical path done');
+  // PERFORMANCE MARKER (3): visuallyLoaded
+  // Designates that the app is visually loaded (e.g.: all of the
+  // "above-the-fold" content exists in the DOM and is marked as
+  // ready to be displayed).
+  window.performance.mark('visuallyLoaded');
+
+  // Load non-critical modules
+  this.listenForStopRecordingEvent();
+  this.loadLazyModules();
+  this.perf.criticalPath = Date.now();
+  this.criticalPathDone = true;
+  this.emit('criticalpathdone');
+};
+
+/**
+ * Lazy load activity dependencies.
+ *
+ * @private
+ */
+App.prototype.onActivity = function() {
+  this.loadLazyController('controllers/confirm');
+};
+
+App.prototype.onCountdown = function() {
+  this.loadLazyController('controllers/countdown');
+};
+
+App.prototype.onNewThumbnail = function() {
+  this.loadLazyController('controllers/preview-gallery');
+};
+
+App.prototype.onPreview = function() {
+  var self = this;
+  this.emit('busy', 'lazyLoading');
+  this.loadLazyController('controllers/preview-gallery').then(function() {
+    self.emit('preview');
+    self.emit('ready');
+  });
+};
+
+App.prototype.onWillChange = function() {
+  this.loadLazyController('controllers/recording-timer');
+};
+
+App.prototype.loadLazyModules = function() {
+  debug('load lazy modules');
+  var self = this;
+
+  var load = this.loadLazyControllers(this.controllers.lazy);
+  var storage = new Promise(function(resolve, reject) {
+    if (self.storageChecked) { resolve(); }
     else { self.once('storage:checked', resolve); }
-        });
-        Promise.all([
-            load,
-            storage
-        ]).then(function () {
-            debug('app fully loaded');
-            window.performance.mark('contentInteractive');
-            self.loaded = true;
-            self.emit('loaded');
-            self.perf.loaded = Date.now();
-            self.logPerf();
-            window.performance.mark('fullyLoaded');
-        });
-    };
-    App.prototype.logPerf = function () {
-        var timing = window.performance.timing;
-        console.log('first module: %s', this.perf.firstModule - this.perf.jsStarted + 'ms');
-        console.log('critical-path: %s', this.perf.criticalPath - timing.domLoading + 'ms');
-        console.log('app-fully-loaded: %s', this.perf.loaded - timing.domLoading + 'ms');
-    };
-    App.prototype.geolocationWatch = function () {
-        var shouldWatch = !this.activity.pick && !this.hidden;
-        if (shouldWatch) {
-            this.geolocation.watch();
-        }
-    };
-    App.prototype.onVisibilityChange = function () {
-        this.hidden = this.doc.hidden;
-        this.emit(this.hidden ? 'hidden' : 'visible');
-    };
-    App.prototype.onBeforeUnload = function () {
-        this.emit('beforeunload');
-        debug('beforeunload');
-    };
-    App.prototype.showSpinner = function (key) {
-        debug('show loading type: %s', key);
-        this.busy = true;
-        var view = this.views.loading;
-        if (view) {
-            return;
-        }
-        var ms = this.settings.spinnerTimeouts.get(key) || 0;
-        var self = this;
-        clearTimeout(this.spinnerTimeout);
-        this.spinnerTimeout = setTimeout(function () {
-            self.views.loading = new self.LoadingView();
-            self.views.loading.appendTo(self.el).show();
-            debug('loading shown');
-        }, ms);
-    };
-    App.prototype.clearSpinner = function () {
-        debug('clear loading');
-        this.busy = false;
-        var view = this.views.loading;
-        clearTimeout(this.spinnerTimeout);
-        if (!view) {
-            return;
-        }
-        view.hide(view.destroy);
-        this.views.loading = null;
-    };
-    App.prototype.onBusy = function (type) {
-        debug('camera busy, type: %s', type);
-        this.busy = true;
-        var delay = this.settings.spinnerTimeouts.get(type);
-        if (delay) {
-            this.showSpinner(type);
-        }
-    };
-    App.prototype.listenForStopRecordingEvent = function () {
-        debug('listen for stop recording events');
-        stopRecordingEvent.start();
-        addEventListener('stoprecording', this.firer('stoprecording'));
-    };
-    App.prototype.onKeyDown = function (e) {
-        var key = e.key.toLowerCase();
-        var type = this.settings.keyDownEvents.get(key);
-        if (type) {
-            this.emit('keydown:' + type, e);
-        }
-    };
+  });
+
+  // All done
+  Promise.all([load, storage]).then(function() {
+    debug('app fully loaded');
+
+    // PERFORMANCE MARKER (4): contentInteractive
+    // Designates that the app has its events bound for the minimum
+    // set of functionality to allow the user to interact with the
+    // "above-the-fold" content.
+    window.performance.mark('contentInteractive');
+
+    self.loaded = true;
+    self.emit('loaded');
+    self.perf.loaded = Date.now();
+    self.logPerf();
+
+    // PERFORMANCE MARKER (5): fullyLoaded
+    // Designates that the app is *completely* loaded and all relevant
+    // "below-the-fold" content exists in the DOM, is marked visible,
+    // has its events bound and is ready for user interaction. All
+    // required startup background processing should be complete.
+    window.performance.mark('fullyLoaded');
+  });
+};
+
+App.prototype.logPerf =function() {
+  var timing = window.performance.timing;
+  console.log('first module: %s',
+    this.perf.firstModule - this.perf.jsStarted + 'ms');
+  console.log('critical-path: %s',
+    this.perf.criticalPath -  timing.domLoading + 'ms');
+  console.log('app-fully-loaded: %s',
+    this.perf.loaded - timing.domLoading + 'ms');
+};
+
+/**
+ * Begins watching location if not within
+ * a pending activity and the app isn't
+ * currently hidden.
+ *
+ * Watching is delayed by the `promptDelay`
+ * defined in settings.
+ *
+ * @private
+ */
+App.prototype.geolocationWatch = function() {
+  var shouldWatch = !this.activity.pick && !this.hidden;
+  if (shouldWatch) { this.geolocation.watch(); }
+};
+
+/**
+ * Responds to the `visibilitychange`
+ * event, emitting useful app events
+ * that allow us to perform relate
+ * work elsewhere.
+ *
+ * @private
+ */
+App.prototype.onVisibilityChange = function() {
+  this.hidden = this.doc.hidden;
+  this.emit(this.hidden ? 'hidden' : 'visible');
+};
+
+/**
+ * Runs just before the
+ * app is destroyed.
+ *
+ * @private
+ */
+App.prototype.onBeforeUnload = function() {
+  this.emit('beforeunload');
+  debug('beforeunload');
+};
+
+/**
+ * Shows the loading screen after the
+ * number of ms defined in config.js
+ *
+ * @param {String} type
+ * @private
+ */
+App.prototype.showSpinner = function(key) {
+  debug('show loading type: %s', key);
+  this.busy = true;
+
+  var view = this.views.loading;
+  if (view) {
+    return;
+  }
+
+  var ms = this.settings.spinnerTimeouts.get(key) || 0;
+  var self = this;
+
+  clearTimeout(this.spinnerTimeout);
+  this.spinnerTimeout = setTimeout(function() {
+    self.views.loading = new self.LoadingView();
+    self.views.loading.appendTo(self.el).show();
+    debug('loading shown');
+  }, ms);
+};
+
+/**
+ * Clears the loadings screen, or
+ * any pending loading screen.
+ *
+ * @private
+ */
+App.prototype.clearSpinner = function() {
+  debug('clear loading');
+  this.busy = false;
+  var view = this.views.loading;
+  clearTimeout(this.spinnerTimeout);
+  if (!view) { return; }
+  view.hide(view.destroy);
+  this.views.loading = null;
+};
+
+/**
+ * When the camera indicates it's busy it
+ * sometimes passes a `type` string. When
+ * this type matches one of our keys in the
+ * `spinnerTimeouts` config, we display the
+ * loading screen passing on the type.
+ *
+ * @param  {String} type
+ * @private
+ */
+App.prototype.onBusy = function(type) {
+  debug('camera busy, type: %s', type);
+  this.busy = true;
+  var delay = this.settings.spinnerTimeouts.get(type);
+  if (delay) { this.showSpinner(type); }
+};
+
+/**
+ * If the system app is opening an attention screen (because
+ * of an incoming call or an alarm, e.g.) and if we are
+ * currently recording a video then we need to stop recording
+ * before the ringer or alarm starts sounding. We will be sent
+ * to the background shortly after this and will stop recording
+ * when that happens, but by that time it is too late and we
+ * have already recorded some sound. See bugs 995540 and 1006200.
+ *
+ * Similarly, if the user presses the Home button or switches to
+ * another app while recording, we need to stop recording right away,
+ * even if the system is overloaded and we don't get a visiblitychange
+ * event right away. See bug 1046167.
+ *
+ * To make this work, we rely on shared/js/stop_recording_event.js which
+ * abuses the settings API to allow the system app to broadcast a "you
+ * will soon be hidden" message to any certified apps that care. There
+ * ought to be a better way, but this is a quick way to fix a
+ * last-minute release blocker.
+ *
+ * @private
+ */
+App.prototype.listenForStopRecordingEvent = function() {
+  debug('listen for stop recording events');
+
+  // Start the module that generates
+  // the stoprecording events and listen
+  // for those custom DOM events and emit
+  // them using our internal event emitter
+  stopRecordingEvent.start();
+  addEventListener('stoprecording', this.firer('stoprecording'));
+};
+
+
+/**
+ * When the device's hardware keys
+ * are pressed we emit a global
+ * app event that other controllers
+ * can respond to.
+ *
+ * TIP: Check config.js for the map
+ * of key names to types.
+ *
+ * @param  {Event} e
+ * @private
+ */
+App.prototype.onKeyDown = function(e) {
+  var key = e.key.toLowerCase();
+  var type = this.settings.keyDownEvents.get(key);
+  if (type) { this.emit('keydown:' + type, e); }
+};
+
+
 });
-define('controllers/overlay', [
-    'require',
-    'exports',
-    'module',
-    'debug',
-    'lib/bind-all'
-], function (require, exports, module) {
-    'use strict';
-    var debug = require('debug')('controller:overlay');
-    var bindAll = require('lib/bind-all');
-    module.exports = function (app) {
-        return new OverlayController(app);
+define("controllers/overlay",["require", "exports", "module", "debug", "lib/bind-all"],function(require, exports, module) {
+'use strict';
+
+/**
+ * Dependencies
+ */
+
+var debug = require('debug')('controller:overlay');
+var bindAll = require('lib/bind-all');
+
+/**
+ * Exports
+ */
+
+module.exports = function(app) { return new OverlayController(app); };
+module.exports.OverlayController = OverlayController;
+
+/**
+ * Initialize a new `OverlayController`
+ *
+ * @param {App} app
+ */
+function OverlayController(app) {
+  bindAll(this);
+  this.overlays = {};
+  this.app = app;
+  this.require = app.require;
+  this.activity = app.activity;
+  this.bindEvents();
+  debug('initialized');
+}
+
+OverlayController.prototype.bindEvents = function() {
+  this.app.on('storage:changed', this.onStorageChanged);
+  this.app.on('change:batteryStatus', this.onBatteryChanged);
+  this.app.on('camera:requesting', this.onCameraRequesting);
+  this.app.on('camera:error', this.onCameraError);
+};
+
+/**
+ * Respond to storage `statechange`
+ * events by inserting or destroying
+ * overlays from the app.
+ *
+ * @param  {String} value  ['nospace'|'shared'|'unavailable'|'available']
+ */
+OverlayController.prototype.onStorageChanged = function(state) {
+  this.updateOverlay('storage', state !== 'available', state);
+};
+
+/**
+ * Respond to battery `statuschange`
+ * events by inserting or destroying
+ * overlays from the app.
+ *
+ * @param  {String} status  ['shutdown'|'critical'|'verylow'|'low']
+ */
+OverlayController.prototype.onBatteryChanged = function(state) {
+  this.updateOverlay('battery', state === 'shutdown', state);
+};
+
+/**
+ * Respond to camera `requesting`
+ * events by destroying overlays
+ * from the app.
+ *
+ * @param  {String} state  ['start'|'success'|'fail']
+ */
+OverlayController.prototype.onCameraRequesting = function() {
+  this.updateOverlay('cameraError', false);
+};
+
+/**
+ * Respond to camera `error`
+ * events by inserting overlays
+ * into the app.
+ *
+ * @param  {String} state  ['start'|'success'|'fail']
+ */
+OverlayController.prototype.onCameraError = function(type) {
+  this.updateOverlay('cameraError', true, type);
+};
+
+OverlayController.prototype.updateOverlay = function(type, enabled, reason) {
+  debug('\'%s/%s\' overlay %s', type, reason, enabled);
+
+  var overlay = this.overlays[type];
+  if (!overlay) {
+    overlay = this.overlays[type] = {
+      id: 0,
     };
-    module.exports.OverlayController = OverlayController;
-    function OverlayController(app) {
-        bindAll(this);
-        this.overlays = {};
-        this.app = app;
-        this.require = app.require;
-        this.activity = app.activity;
-        this.bindEvents();
-        debug('initialized');
+  }
+
+  if (overlay.view) {
+    overlay.view.destroy();
+    delete overlay.view;
+  }
+
+  var id = ++overlay.id;
+  if (!enabled) {
+    return;
+  }
+
+  var self = this;
+  this.require(['views/overlay'], function(OverlayView) {
+    if (id !== overlay.id) {
+      return;
     }
-    OverlayController.prototype.bindEvents = function () {
-        this.app.on('storage:changed', this.onStorageChanged);
-        this.app.on('change:batteryStatus', this.onBatteryChanged);
-        this.app.on('camera:requesting', this.onCameraRequesting);
-        this.app.on('camera:error', this.onCameraError);
-    };
-    OverlayController.prototype.onStorageChanged = function (state) {
-        this.updateOverlay('storage', state !== 'available', state);
-    };
-    OverlayController.prototype.onBatteryChanged = function (state) {
-        this.updateOverlay('battery', state === 'shutdown', state);
-    };
-    OverlayController.prototype.onCameraRequesting = function () {
-        this.updateOverlay('cameraError', false);
-    };
-    OverlayController.prototype.onCameraError = function (type) {
-        this.updateOverlay('cameraError', true, type);
-    };
-    OverlayController.prototype.updateOverlay = function (type, enabled, reason) {
-        debug('\'%s/%s\' overlay %s', type, reason, enabled);
-        var overlay = this.overlays[type];
-        if (!overlay) {
-            overlay = this.overlays[type] = { id: 0 };
+
+    var closable = self.activity.pick || reason === 'request-fail';
+    var view = new OverlayView({
+      type: reason,
+      closable: closable,
+    });
+    if (!view.rendered()) {
+      return;
+    }
+
+    overlay.view = view.appendTo(document.body)
+      .on('click:close-btn', function() {
+        if (reason === 'request-fail' && !self.activity.pick) {
+          self.updateOverlay(type, false);
+          return;
         }
-        if (overlay.view) {
-            overlay.view.destroy();
-            delete overlay.view;
-        }
-        var id = ++overlay.id;
-        if (!enabled) {
-            return;
-        }
-        var self = this;
-        this.require(['views/overlay'], function (OverlayView) {
-            if (id !== overlay.id) {
-                return;
-            }
-            var closable = self.activity.pick || reason === 'request-fail';
-            var view = new OverlayView({
-                type: reason,
-                closable: closable
-            });
-            if (!view.rendered()) {
-                return;
-            }
-            overlay.view = view.appendTo(document.body).on('click:close-btn', function () {
-                if (reason === 'request-fail' && !self.activity.pick) {
-                  self.updateOverlay(type, false);
-                  return;
-                }
-                self.app.emit('activitycanceled');
-            });
-            debug('inserted \'%s/%s\' overlay', type, reason);
-        });
-    };
+        self.app.emit('activitycanceled');
+      });
+
+    debug('inserted \'%s/%s\' overlay', type, reason);
+  });
+};
+
 });
-define('controllers/battery', [
-    'require',
-    'exports',
-    'module',
-    'debug',
-    'lib/bind-all',
-    'lib/bind'
-], function (require, exports, module) {
-    var debug = require('debug')('controller:battery');
-    var bindAll = require('lib/bind-all');
-    var bind = require('lib/bind');
-    module.exports = function (app) {
-        return new BatteryController(app);
-    };
-    module.exports.BatteryController = BatteryController;
-    function BatteryController(app) {
-        bindAll(this);
-        this.app = app;
-        this.battery = app.battery || navigator.battery || navigator.mozBattery;
+define("controllers/battery",["require", "exports", "module", "debug", "lib/bind-all", "lib/bind"],function(require, exports, module) {
+'use strict';
+
+/**
+ * Dependencies
+ */
+
+var debug = require('debug')('controller:battery');
+var bindAll = require('lib/bind-all');
+var bind = require('lib/bind');
+
+/**
+ * Exports
+ */
+
+module.exports = function(app) { return new BatteryController(app); };
+module.exports.BatteryController = BatteryController;
+
+/**
+ * Initialize a new `BatteryController`
+ *
+ * @param {Object} options
+ */
+function BatteryController(app) {
+  bindAll(this);
+  this.app = app;
+  this.battery = app.battery || navigator.battery || navigator.mozBattery;
   if (!this.battery) { this.app.set('batteryStatus', 'unknown'); return; }
-        this.levels = app.settings.battery.get('levels');
-        this.notification = app.views.notification;
-        this.bindEvents();
-        this.updateStatus();
-        debug('initialized');
+  this.levels = app.settings.battery.get('levels');
+  this.notification = app.views.notification;
+  this.bindEvents();
+  this.updateStatus();
+  debug('initialized');
+}
+
+/**
+ * Bind callbacks to required events.
+ *
+ * @private
+ */
+BatteryController.prototype.bindEvents = function() {
+  bind(this.battery, 'levelchange', this.updateStatus);
+  bind(this.battery, 'chargingchange', this.updateStatus);
+  this.app.on('change:batteryStatus', this.onStatusChange);
+  this.app.on('change:recording', this.updatePowerSave);
+
+  var mozSettings = navigator.mozSettings;
+  mozSettings.addObserver('powersave.enabled', this.onPowerSaveChange);
+  mozSettings.createLock().get('powersave.enabled').then(
+    this.onPowerSaveChange);
+};
+
+/**
+ * Callback from settings when the power save state changes.
+ *
+ * @private
+ */
+BatteryController.prototype.onPowerSaveChange = function(values) {
+  var value;
+  if (values.settingValue !== undefined) {
+    value = values.settingValue;
+  } else {
+    value = values['powersave.enabled'];
+  }
+  this.powerSaveEnabled = value;
+  this.updatePowerSave();
+};
+
+/**
+ * Emits powersave event if state has changed.
+ *
+ * @private
+ */
+BatteryController.prototype.updatePowerSave = function() {
+  var state = this.powerSaveEnabled && !this.app.get('recording');
+  if (this.powerSave === state) {
+    return;
+  }
+
+  this.powerSave = state;
+  debug('power save: ' + state);
+  this.app.emit('battery:powersave', state);
+};
+
+/**
+ * Map of status keys to message.
+ *
+ * @type {Object}
+ * @private
+ */
+BatteryController.prototype.notifications = {
+  low: {
+    text: 'battery-low-text',
+    attrs: {
+      'data-icon': 'battery-3',
+      'data-l10n-id': 'battery-low-indicator'
+    },
+  },
+  verylow: {
+    text: 'battery-verylow-text',
+    attrs: {
+      'data-icon': 'battery-1',
+      'data-l10n-id': 'battery-verylow-indicator'
     }
-    BatteryController.prototype.bindEvents = function () {
-        bind(this.battery, 'levelchange', this.updateStatus);
-        bind(this.battery, 'chargingchange', this.updateStatus);
-        this.app.on('change:batteryStatus', this.onStatusChange);
-        this.app.on('change:recording', this.updatePowerSave);
-        var mozSettings = navigator.mozSettings;
-        mozSettings.addObserver('powersave.enabled', this.onPowerSaveChange);
-        mozSettings.createLock().get('powersave.enabled').then(this.onPowerSaveChange);
-    };
-    BatteryController.prototype.onPowerSaveChange = function (values) {
-        var value;
-        if (values.settingValue !== undefined) {
-            value = values.settingValue;
-        } else {
-            value = values['powersave.enabled'];
-        }
-        this.powerSaveEnabled = value;
-        this.updatePowerSave();
-    };
-    BatteryController.prototype.updatePowerSave = function () {
-        var state = this.powerSaveEnabled && !this.app.get('recording');
-        if (this.powerSave === state) {
-            return;
-        }
-        this.powerSave = state;
-        debug('power save: ' + state);
-        this.app.emit('battery:powersave', state);
-    };
-    BatteryController.prototype.notifications = {
-        low: {
-            text: 'battery-low-text',
-            attrs: {
-                'data-icon': 'battery-3',
-                'data-l10n-id': 'battery-low-indicator'
-            }
-        },
-        verylow: {
-            text: 'battery-verylow-text',
-            attrs: {
-                'data-icon': 'battery-1',
-                'data-l10n-id': 'battery-verylow-indicator'
-            }
-        },
-        critical: {
-            text: 'battery-critical-text',
-            attrs: {
-                'data-icon': 'battery-1',
-                'data-l10n-id': 'battery-critical-indicator'
-            },
-            persistent: true
-        }
-    };
-    BatteryController.prototype.updateStatus = function () {
-        var previous = this.app.get('batteryStatus');
-        var current = this.getStatus(this.battery);
-        if (current !== previous) {
-            this.app.set('batteryStatus', current);
-        }
-    };
-    BatteryController.prototype.getStatus = function (battery) {
-        var level = Math.round(battery.level * 100);
-        var levels = this.levels;
-        if (battery.charging) {
-            return 'charging';
-        } else if (level <= levels.shutdown) {
-            return 'shutdown';
-        } else if (level <= levels.critical) {
-            return 'critical';
-        } else if (level <= levels.verylow) {
-            return 'verylow';
-        } else if (level <= levels.low) {
-            return 'low';
-        } else {
-            return 'healthy';
-        }
-    };
-    BatteryController.prototype.onStatusChange = function (status) {
-        this.clearLastNotification();
-        this.displayNotification(status);
-    };
-    BatteryController.prototype.displayNotification = function (status) {
-        var notification = this.notifications[status];
-        if (!notification) {
-            return;
-        }
-        this.lastNotification = this.notification.display({
-            text: notification.text,
-            className: notification.className,
-            attrs: notification.attrs,
-            persistent: notification.persistent
-        });
-    };
-    BatteryController.prototype.clearLastNotification = function () {
-        this.notification.clear(this.lastNotification);
-    };
+  },
+  critical: {
+    text: 'battery-critical-text',
+    attrs: {
+      'data-icon': 'battery-1',
+      'data-l10n-id': 'battery-critical-indicator'
+    },
+    persistent: true
+  }
+};
+
+/**
+ * Updates app `batteryStatus` and
+ * manages battery notifications.
+ *
+ * @private
+ */
+BatteryController.prototype.updateStatus = function () {
+  var previous = this.app.get('batteryStatus');
+  var current = this.getStatus(this.battery);
+  if (current !== previous) {
+    this.app.set('batteryStatus', current);
+  }
+};
+
+/**
+ * Returns a status key derived
+ * from the given `battery` object.
+ *
+ * @param  {Battery} battery
+ * @return {String}
+ * @private
+ */
+BatteryController.prototype.getStatus = function(battery) {
+  var level = Math.round(battery.level * 100);
+  var levels = this.levels;
+
+  if (battery.charging) { return 'charging'; }
+  else if (level <= levels.shutdown) { return 'shutdown'; }
+  else if (level <= levels.critical) { return 'critical'; }
+  else if (level <= levels.verylow) { return 'verylow'; }
+  else if (level <= levels.low) { return 'low'; }
+  else { return 'healthy'; }
+};
+
+BatteryController.prototype.onStatusChange = function(status) {
+  this.clearLastNotification();
+  this.displayNotification(status);
+};
+
+BatteryController.prototype.displayNotification = function(status) {
+  var notification = this.notifications[status];
+  if (!notification) { return; }
+
+  this.lastNotification = this.notification.display({
+    text: notification.text,
+    className: notification.className,
+    attrs: notification.attrs,
+    persistent: notification.persistent
+  });
+};
+
+BatteryController.prototype.clearLastNotification = function() {
+  this.notification.clear(this.lastNotification);
+};
+
 });
 define('views/hud', [
     'require',
@@ -5324,185 +6347,320 @@ define('lib/camera-coordinates', [
         }
     };
 });
-define('views/viewfinder', [
-    'require',
-    'exports',
-    'module',
-    'debug',
-    'lib/bind',
-    'lib/camera-utils',
-    'view'
-], function (require, exports, module) {
-    'use strict';
-    var debug = require('debug')('view:viewfinder');
-    var bind = require('lib/bind');
-    var CameraUtils = require('lib/camera-utils');
-    var View = require('view');
-    var isZoomEnabled = false;
-    var scaleSizeTo = {
-        fill: CameraUtils.scaleSizeToFillViewport,
-        fit: CameraUtils.scaleSizeToFitViewport
+define("views/viewfinder",["require", "exports", "module", "debug", "lib/bind", "lib/camera-utils", "view"],function(require, exports, module) {
+'use strict';
+
+/**
+ * Dependencies
+ */
+
+var debug = require('debug')('view:viewfinder');
+var bind = require('lib/bind');
+var CameraUtils = require('lib/camera-utils');
+var View = require('view');
+
+/**
+ * Locals
+ */
+
+var isZoomEnabled = false;
+var scaleSizeTo = {
+  fill: CameraUtils.scaleSizeToFillViewport,
+  fit: CameraUtils.scaleSizeToFitViewport
+};
+
+var clamp = function(value, minimum, maximum) {
+  return Math.min(Math.max(value, minimum), maximum);
+};
+
+module.exports = View.extend({
+  name: 'viewfinder',
+  className: 'js-viewfinder',
+  fadeTime: 360,
+
+  initialize: function() {
+    this.render();
+    this.getSize();
+  },
+
+  render: function() {
+    this.el.innerHTML = this.template();
+    this.els.frame = this.find('.js-frame');
+    this.els.video = this.find('.js-video');
+    this.els.videoContainer = this.find('.js-video-container');
+
+    // Clean up
+    delete this.template;
+
+    debug('rendered');
+    return this.bindEvents();
+  },
+
+  bindEvents: function() {
+    bind(this.el, 'click', this.onClick);
+    bind(this.el, 'animationend', this.onShutterEnd);
+    return this;
+  },
+
+  /**
+   * Stores the container size.
+   *
+   * We're using window dimensions
+   * here to avoid causing costly
+   * reflows.
+   *
+   * @public
+   */
+  getSize: function() {
+    this.width = window.innerWidth;
+    this.height = window.innerHeight;
+    return {
+      width: this.width,
+      height: this.height
     };
-    var clamp = function (value, minimum, maximum) {
-        return Math.min(Math.max(value, minimum), maximum);
-    };
-    module.exports = View.extend({
-        name: 'viewfinder',
-        className: 'js-viewfinder',
-        fadeTime: 360,
-        initialize: function () {
-            this.render();
-            this.getSize();
-        },
-        render: function () {
-            this.el.innerHTML = this.template();
-            this.els.frame = this.find('.js-frame');
-            this.els.video = this.find('.js-video');
-            this.els.videoContainer = this.find('.js-video-container');
-            delete this.template;
-            debug('rendered');
-            return this.bindEvents();
-        },
-        bindEvents: function () {
-            bind(this.el, 'click', this.onClick);
-            bind(this.el, 'animationend', this.onShutterEnd);
-            return this;
-        },
-        getSize: function () {
-            this.width = window.innerWidth;
-            this.height = window.innerHeight;
-            return {
-                width: this.width,
-                height: this.height
-            };
-        },
-        onClick: function (e) {
-            this.emit('click', e);
-        },
-        enableZoom: function (minimumZoom, maximumZoom) {
-            if (minimumZoom) {
-                this._minimumZoom = minimumZoom;
-            }
-            if (maximumZoom) {
-                this._maximumZoom = maximumZoom;
-            }
-            isZoomEnabled = true;
-        },
-        disableZoom: function () {
-            this._minimumZoom = 1;
-            this._maximumZoom = 1;
-            this.setZoom(1);
-            isZoomEnabled = false;
-        },
-        _minimumZoom: 1,
-        setMinimumZoom: function (minimumZoom) {
-            this._minimumZoom = minimumZoom;
-        },
-        _maximumZoom: 1,
-        setMaximumZoom: function (maximumZoom) {
-            this._maximumZoom = maximumZoom;
-        },
-        _zoom: 1,
-        setZoom: function (zoom) {
-            if (!isZoomEnabled) {
-                return;
-            }
-            this._zoom = clamp(zoom, this._minimumZoom, this._maximumZoom);
-        },
-        _useZoomPreviewAdjustment: false,
-        enableZoomPreviewAdjustment: function () {
-            this._useZoomPreviewAdjustment = true;
-        },
-        disableZoomPreviewAdjustment: function () {
-            this._useZoomPreviewAdjustment = false;
-        },
-        setZoomPreviewAdjustment: function (zoomPreviewAdjustment) {
-            if (this._useZoomPreviewAdjustment) {
-                this.els.video.style.transform = 'scale(' + zoomPreviewAdjustment + ')';
-            }
-        },
-        stopStream: function () {
-            this.els.video.mozSrcObject = null;
-        },
-        fadeOut: function () {
-            debug('fade-out');
-            var self = this;
-            this.hide();
-            clearTimeout(this.fadeTimeout);
-            this.fadeTimeout = setTimeout(function () {
-                self.emit('fadedout');
-            }, this.fadeTime);
-        },
-        fadeIn: function (firstRun) {
-            debug('fade-in');
-            this.show();
-            if (firstRun) {
-                this.emit('fadedin');
-                requestAnimationFrame(() => {
-                    this.el.style.transitionDuration = this.fadeTime + 'ms';
-                });
-            } else {
-                this.fadeTimeout = setTimeout(this.firer('fadedin'), this.fadeTime);
-            }
-        },
-        shutter: function () {
-            this.el.classList.add('shutter');
-        },
-        onShutterEnd: function () {
-            this.reflow = this.el.offsetTop;
-            this.el.classList.remove('shutter');
-        },
-        updatePreview: function (preview, sensorAngle, mirrored) {
-            if (!preview) {
-                return;
-            }
-            // Recompute when the embedded app becomes visible or rotates.
-            this.getSize();
-            if (!this.width || !this.height) { return; }
-            var aspect;
-            if (sensorAngle % 180 === 0) {
-                this.container = {
-                    width: this.width,
-                    height: this.height,
-                    aspect: this.width / this.height
-                };
-                aspect = preview.height / preview.width;
-            } else {
-                this.container = {
-                    width: this.height,
-                    height: this.width,
-                    aspect: this.height / this.width
-                };
-                aspect = preview.width / preview.height;
-            }
-            var shouldFill = aspect > this.container.aspect;
-            var scaleType = this.scaleType || (shouldFill ? 'fill' : 'fit');
-            this.updatePreviewMetrics(preview, sensorAngle, mirrored, scaleType);
-        },
-        updatePreviewMetrics: function (preview, sensorAngle, mirrored, scaleType) {
-            debug('update preview scaleType: %s', scaleType, preview);
-            var landscape = scaleSizeTo[scaleType](this.container, preview);
-            var portrait = {
-                width: landscape.height,
-                height: landscape.width
-            };
-            this.els.frame.style.width = portrait.width + 'px';
-            this.els.frame.style.height = portrait.height + 'px';
-            var transform = '';
-            if (mirrored) {
-                transform += 'scale(-1, 1) ';
-            }
-            transform += 'rotate(' + sensorAngle + 'deg)';
-            this.els.videoContainer.style.width = landscape.width + 'px';
-            this.els.videoContainer.style.height = landscape.height + 'px';
-            this.els.videoContainer.style.transform = transform;
-            this.set('scaleType', scaleType);
-            debug('updated preview size/position', landscape);
-        },
-        template: function () {
-            return '<div class="viewfinder-frame js-frame">' + '<div class="viewfinder-video-container js-video-container" ' + 'aria-hidden="true">' + '<video class="viewfinder-video js-video"></video>' + '</div>' + '<div class="viewfinder-grid">' + '<div class="row"></div>' + '<div class="row middle"></div>' + '<div class="row"></div>' + '<div class="column left">' + '<div class="cell top"></div>' + '<div class="cell middle"></div>' + '<div class="cell bottom"></div>' + '</div>' + '<div class="column middle">' + '<div class="cell top"></div>' + '<div class="cell middle"></div>' + '<div class="cell bottom"></div>' + '</div>' + '<div class="column right">' + '<div class="cell top"></div>' + '<div class="cell middle"></div>' + '<div class="cell bottom"></div>' + '</div>' + '</div>' + '</div>' + '</div>';
-        }
-    });
+  },
+
+  onClick: function(e) {
+    this.emit('click', e);
+  },
+
+  enableZoom: function(minimumZoom, maximumZoom) {
+    if (minimumZoom) {
+      this._minimumZoom = minimumZoom;
+    }
+
+    if (maximumZoom) {
+      this._maximumZoom = maximumZoom;
+    }
+
+    isZoomEnabled = true;
+  },
+
+  disableZoom: function() {
+    this._minimumZoom = 1.0;
+    this._maximumZoom = 1.0;
+
+    this.setZoom(1.0);
+
+    isZoomEnabled = false;
+  },
+
+  _minimumZoom: 1.0,
+
+  setMinimumZoom: function(minimumZoom) {
+    this._minimumZoom = minimumZoom;
+  },
+
+  _maximumZoom: 1.0,
+
+  setMaximumZoom: function(maximumZoom) {
+    this._maximumZoom = maximumZoom;
+  },
+
+  _zoom: 1.0,
+
+  /**
+   * Update the internal state of the view so that any future
+   * pinch-to-zoom gestures can correctly adjust the current zoom
+   * level in the event that the zoom level is changed outside of
+   * the pinch-to-zoom gesture (e.g.: ZoomBar). This gets called
+   * when the `Camera` emits a `zoomchanged` event.
+   */
+  setZoom: function(zoom) {
+    if (!isZoomEnabled) {
+      return;
+    }
+
+    this._zoom = clamp(zoom, this._minimumZoom, this._maximumZoom);
+  },
+
+  _useZoomPreviewAdjustment: false,
+
+  enableZoomPreviewAdjustment: function() {
+    this._useZoomPreviewAdjustment = true;
+  },
+
+  disableZoomPreviewAdjustment: function() {
+    this._useZoomPreviewAdjustment = false;
+  },
+
+  /**
+   * Adjust the scale of the <video/> tag to compensate for the inability
+   * of the Camera API to zoom the preview stream beyond a certain point.
+   * This gets called when the `Camera` emits a `zoomchanged` event and is
+   * calculated by `Camera.prototype.getZoomPreviewAdjustment()`.
+   */
+  setZoomPreviewAdjustment: function(zoomPreviewAdjustment) {
+    if (this._useZoomPreviewAdjustment) {
+      this.els.video.style.transform = 'scale(' + zoomPreviewAdjustment + ')';
+    }
+  },
+
+  stopStream: function() {
+    this.els.video.mozSrcObject = null;
+  },
+
+  fadeOut: function() {
+    debug('fade-out');
+    var self = this;
+    this.hide();
+    clearTimeout(this.fadeTimeout);
+    this.fadeTimeout = setTimeout(function() {
+      self.emit('fadedout');
+    }, this.fadeTime);
+  },
+
+  fadeIn: function(firstRun) {
+    debug('fade-in');
+    this.show();
+    if (firstRun) {
+      this.emit('fadedin');
+      // Delay to prevent the duration from applying too early
+      requestAnimationFrame(() => {
+        this.el.style.transitionDuration = this.fadeTime + 'ms';
+      });
+    } else {
+      this.fadeTimeout = setTimeout(this.firer('fadedin'), this.fadeTime);
+    }
+  },
+
+  /**
+   * Triggers a quick shutter style animation.
+   *
+   * @private
+   */
+  shutter: function() {
+    this.el.classList.add('shutter');
+  },
+
+  /**
+   * Force a reflow before removing
+   * the shutter class so that it
+   * doesn't impact the animation.
+   *
+   * @private
+   */
+  onShutterEnd: function() {
+    this.reflow = this.el.offsetTop;
+    this.el.classList.remove('shutter');
+  },
+
+  /**
+   * Sizes and positions the preview stream.
+   *
+   * @param  {Object} preview
+   * @param  {Number} sensorAngle
+   * @param  {Boolean} mirrored
+   */
+  updatePreview: function(preview, sensorAngle, mirrored) {
+    if (!preview) { return; }
+    // An embedded app can initialize before its window is visible.
+    this.getSize();
+    if (!this.width || !this.height) { return; }
+    var aspect;
+
+    // Invert dimensions if the camera's `sensorAngle` is
+    // 0 or 180 degrees.
+    if (sensorAngle % 180 === 0) {
+      this.container = {
+        width: this.width,
+        height: this.height,
+        aspect: this.width / this.height
+      };
+
+      aspect = preview.height / preview.width;
+    } else {
+      this.container = {
+        width: this.height,
+        height: this.width,
+        aspect: this.height / this.width
+      };
+
+      aspect = preview.width / preview.height;
+    }
+
+    var shouldFill = aspect > this.container.aspect;
+    var scaleType = this.scaleType || (shouldFill ? 'fill' : 'fit');
+
+    this.updatePreviewMetrics(preview, sensorAngle, mirrored, scaleType);
+  },
+
+  /**
+   * Calculates the correct sizing
+   * depending on the chosen 'scaleType'.
+   *
+   * 'scale-type' attribute set as a styling hook.
+   *
+   * @param  {Object} preview
+   * @param  {Number} sensorAngle
+   * @param  {Boolean} mirrored
+   * @param  {String} scaleType 'fill'|'fit'
+   */
+  updatePreviewMetrics: function(preview, sensorAngle, mirrored, scaleType) {
+    debug('update preview scaleType: %s', scaleType, preview);
+
+    // Calculate the correct scale to apply to the
+    // preview to either 'fill' or 'fit' the viewfinder
+    // container (always preserving the aspect ratio).
+    var landscape = scaleSizeTo[scaleType](this.container, preview);
+    var portrait = { width: landscape.height, height: landscape.width };
+
+    // Set the size of the frame to match 'portrait' dimensions
+    this.els.frame.style.width = portrait.width + 'px';
+    this.els.frame.style.height = portrait.height + 'px';
+
+    var transform = '';
+    if (mirrored) {
+      transform += 'scale(-1, 1) ';
+    }
+
+    transform += 'rotate(' + sensorAngle + 'deg)';
+
+    // Set the size of the video container to match the
+    // 'landscape' dimensions (CSS is used to rotate
+    // the 'landscape' video stream to 'portrait')
+    this.els.videoContainer.style.width = landscape.width + 'px';
+    this.els.videoContainer.style.height = landscape.height + 'px';
+    this.els.videoContainer.style.transform = transform;
+
+    // CSS aligns the contents slightly
+    // differently depending on the scaleType
+    this.set('scaleType', scaleType);
+
+    debug('updated preview size/position', landscape);
+  },
+
+  template: function() {
+    return '<div class="viewfinder-frame js-frame">' +
+        '<div class="viewfinder-video-container js-video-container" ' +
+        'aria-hidden="true">' +
+          '<video class="viewfinder-video js-video"></video>' +
+        '</div>' +
+        '<div class="viewfinder-grid">' +
+          '<div class="row"></div>' +
+          '<div class="row middle"></div>' +
+          '<div class="row"></div>' +
+          '<div class="column left">' +
+            '<div class="cell top"></div>' +
+            '<div class="cell middle"></div>' +
+            '<div class="cell bottom"></div>' +
+          '</div>' +
+          '<div class="column middle">' +
+            '<div class="cell top"></div>' +
+            '<div class="cell middle"></div>' +
+            '<div class="cell bottom"></div>' +
+          '</div>' +
+          '<div class="column right">' +
+           '<div class="cell top"></div>' +
+           '<div class="cell middle"></div>' +
+           '<div class="cell bottom"></div>' +
+          '</div>' +
+          '</div>' +
+        '</div>' +
+    '</div>';
+  }
+});
+
 });
 define('views/focus', [
     'require',
@@ -5647,245 +6805,451 @@ define('views/faces', [
         }
     });
 });
-define('controllers/viewfinder', [
-    'require',
-    'exports',
-    'module',
-    'lib/camera-coordinates',
-    'debug',
-    'views/viewfinder',
-    'views/focus',
-    'views/faces',
-    'lib/bind-all'
-], function (require, exports, module) {
-    'use strict';
-    var cameraCoordinates = require('lib/camera-coordinates');
-    var debug = require('debug')('controller:viewfinder');
-    var ViewfinderView = require('views/viewfinder');
-    var FocusView = require('views/focus');
-    var FacesView = require('views/faces');
-    var bindAll = require('lib/bind-all');
-    module.exports = function (app) {
-        return new ViewfinderController(app);
-    };
-    module.exports.ViewfinderController = ViewfinderController;
-    function ViewfinderController(app) {
-        bindAll(this);
-        this.app = app;
-        this.camera = app.camera;
-        this.activity = app.activity;
-        this.settings = app.settings;
-        this.createViews();
-        this.bindEvents();
-        this.configure();
-        debug('initialized');
-    }
-    ViewfinderController.prototype.createViews = function () {
-        this.views = {};
-        this.views.viewfinder = this.app.views.viewfinder || new ViewfinderView();
-        this.views.focus = this.app.views.focus || new FocusView();
-        this.views.faces = this.app.views.faces || new FacesView();
-        this.views.focus.appendTo(this.views.viewfinder.el);
-        this.views.faces.appendTo(this.views.viewfinder.el);
-        this.views.viewfinder.appendTo(this.app.el);
-    };
-    ViewfinderController.prototype.configure = function () {
-        var settings = this.app.settings;
-        var zoomSensitivity = settings.viewfinder.get('zoomGestureSensitivity');
-        this.sensitivity = zoomSensitivity * window.innerWidth;
-        this.configureScaleType();
-        this.configureGrid();
-    };
-    ViewfinderController.prototype.configureScaleType = function () {
-        var scaleType = this.app.settings.viewfinder.get('scaleType');
-        this.views.viewfinder.scaleType = scaleType;
-        debug('set scale type: %s', scaleType);
-    };
-    ViewfinderController.prototype.configureGrid = function () {
-        var grid = this.app.settings.grid.selected('key');
-        this.views.viewfinder.set('grid', grid);
-    };
-    ViewfinderController.prototype.hideGrid = function () {
-        this.views.viewfinder.set('grid', 'off');
-    };
-    ViewfinderController.prototype.bindEvents = function () {
-        window.addEventListener('resize', this.configurePreview);
-        this.views.viewfinder.on('fadedin', this.app.firer('viewfinder:visible'));
-        this.views.viewfinder.on('fadedout', this.app.firer('viewfinder:hidden'));
-        this.views.viewfinder.on('click', this.app.firer('viewfinder:click'));
-        this.views.viewfinder.on('click', this.onViewfinderClicked);
-        this.camera.on('zoomconfigured', this.onZoomConfigured);
-        this.camera.on('zoomchanged', this.onZoomChanged);
-        this.camera.on('preview:started', this.show);
-        this.app.on('camera:autofocuschanged', this.views.focus.showAutoFocusRing);
-        this.app.on('camera:focusstatechanged', this.views.focus.setFocusState);
-        this.app.on('camera:focusconfigured', this.onFocusConfigured);
-        this.app.on('camera:shutter', this.views.viewfinder.shutter);
-        this.app.on('camera:facesdetected', this.onFacesDetected);
-        this.app.on('camera:configured', this.onCameraConfigured);
-        this.app.on('camera:previewactive', this.onPreviewActive);
-        this.app.on('busy', this.views.viewfinder.disable);
-        this.app.on('ready', this.views.viewfinder.enable);
-        this.app.on('camera:willchange', this.hide);
-        this.app.on('previewgallery:opened', this.onGalleryOpened);
-        this.app.on('previewgallery:closed', this.onGalleryClosed);
-        this.app.on('settings:closed', this.onSettingsClosed);
-        this.app.on('settings:opened', this.onSettingsOpened);
-        this.app.settings.grid.on('change:selected', this.views.viewfinder.setter('grid'));
-        this.app.on('battery:powersave', this.onPowerSave);
-        this.app.on('pinch:changed', this.onPinchChanged);
-        this.app.on('hidden', this.stopStream);
-    };
-    ViewfinderController.prototype.onCameraConfigured = function () {
-        debug('configuring');
-        this.loadStream();
-        this.configurePreview();
-    };
-    ViewfinderController.prototype.show = function () {
-        debug('show');
-        if (!this.app.criticalPathDone) {
-            this.views.viewfinder.fadeIn(true);
-            return;
-        }
-        clearTimeout(this.showTimeout);
-        this.showTimeout = setTimeout(this.views.viewfinder.fadeIn, 280);
-        debug('schedule delayed fade-in');
-    };
-    ViewfinderController.prototype.hide = function () {
-        debug('hide');
-        clearTimeout(this.showTimeout);
-        this.views.viewfinder.fadeOut();
-    };
-    ViewfinderController.prototype.onFocusConfigured = function (config) {
-        this.views.focus.setFocusMode(config.mode);
-        this.touchFocusEnabled = config.touchFocus;
-        this.views.faces.clear();
-    };
-    ViewfinderController.prototype.onFacesDetected = function (faces) {
-        var self = this;
-        var faceCircles = [];
-        var viewfinderSize = this.views.viewfinder.getSize();
-        var viewportHeight = viewfinderSize.height;
-        var viewportWidth = viewfinderSize.width;
-        var sensorAngle = this.camera.getSensorAngle();
-        var camera = this.app.settings.cameras.selected('key');
-        var isFrontCamera = camera === 'front';
-        faces.forEach(function (face, index) {
-            var faceInPixels = cameraCoordinates.faceToPixels(face.bounds, viewportWidth, viewportHeight, sensorAngle, isFrontCamera);
-            var faceCircle = self.calculateFaceCircle(faceInPixels);
-            faceCircles.push(faceCircle);
-        });
-        this.views.faces.show();
-        this.views.faces.render(faceCircles);
-    };
-    ViewfinderController.prototype.calculateFaceCircle = function (face) {
-        var diameter = Math.max(face.width, face.height);
-        var radius = diameter / 2;
-        return {
-            x: Math.round(face.left + face.width / 2 - radius),
-            y: Math.round(face.top + face.height / 2 - radius),
-            diameter: diameter
-        };
-    };
-    ViewfinderController.prototype.loadStream = function () {
-        this.camera.loadStreamInto(this.views.viewfinder.els.video);
-        debug('stream started');
-    };
-    ViewfinderController.prototype.stopStream = function () {
-        this.views.viewfinder.stopStream();
-        debug('stream stopped');
-    };
-    ViewfinderController.prototype.onPowerSave = function (powerSave) {
-        this.views.viewfinder.els.video.mozUseScreenWakeLock = !powerSave;
-    };
-    ViewfinderController.prototype.configurePreview = function () {
-        var camera = this.app.settings.cameras.selected('key');
-        var isFrontCamera = camera === 'front';
-        var sensorAngle = this.camera.getSensorAngle();
-        var previewSize = this.camera.previewSize();
-        this.views.viewfinder.updatePreview(previewSize, sensorAngle, isFrontCamera);
-    };
-    ViewfinderController.prototype.onZoomConfigured = function () {
-        var zoomSupported = this.camera.isZoomSupported();
-        var zoomEnabled = this.app.settings.zoom.enabled();
-        var enableZoom = zoomSupported && zoomEnabled;
-        if (!enableZoom) {
-            this.views.viewfinder.disableZoom();
-            return;
-        }
-        if (this.app.settings.zoom.get('useZoomPreviewAdjustment')) {
-            this.views.viewfinder.enableZoomPreviewAdjustment();
-        } else {
-            this.views.viewfinder.disableZoomPreviewAdjustment();
-        }
-        var minimumZoom = this.camera.getMinimumZoom();
-        var maximumZoom = this.camera.getMaximumZoom();
-        this.views.viewfinder.enableZoom(minimumZoom, maximumZoom);
-    };
-    ViewfinderController.prototype.onPinchChanged = function (deltaPinch) {
-        var zoom = this.views.viewfinder._zoom * (1 + deltaPinch / this.sensitivity);
-        this.views.viewfinder.setZoom(zoom);
-        this.camera.setZoom(zoom);
-    };
-    ViewfinderController.prototype.onZoomChanged = function (zoom) {
-        var zoomPreviewAdjustment = this.camera.getZoomPreviewAdjustment();
-        this.views.viewfinder.setZoomPreviewAdjustment(zoomPreviewAdjustment);
-        this.views.viewfinder.setZoom(zoom);
-    };
-    ViewfinderController.prototype.onViewfinderClicked = function (e) {
-        if (!this.touchFocusEnabled) {
-            return;
-        }
-        this.views.faces.hide();
-        this.changeFocusPoint(e.pageX, e.pageY);
-    };
-    ViewfinderController.prototype.changeFocusPoint = function (x, y) {
-        var viewfinderSize = this.views.viewfinder.getSize();
-        var viewportHeight = viewfinderSize.height;
-        var viewportWidth = viewfinderSize.width;
-        var sensorAngle = this.camera.getSensorAngle();
-        var focusAreaSize = 10;
-        var focusAreaHalfSide = Math.round(focusAreaSize / 2);
-        var focusAreaPixels = {
-            left: x - focusAreaHalfSide,
-            top: y - focusAreaHalfSide,
-            right: x + focusAreaHalfSide,
-            bottom: y + focusAreaHalfSide,
-            width: focusAreaSize,
-            height: focusAreaSize
-        };
-        var camera = this.app.settings.cameras.selected('key');
-        var isFrontCamera = camera === 'front';
-        var focusArea = cameraCoordinates.faceToCamera(focusAreaPixels, viewportWidth, viewportHeight, sensorAngle, isFrontCamera);
-        var focusPoint = {
-            x: x,
-            y: y,
-            area: focusArea
-        };
-        this.views.focus.setPosition(x, y);
-        this.app.emit('viewfinder:focuspointchanged', focusPoint);
-    };
-    ViewfinderController.prototype.onSettingsOpened = function () {
-        this.hideGrid();
-        this.views.viewfinder.set('ariaHidden', true);
-    };
-    ViewfinderController.prototype.onSettingsClosed = function () {
-        this.configureGrid();
-        this.views.viewfinder.set('ariaHidden', false);
-    };
-    ViewfinderController.prototype.onGalleryOpened = function () {
-        this.views.viewfinder.disable();
-        this.views.viewfinder.set('ariaHidden', true);
-    };
-    ViewfinderController.prototype.onGalleryClosed = function () {
-        this.views.viewfinder.enable();
-        this.views.viewfinder.set('ariaHidden', false);
-    };
-    ViewfinderController.prototype.onPreviewActive = function (active) {
-        if (!active) {
-            this.stopStream();
-        }
-    };
+define("controllers/viewfinder",["require", "exports", "module", "lib/camera-coordinates", "debug", "views/viewfinder", "views/focus", "views/faces", "lib/bind-all"],function(require, exports, module) {
+'use strict';
+
+/**
+ * Dependencies
+ */
+
+var cameraCoordinates = require('lib/camera-coordinates');
+var debug = require('debug')('controller:viewfinder');
+var ViewfinderView = require('views/viewfinder');
+var FocusView = require('views/focus');
+var FacesView = require('views/faces');
+var bindAll = require('lib/bind-all');
+
+/**
+ * Exports
+ */
+
+module.exports = function(app) { return new ViewfinderController(app); };
+module.exports.ViewfinderController = ViewfinderController;
+
+/**
+ * Initialize a new `ViewfinderController`
+ *
+ * @param {App} app
+ */
+function ViewfinderController(app) {
+  bindAll(this);
+  this.app = app;
+  this.camera = app.camera;
+  this.activity = app.activity;
+  this.settings = app.settings;
+  this.createViews();
+  this.bindEvents();
+  this.configure();
+  debug('initialized');
+}
+
+/**
+ * Create and inject the views.
+ *
+ * @private
+ */
+ViewfinderController.prototype.createViews = function() {
+  this.views = {};
+  this.views.viewfinder = this.app.views.viewfinder || new ViewfinderView();
+  this.views.focus = this.app.views.focus || new FocusView();
+  this.views.faces = this.app.views.faces || new FacesView();
+  this.views.focus.appendTo(this.views.viewfinder.el);
+  this.views.faces.appendTo(this.views.viewfinder.el);
+  this.views.viewfinder.appendTo(this.app.el);
+};
+
+/**
+ * Initial configuration.
+ *
+ * @private
+ */
+ViewfinderController.prototype.configure = function() {
+  var settings = this.app.settings;
+  var zoomSensitivity = settings.viewfinder.get('zoomGestureSensitivity');
+  this.sensitivity = zoomSensitivity * window.innerWidth;
+  this.configureScaleType();
+  this.configureGrid();
+};
+
+/**
+ * Configure the viewfinder scale type,
+ * aspect fill/fit, depending on setting.
+ *
+ * @private
+ */
+ViewfinderController.prototype.configureScaleType = function() {
+  var scaleType = this.app.settings.viewfinder.get('scaleType');
+  this.views.viewfinder.scaleType = scaleType;
+  debug('set scale type: %s', scaleType);
+};
+
+/**
+ * Show/hide grid depending on currently
+ * selected option.
+ *
+ * @private
+ */
+ViewfinderController.prototype.configureGrid = function() {
+  var grid = this.app.settings.grid.selected('key');
+  this.views.viewfinder.set('grid', grid);
+};
+
+/**
+ * Hides the viewfinder frame-grid.
+ *
+ * @private
+ */
+ViewfinderController.prototype.hideGrid = function() {
+  this.views.viewfinder.set('grid', 'off');
+};
+
+/**
+ * Bind to relavant events.
+ *
+ * @private
+ */
+ViewfinderController.prototype.bindEvents = function() {
+  window.addEventListener('resize', this.configurePreview);
+
+  // View
+  this.views.viewfinder.on('fadedin', this.app.firer('viewfinder:visible'));
+  this.views.viewfinder.on('fadedout', this.app.firer('viewfinder:hidden'));
+  this.views.viewfinder.on('click', this.app.firer('viewfinder:click'));
+  this.views.viewfinder.on('click', this.onViewfinderClicked);
+
+  // Tut tut, we shouldn't have direct coupling here.
+  // TODO: Camera events should be relayed through the app.
+  this.camera.on('zoomconfigured', this.onZoomConfigured);
+  this.camera.on('zoomchanged', this.onZoomChanged);
+  this.camera.on('preview:started', this.show);
+
+  // Camera
+  this.app.on('camera:autofocuschanged', this.views.focus.showAutoFocusRing);
+  this.app.on('camera:focusstatechanged', this.views.focus.setFocusState);
+  this.app.on('camera:focusconfigured', this.onFocusConfigured);
+  this.app.on('camera:shutter', this.views.viewfinder.shutter);
+  this.app.on('camera:facesdetected', this.onFacesDetected);
+  this.app.on('camera:configured', this.onCameraConfigured);
+  this.app.on('camera:previewactive', this.onPreviewActive);
+  this.app.on('busy', this.views.viewfinder.disable);
+  this.app.on('ready', this.views.viewfinder.enable);
+  this.app.on('camera:willchange', this.hide);
+
+  // Preview Gallery
+  this.app.on('previewgallery:opened', this.onGalleryOpened);
+  this.app.on('previewgallery:closed', this.onGalleryClosed);
+
+  // Settings
+  this.app.on('settings:closed', this.onSettingsClosed);
+  this.app.on('settings:opened', this.onSettingsOpened);
+  this.app.settings.grid.on('change:selected',
+    this.views.viewfinder.setter('grid'));
+
+  // Battery
+  this.app.on('battery:powersave', this.onPowerSave);
+
+  // App
+  this.app.on('pinch:changed', this.onPinchChanged);
+  this.app.on('hidden', this.stopStream);
+};
+
+/**
+ * Perform required viewfinder configuration
+ * once the camera has configured.
+ *
+ * @private
+ */
+ViewfinderController.prototype.onCameraConfigured = function() {
+  debug('configuring');
+  this.loadStream();
+  this.configurePreview();
+};
+
+/**
+ * Show the viewfinder.
+ *
+ * If the critical-path is not done we
+ * fade the viewfinder in straight away
+ * to make sure we have the quickest
+ * startup possible.
+ *
+ * We have to use a timeout for all other
+ * viewfinder showing actions conceal a Gecko
+ * rendering bug whereby the video element has
+ * not yet 'visually' switched to the new stream
+ * when we get the preview 'started' event from
+ * the camera. This means the user sees a flicker
+ * if we don't give it some time to adjust.
+ *
+ * We clear these timeouts to avoid multiple pending
+ * timeouts, which could cause pain.
+ *
+ * https://bugzilla.mozilla.org/show_bug.cgi?id=982230
+ *
+ * @private
+ */
+ViewfinderController.prototype.show = function() {
+  debug('show');
+  if (!this.app.criticalPathDone) {
+    this.views.viewfinder.fadeIn(true);
+    return;
+  }
+
+  clearTimeout(this.showTimeout);
+  this.showTimeout = setTimeout(this.views.viewfinder.fadeIn, 280);
+  debug('schedule delayed fade-in');
+};
+
+/**
+ * Fades the viewfinder in.
+ *
+ * We clear any pending timeouts here
+ * to prevent unusual behaviour ensuing.
+ *
+ * @private
+ */
+ViewfinderController.prototype.hide = function() {
+  debug('hide');
+  clearTimeout(this.showTimeout);
+  this.views.viewfinder.fadeOut();
+};
+
+/**
+ *  Sets appropiate flags when the camera focus is configured
+ */
+ViewfinderController.prototype.onFocusConfigured = function(config) {
+  this.views.focus.setFocusMode(config.mode);
+  this.touchFocusEnabled = config.touchFocus;
+  this.views.faces.clear();
+};
+
+ViewfinderController.prototype.onFacesDetected = function(faces) {
+  var self = this;
+  var faceCircles = [];
+  var viewfinderSize =  this.views.viewfinder.getSize();
+  var viewportHeight = viewfinderSize.height;
+  var viewportWidth = viewfinderSize.width;
+  var sensorAngle = this.camera.getSensorAngle();
+  var camera = this.app.settings.cameras.selected('key');
+  var isFrontCamera = camera === 'front';
+
+  faces.forEach(function(face, index) {
+    // Face comes in camera coordinates from gecko
+    var faceInPixels = cameraCoordinates.faceToPixels(
+      face.bounds, viewportWidth, viewportHeight, sensorAngle, isFrontCamera);
+    var faceCircle = self.calculateFaceCircle(faceInPixels);
+    faceCircles.push(faceCircle);
+  });
+  this.views.faces.show();
+  this.views.faces.render(faceCircles);
+};
+
+ViewfinderController.prototype.calculateFaceCircle = function(face) {
+  var diameter = Math.max(face.width, face.height);
+  var radius = diameter / 2;
+  return {
+    x: Math.round(face.left + face.width / 2 - radius),
+    y: Math.round(face.top + face.height / 2 - radius),
+    diameter: diameter
+  };
+};
+
+/**
+ * Start the viewfinder stream flowing
+ * with the current camera configuration.
+ *
+ * This indirectly enforces a screen wakelock,
+ * meaning the device is unable to go to sleep.
+ *
+ * We don't want the stream to start flowing if
+ * the preview-gallery is open, as this prevents
+ * the device falling asleep.
+ *
+ * @private
+ */
+ViewfinderController.prototype.loadStream = function() {
+  this.camera.loadStreamInto(this.views.viewfinder.els.video);
+  debug('stream started');
+};
+
+/**
+ * Stop the preview stream flowing.
+ *
+ * This indirectly removes the wakelock
+ * that is magically enforced by the
+ * flowing camera stream. Meaning the
+ * device is able to go to sleep.
+ *
+ * @private
+ */
+ViewfinderController.prototype.stopStream = function() {
+  this.views.viewfinder.stopStream();
+  debug('stream stopped');
+};
+
+/**
+ * Power save state changed. If entering power
+ * save mode, release the screen wake lock to
+ * allow it to timeout without user interaction,
+ * otherwise acquire the wake lock.
+ *
+ * @private
+ */
+ViewfinderController.prototype.onPowerSave = function(powerSave) {
+  this.views.viewfinder.els.video.mozUseScreenWakeLock = !powerSave;
+};
+
+/**
+ * Configure the size and postion
+ * of the preview video stream.
+ *
+ * @private
+ */
+ViewfinderController.prototype.configurePreview = function() {
+  var camera = this.app.settings.cameras.selected('key');
+  var isFrontCamera = camera === 'front';
+  var sensorAngle = this.camera.getSensorAngle();
+  var previewSize = this.camera.previewSize();
+
+  this.views.viewfinder.updatePreview(previewSize, sensorAngle, isFrontCamera);
+};
+
+/**
+ * Configures the viewfinder
+ * to the current camera.
+ *
+ * @private
+ */
+ViewfinderController.prototype.onZoomConfigured = function() {
+  var zoomSupported = this.camera.isZoomSupported();
+  var zoomEnabled = this.app.settings.zoom.enabled();
+  var enableZoom = zoomSupported && zoomEnabled;
+
+  if (!enableZoom) {
+    this.views.viewfinder.disableZoom();
+    return;
+  }
+
+  if (this.app.settings.zoom.get('useZoomPreviewAdjustment')) {
+    this.views.viewfinder.enableZoomPreviewAdjustment();
+  } else {
+    this.views.viewfinder.disableZoomPreviewAdjustment();
+  }
+
+  var minimumZoom = this.camera.getMinimumZoom();
+  var maximumZoom = this.camera.getMaximumZoom();
+
+  this.views.viewfinder.enableZoom(minimumZoom, maximumZoom);
+};
+
+/**
+ * Updates the zoom level on the camera
+ * when the pinch changes.
+ *
+ * @private
+ */
+ViewfinderController.prototype.onPinchChanged = function(deltaPinch) {
+  var zoom = this.views.viewfinder._zoom *
+    (1 + (deltaPinch / this.sensitivity));
+  this.views.viewfinder.setZoom(zoom);
+  this.camera.setZoom(zoom);
+};
+
+/**
+ * Responds to changes of the `zoom` value on the Camera to update the
+ * view's internal state so that the pinch-to-zoom gesture can resume
+ * zooming from the updated value. Also, updates the CSS scale transform
+ * on the <video/> tag to compensate for zooming beyond the
+ * `maxHardwareZoom` value.
+ *
+ * @param {Number} zoom
+ */
+ViewfinderController.prototype.onZoomChanged = function(zoom) {
+  var zoomPreviewAdjustment = this.camera.getZoomPreviewAdjustment();
+  this.views.viewfinder.setZoomPreviewAdjustment(zoomPreviewAdjustment);
+  this.views.viewfinder.setZoom(zoom);
+};
+
+ViewfinderController.prototype.onViewfinderClicked = function(e) {
+  if (!this.touchFocusEnabled) { return; }
+  this.views.faces.hide();
+  this.changeFocusPoint(e.pageX, e.pageY);
+};
+
+ViewfinderController.prototype.changeFocusPoint = function(x, y) {
+  var viewfinderSize =  this.views.viewfinder.getSize();
+  var viewportHeight = viewfinderSize.height;
+  var viewportWidth = viewfinderSize.width;
+  var sensorAngle = this.camera.getSensorAngle();
+  var focusAreaSize = 10;
+  var focusAreaHalfSide = Math.round(focusAreaSize / 2);
+  // Top Left corner of the area and its size
+  var focusAreaPixels = {
+    left: x - focusAreaHalfSide,
+    top: y - focusAreaHalfSide,
+    right: x + focusAreaHalfSide,
+    bottom: y + focusAreaHalfSide,
+    width: focusAreaSize,
+    height: focusAreaSize
+  };
+  var camera = this.app.settings.cameras.selected('key');
+  var isFrontCamera = camera === 'front';
+  var focusArea = cameraCoordinates.faceToCamera(
+    focusAreaPixels, viewportWidth, viewportHeight, sensorAngle, isFrontCamera);
+  var focusPoint = {
+    x: x,
+    y: y,
+    area: focusArea
+  };
+  this.views.focus.setPosition(x, y);
+  this.app.emit('viewfinder:focuspointchanged', focusPoint);
+};
+
+ViewfinderController.prototype.onSettingsOpened = function() {
+  this.hideGrid();
+  // Make viewfinder invisible to the screen reader since it is behind settings
+  // overlay.
+  this.views.viewfinder.set('ariaHidden', true);
+};
+
+ViewfinderController.prototype.onSettingsClosed = function() {
+  this.configureGrid();
+  // Make viewfinder visible to the screen reader again when settings are
+  // closed.
+  this.views.viewfinder.set('ariaHidden', false);
+};
+
+/**
+ * Disables the viewfinder stream
+ * and pinch events.
+ *
+ * @private
+ */
+ViewfinderController.prototype.onGalleryOpened = function() {
+  this.views.viewfinder.disable();
+  // Make viewfinder invisible to the screen reader since it is behind gallery
+  // overlay.
+  this.views.viewfinder.set('ariaHidden', true);
+};
+
+/**
+ * Enables the viewfinder stream
+ * and pinch events.
+ *
+ * @private
+ */
+ViewfinderController.prototype.onGalleryClosed = function() {
+  this.views.viewfinder.enable();
+  // Make viewfinder visible to the screen reader again when gallery is closed.
+  this.views.viewfinder.set('ariaHidden', false);
+};
+
+ViewfinderController.prototype.onPreviewActive = function(active) {
+  if (!active) {
+    this.stopStream();
+  }
+};
+
 });
 define('lib/get-aspect', [
     'require',
@@ -6001,279 +7365,490 @@ define('lib/format-picture-sizes', [
         return Math.round(w * h / 1000000);
     }
 });
-define('controllers/settings', [
-    'require',
-    'exports',
-    'module',
-    'lib/format-recorder-profiles',
-    'lib/format-picture-sizes',
-    'debug',
-    'lib/bind-all'
-], function (require, exports, module) {
-    'use strict';
-    var formatRecorderProfiles = require('lib/format-recorder-profiles');
-    var formatPictureSizes = require('lib/format-picture-sizes');
-    var debug = require('debug')('controller:settings');
-    var bindAll = require('lib/bind-all');
-    module.exports = function (app) {
-        return new SettingsController(app);
-    };
-    module.exports.SettingsController = SettingsController;
-    function SettingsController(app) {
-        bindAll(this);
-        this.app = app;
-        this.require = app.require;
-        this.settings = app.settings;
-        this.activity = app.activity;
-        this.notification = app.views.notification;
-        this.nav = app.nav || navigator;
-        this.SettingsView = app.SettingsView;
-        this.formatPictureSizes = app.formatPictureSizes || formatPictureSizes;
-        this.formatRecorderProfiles = app.formatRecorderProfiles || formatRecorderProfiles;
-        this.configure();
-        this.bindEvents();
-        debug('initialized');
+define("controllers/settings",["require", "exports", "module", "lib/format-recorder-profiles", "lib/format-picture-sizes", "debug", "lib/bind-all"],function(require, exports, module) {
+'use strict';
+
+/**
+ * Dependencies
+ */
+
+var formatRecorderProfiles = require('lib/format-recorder-profiles');
+var formatPictureSizes = require('lib/format-picture-sizes');
+var debug = require('debug')('controller:settings');
+var bindAll = require('lib/bind-all');
+
+/**
+ * Exports
+ */
+
+module.exports = function(app) { return new SettingsController(app); };
+module.exports.SettingsController = SettingsController;
+
+/**
+ * Initialize a new `SettingsController`
+ *
+ * @constructor
+ * @param {App} app
+ */
+function SettingsController(app) {
+  bindAll(this);
+  this.app = app;
+  this.require = app.require;
+  this.settings = app.settings;
+  this.activity = app.activity;
+  this.notification = app.views.notification;
+
+  // Provide test hooks
+  this.nav = app.nav || navigator;
+  this.SettingsView = app.SettingsView;
+  this.formatPictureSizes = app.formatPictureSizes || formatPictureSizes;
+  this.formatRecorderProfiles = app.formatRecorderProfiles ||
+    formatRecorderProfiles;
+
+  this.configure();
+  this.bindEvents();
+  debug('initialized');
+}
+
+/**
+ * Registers settings 'aliases' that provide
+ * a single interface for settings such as
+ * `flashModes` where we have `flashModesPicture`
+ * and `flashModesVideo`.
+ *
+ * This means that we can just use settings.flashModes,
+ * and be confident that it will interface with the
+ * correct setting depending on the value of `mode`.
+ *
+ * You can always use the underlying settings
+ * directly if you need that kind of control.
+ */
+SettingsController.prototype.configure = function() {
+  this.setupRecorderProfilesAlias();
+  this.setupPictureSizesAlias();
+  this.setupFlashModesAlias();
+};
+
+/**
+ * Creates a SettingAlias that dynamically
+ * interfaces with the correct recorder
+ * profile Setting based on which camera
+ * ('front'/'back') is selected.
+ *
+ * @private
+ */
+SettingsController.prototype.setupRecorderProfilesAlias = function() {
+  var settings = this.settings;
+  this.settings.alias({
+    key: 'recorderProfiles',
+    settings: {
+      back: this.settings.recorderProfilesBack,
+      front: this.settings.recorderProfilesFront
+    },
+    get: function() {
+      var camera = settings.cameras.selected('key');
+      return this.settings[camera];
     }
-    SettingsController.prototype.configure = function () {
-        this.setupRecorderProfilesAlias();
-        this.setupPictureSizesAlias();
-        this.setupFlashModesAlias();
-    };
-    SettingsController.prototype.setupRecorderProfilesAlias = function () {
-        var settings = this.settings;
-        this.settings.alias({
-            key: 'recorderProfiles',
-            settings: {
-                back: this.settings.recorderProfilesBack,
-                front: this.settings.recorderProfilesFront
-            },
-            get: function () {
-                var camera = settings.cameras.selected('key');
-                return this.settings[camera];
-            }
+  });
+};
+
+/**
+ * Creates a SettingAlias that dynamically
+ * interfaces with the correct picture
+ * size Setting based on which camera
+ * ('front'/'back') is selected.
+ *
+ * @private
+ */
+SettingsController.prototype.setupPictureSizesAlias = function() {
+  var settings = this.settings;
+  this.settings.alias({
+    key: 'pictureSizes',
+    settings: {
+      back: this.settings.pictureSizesBack,
+      front: this.settings.pictureSizesFront
+    },
+    get: function() {
+      var camera = settings.cameras.selected('key');
+      return this.settings[camera];
+    }
+  });
+};
+
+/**
+ * Creates a SettingAlias that dynamically
+ * interfaces with the correct flash-modes
+ * Setting based on which mode ('picture'/
+ * 'video') is selected.
+ *
+ * @private
+ */
+SettingsController.prototype.setupFlashModesAlias = function() {
+  var settings = this.settings;
+  this.settings.alias({
+    key: 'flashModes',
+    settings: {
+      picture: this.settings.flashModesPicture,
+      video: this.settings.flashModesVideo
+    },
+    get: function() {
+      var mode = settings.mode.selected('key');
+      return this.settings[mode];
+    }
+  });
+};
+
+/**
+ * Bind to app events.
+ *
+ * @private
+ */
+SettingsController.prototype.bindEvents = function() {
+  this.app.on('localized', this.formatPictureSizeTitles);
+  this.app.on('settings:toggle', this.toggleSettings);
+  this.app.on('camera:newcamera', this.onNewCamera);
+  this.app.on('activity:pick', this.onPickActivity);
+};
+
+/**
+ * Toggle the settings menu open/closed.
+ *
+ * @private
+ */
+SettingsController.prototype.toggleSettings = function() {
+  if (this.view) { this.closeSettings(); }
+  else { this.openSettings(); }
+};
+
+/**
+ * Render and display the settings menu.
+ *
+ * We use settings.menu() to retrieve
+ * and ordered list of settings that
+ * have a `menu` property.
+ *
+ * @private
+ */
+SettingsController.prototype.openSettings = function() {
+  debug('open settings');
+  var self = this;
+  this.app.emit('busy', 'lazyLoading');
+  this.require(['views/settings'], function(SettingsView) {
+    self.app.emit('ready');
+
+    if (!self.SettingsView) {
+      self.SettingsView = SettingsView;
+    }
+    if (self.view) { return; }
+
+    var items = self.menuItems();
+    self.view = new self.SettingsView({ items: items })
+      .render()
+      .appendTo(self.app.el)
+      .on('click:close', self.closeSettings)
+      .on('click:option', self.onOptionTap);
+
+    // Make sure the view is
+    // hidden before fading in
+    self.view.hide();
+    self.view.fadeIn();
+
+    self.app.emit('settings:opened');
+    debug('settings opened');
+  });
+};
+
+/**
+ * Destroy the settings menu.
+ *
+ * @private
+ */
+SettingsController.prototype.closeSettings = function(done) {
+  debug('close settings');
+  if (!this.view) { return; }
+  var self = this;
+  this.view.fadeOut(function() {
+    self.view.destroy();
+    self.view = null;
+    self.app.emit('settings:closed');
+    debug('settings closed');
+    if (typeof done === 'function') { done(); }
+  });
+};
+
+/**
+ * Selects the option that was
+ * clicked on the setting.
+ *
+ * @param  {String} key
+ * @param  {Setting} setting
+ * @private
+ */
+SettingsController.prototype.onOptionTap = function(key, setting) {
+  var flashMode = this.settings.flashModesPicture.selected('key');
+  var ishdrOn = setting.key === 'hdr' && key === 'on';
+  var flashDeactivated = flashMode !== 'off' && ishdrOn;
+  var self = this;
+
+  self.closeSettings(function() {
+    setting.select(key);
+    self.notify(setting, flashDeactivated);
+  });
+};
+
+/**
+ * Adjusts settings to meet requirements
+ * on new pick activity.
+ *
+ * @param  {Object} data
+ * @private
+ */
+SettingsController.prototype.onPickActivity = function(data) {
+  debug('pick activity', data);
+
+  var setting;
+  var options;
+  var updated = false;
+  var maxFileSize = data.maxFileSizeBytes;
+  var maxPixelSize = data.maxPixelSize;
+
+  // Settings changes made in 'pick'
+  // sessions shouldn't persist.
+  this.settings.dontSave();
+
+  if (maxPixelSize) {
+    setting = this.settings.pictureSizes;
+    var lastMaxPixelSize = setting.get('maxPixelSize');
+
+    this.settings.pictureSizesFront.set('maxPixelSize', maxPixelSize);
+    this.settings.pictureSizesBack.set('maxPixelSize', maxPixelSize);
+    debug('set maxPixelSize: %s', maxPixelSize);
+
+    if (lastMaxPixelSize !== maxPixelSize) {
+      options = setting.get('options');
+      var restricted = [];
+      if (options && options.length > 0) {
+        options.forEach(function(option) {
+          if (option.pixelSize <= maxPixelSize) {
+            restricted.push(option);
+          }
         });
-    };
-    SettingsController.prototype.setupPictureSizesAlias = function () {
-        var settings = this.settings;
-        this.settings.alias({
-            key: 'pictureSizes',
-            settings: {
-                back: this.settings.pictureSizesBack,
-                front: this.settings.pictureSizesFront
-            },
-            get: function () {
-                var camera = settings.cameras.selected('key');
-                return this.settings[camera];
-            }
-        });
-    };
-    SettingsController.prototype.setupFlashModesAlias = function () {
-        var settings = this.settings;
-        this.settings.alias({
-            key: 'flashModes',
-            settings: {
-                picture: this.settings.flashModesPicture,
-                video: this.settings.flashModesVideo
-            },
-            get: function () {
-                var mode = settings.mode.selected('key');
-                return this.settings[mode];
-            }
-        });
-    };
-    SettingsController.prototype.bindEvents = function () {
-        this.app.on('localized', this.formatPictureSizeTitles);
-        this.app.on('settings:toggle', this.toggleSettings);
-        this.app.on('camera:newcamera', this.onNewCamera);
-        this.app.on('activity:pick', this.onPickActivity);
-    };
-    SettingsController.prototype.toggleSettings = function () {
-        if (this.view) {
-            this.closeSettings();
-        } else {
-            this.openSettings();
-        }
-    };
-    SettingsController.prototype.openSettings = function () {
-        debug('open settings');
-        var self = this;
-        this.app.emit('busy', 'lazyLoading');
-        this.require(['views/settings'], function (SettingsView) {
-            self.app.emit('ready');
-            if (!self.SettingsView) {
-                self.SettingsView = SettingsView;
-            }
-            if (self.view) {
-                return;
-            }
-            var items = self.menuItems();
-            self.view = new self.SettingsView({ items: items }).render().appendTo(self.app.el).on('click:close', self.closeSettings).on('click:option', self.onOptionTap);
-            self.view.hide();
-            self.view.fadeIn();
-            self.app.emit('settings:opened');
-            debug('settings opened');
-        });
-    };
-    SettingsController.prototype.closeSettings = function (done) {
-        debug('close settings');
-        if (!this.view) {
-            return;
-        }
-        var self = this;
-        this.view.fadeOut(function () {
-            self.view.destroy();
-            self.view = null;
-            self.app.emit('settings:closed');
-            debug('settings closed');
-            if (typeof done === 'function') {
-                done();
-            }
-        });
-    };
-    SettingsController.prototype.onOptionTap = function (key, setting) {
-        var flashMode = this.settings.flashModesPicture.selected('key');
-        var ishdrOn = setting.key === 'hdr' && key === 'on';
-        var flashDeactivated = flashMode !== 'off' && ishdrOn;
-        var self = this;
-        self.closeSettings(function () {
-            setting.select(key);
-            self.notify(setting, flashDeactivated);
-        });
-    };
-    SettingsController.prototype.onPickActivity = function (data) {
-        debug('pick activity', data);
-        var setting;
-        var options;
-        var updated = false;
-        var maxFileSize = data.maxFileSizeBytes;
-        var maxPixelSize = data.maxPixelSize;
-        this.settings.dontSave();
-        if (maxPixelSize) {
-            setting = this.settings.pictureSizes;
-            var lastMaxPixelSize = setting.get('maxPixelSize');
-            this.settings.pictureSizesFront.set('maxPixelSize', maxPixelSize);
-            this.settings.pictureSizesBack.set('maxPixelSize', maxPixelSize);
-            debug('set maxPixelSize: %s', maxPixelSize);
-            if (lastMaxPixelSize !== maxPixelSize) {
-                options = setting.get('options');
-                var restricted = [];
-                if (options && options.length > 0) {
-                    options.forEach(function (option) {
-                        if (option.pixelSize <= maxPixelSize) {
-                            restricted.push(option);
-                        }
-                    });
-                    setting.resetOptions(restricted);
-                    updated = true;
-                }
-            }
-        }
-        if (maxFileSize) {
-            setting = this.settings.recorderProfiles;
-            var lastMaxFileSize = setting.get('maxFileSizeBytes');
-            this.settings.recorderProfilesFront.set('maxFileSizeBytes', maxFileSize);
-            this.settings.recorderProfilesBack.set('maxFileSizeBytes', maxFileSize);
-            debug('set maxFileSize: %s', maxFileSize);
-            if (lastMaxFileSize !== maxFileSize) {
-                options = setting.get('options');
-                if (options && options.length > 1) {
-                    setting.resetOptions([options[options.length - 1]]);
-                    updated = true;
-                }
-            }
-        }
-        if (updated) {
-            this.app.emit('settings:configured');
-        }
-    };
-    SettingsController.prototype.notify = function (setting, flashDeactivated) {
-        var dontNotify = setting.get('notifications') === false;
-        if (dontNotify) {
-            return;
-        }
-        var localizable = setting.get('optionsLocalizable') !== false;
-        var title = '<span data-l10n-id="' + setting.get('title') + '"></span>';
-        var html;
-        var optionTitle = localizable ? '<span data-l10n-id="' + setting.selected('title') + '"></span>' : '<span>' + setting.selected('title') + '</span>';
-        if (flashDeactivated) {
-            html = title + ' ' + optionTitle + '<br/>' + '<span data-l10n-id="flash-deactivated"></span>';
-        } else {
-            html = title + '<br/>' + optionTitle;
-        }
-        this.notification.display({ text: { html: html } });
-    };
-    SettingsController.prototype.onNewCamera = function (camera) {
-        debug('new capabilities');
-        var capabilities = camera.capabilities;
-        this.settings.hdr.filterOptions(capabilities.hdr);
-        this.settings.flashModesPicture.filterOptions(capabilities.flashModes);
-        this.settings.flashModesVideo.filterOptions(capabilities.flashModes);
-        this.configurePictureSizes(camera);
-        this.configureRecorderProfiles(camera);
-        this.app.emit('settings:configured');
-        debug('settings configured to new capabilities');
-    };
-    SettingsController.prototype.configurePictureSizes = function (camera) {
-        debug('configuring picture sizes');
-        var maxPixelSize = window.CONFIG_MAX_IMAGE_PIXEL_SIZE;
-        var sizes = camera.capabilities.pictureSizes;
-        var setting = this.settings.pictureSizes;
-        var currentSize = camera.pictureSize;
-        var currentSizeKey = currentSize.width + 'x' + currentSize.height;
-        var options = {
-            exclude: setting.get('exclude'),
-            include: setting.get('include'),
-            maxPixelSize: maxPixelSize
-        };
-        var formatted = this.formatPictureSizes(sizes, options);
-        // Desktop and Android sensors may only expose a size outside Gaia's 4:3 preset.
-        if (!formatted.length && sizes.length) {
-          formatted = this.formatPictureSizes(sizes, {});
-        }
-        setting.resetOptions(formatted);
-        if (!setting.current().fetched) {
-            setting.select(currentSizeKey, { silent: true });
-        }
-        this.formatPictureSizeTitles();
-        debug('configured pictureSizes', setting.selected('key'));
-    };
-    SettingsController.prototype.configureRecorderProfiles = function (camera) {
-        var sizes = camera.capabilities.recorderProfiles;
-        var currentProfile = camera.recorderProfile;
-        var setting = this.settings.recorderProfiles;
-        var maxFileSize = setting.get('maxFileSizeBytes');
-        var exclude = setting.get('exclude');
-        var options = { exclude: exclude };
-        var items = this.formatRecorderProfiles(sizes, options);
-        if (maxFileSize) {
-            items = [items[items.length - 1]];
-        }
-        setting.resetOptions(items);
-        if (!maxFileSize && !setting.current().fetched) {
-            setting.select(currentProfile, { silent: true });
-        }
-    };
-    SettingsController.prototype.formatPictureSizeTitles = function () {
-        return document.l10n.formatValue('mp').then(value => {
-            var options = this.settings.pictureSizes.get('options');
-            options.forEach(function (size) {
-                var data = size.data;
-                var mp = data.mp ? data.mp + value + ' ' : '';
-                size.title = mp + size.key;
-            });
-            debug('picture size titles formatted');
-        });
-    };
-    SettingsController.prototype.menuItems = function () {
-        var items = this.settings.settingsMenu.get('items');
-        return items.filter(this.validMenuItem, this).map(function (item) {
-            return this.settings[item.key];
-        }, this);
-    };
-    SettingsController.prototype.validMenuItem = function (item) {
-        var setting = this.settings[item.key];
-        return !!setting && setting.supported();
-    };
+        setting.resetOptions(restricted);
+        updated = true;
+      }
+    }
+  }
+
+  if (maxFileSize) {
+    setting = this.settings.recorderProfiles;
+    var lastMaxFileSize = setting.get('maxFileSizeBytes');
+
+    this.settings.recorderProfilesFront.set('maxFileSizeBytes', maxFileSize);
+    this.settings.recorderProfilesBack.set('maxFileSizeBytes', maxFileSize);
+    debug('set maxFileSize: %s', maxFileSize);
+
+    if (lastMaxFileSize !== maxFileSize) {
+      options = setting.get('options');
+      if (options && options.length > 1) {
+        setting.resetOptions([options[options.length - 1]]);
+        updated = true;
+      }
+    }
+  }
+
+  // If the size restrictions come in after the camera was brought
+  // up, then we must retrigger a configuration event
+  if (updated) {
+    this.app.emit('settings:configured');
+  }
+};
+
+/**
+ * Display a notifcation showing the
+ * current state of the given setting.
+ *
+ * If `notification` is `false in config
+ * for a setting then we don't show one.
+ *
+ * @param  {Setting} setting
+ * @private
+ */
+SettingsController.prototype.notify = function(setting, flashDeactivated) {
+  var dontNotify = setting.get('notifications') === false;
+  if (dontNotify) { return; }
+
+  var localizable = setting.get('optionsLocalizable') !== false;
+  var title = '<span data-l10n-id="' + setting.get('title') + '"></span>';
+  var html;
+
+  // Localize option title only if not specified in the config
+  var optionTitle = localizable ?
+    '<span data-l10n-id="' + setting.selected('title') + '"></span>' :
+    '<span>' + setting.selected('title') + '</span>';
+
+  // Check if the `flashMode` setting is going to be deactivated as part
+  // of the change in the `hdr` setting and display a specialized
+  // notification if that is the case
+  if (flashDeactivated) {
+    html = title + ' ' + optionTitle + '<br/>' +
+      '<span data-l10n-id="flash-deactivated"></span>';
+  } else {
+    html = title + '<br/>' + optionTitle;
+  }
+
+  this.notification.display({ text: { html: html }});
+};
+
+/**
+ * When the hardware capabilities change
+ * we update the available options for
+ * each setting to match what is available.
+ *
+ * The rest of the app should listen for
+ * the 'settings:configured' event as an
+ * indication to update UI etc.
+ *
+ * @param  {Object} capabilities
+ */
+SettingsController.prototype.onNewCamera = function(camera) {
+  debug('new capabilities');
+  var capabilities = camera.capabilities;
+
+  this.settings.hdr.filterOptions(capabilities.hdr);
+  this.settings.flashModesPicture.filterOptions(capabilities.flashModes);
+  this.settings.flashModesVideo.filterOptions(capabilities.flashModes);
+
+  this.configurePictureSizes(camera);
+  this.configureRecorderProfiles(camera);
+
+  // Let the rest of the app know we're good to go.
+  this.app.emit('settings:configured');
+  debug('settings configured to new capabilities');
+};
+
+/**
+ * Formats the raw pictureSizes into
+ * a format that Setting class can
+ * work with, then resets the pictureSize
+ * options.
+ *
+ * @param  {Array} sizes
+ */
+SettingsController.prototype.configurePictureSizes = function(camera) {
+  debug('configuring picture sizes');
+  var maxPixelSize = window.CONFIG_MAX_IMAGE_PIXEL_SIZE;
+  var sizes = camera.capabilities.pictureSizes;
+  var setting = this.settings.pictureSizes;
+  var currentSize = camera.pictureSize;
+  var currentSizeKey = currentSize.width + 'x' + currentSize.height;
+  var options = {
+    exclude: setting.get('exclude'),
+    include: setting.get('include'),
+    maxPixelSize: maxPixelSize
+  };
+
+  var formatted = this.formatPictureSizes(sizes, options);
+  // A sensor may expose only sizes outside Gaia's original 4:3 preset.
+  if (!formatted.length && sizes.length) {
+    formatted = this.formatPictureSizes(sizes, {});
+  }
+  setting.resetOptions(formatted);
+
+  // If the setting has no stored default
+  // set the setting to match the current
+  // mozCamera setting.
+  if (!setting.current().fetched) {
+    setting.select(currentSizeKey, { silent: true });
+  }
+
+  this.formatPictureSizeTitles();
+
+  debug('configured pictureSizes', setting.selected('key'));
+};
+
+/**
+ * Formats the raw recorderProfiles
+ * into a format that Setting class can
+ * work with, then resets the recorderProfile
+ * options.
+ *
+ * @param  {Array} sizes
+ */
+SettingsController.prototype.configureRecorderProfiles = function(camera) {
+  var sizes = camera.capabilities.recorderProfiles;
+  var currentProfile = camera.recorderProfile;
+  var setting = this.settings.recorderProfiles;
+  var maxFileSize = setting.get('maxFileSizeBytes');
+  var exclude = setting.get('exclude');
+  var options = { exclude: exclude };
+  var items = this.formatRecorderProfiles(sizes, options);
+
+  // If a file size limit has been imposed,
+  // pick the lowest-res (last) profile only.
+  if (maxFileSize) { items = [items[items.length - 1]]; }
+
+  setting.resetOptions(items);
+
+  // Set the recorder profile to match
+  // the currently selected mozCamera profile
+  if (!maxFileSize && !setting.current().fetched) {
+    setting.select(currentProfile, { silent: true });
+  }
+};
+
+/**
+ * Creates a localized `title` property
+ * on each pictureSize option. This is
+ * used within the settings-menu.
+ *
+ * This is run each time `configurePictureSizes`
+ * is run and each time the app recieves a
+ * 'localized' event.
+ *
+ * If the app isn't 'localized' yet, we don't do
+ * anything and wait for the 'localized'
+ * event binding to run the function.
+ *
+ * @private
+ */
+SettingsController.prototype.formatPictureSizeTitles = function() {
+  return document.l10n.formatValue('mp').then((value) => {
+    var options = this.settings.pictureSizes.get('options');
+    options.forEach(function(size) {
+      var data = size.data;
+      var mp = data.mp ? data.mp + value + ' ' : '';
+      size.title = mp + size.key;
+    });
+
+    debug('picture size titles formatted');
+  });
+};
+
+/**
+ * Returns a list of settings
+ * based on the `settingsMenu`
+ * configuration.
+ *
+ * @return {Array}
+ */
+SettingsController.prototype.menuItems = function() {
+  var items = this.settings.settingsMenu.get('items');
+  return items.filter(this.validMenuItem, this)
+    .map(function(item) { return this.settings[item.key]; }, this);
+};
+
+/**
+ * Tests if the passed `settingsMenu`
+ * item is allowed in the settings menu.
+ *
+ * @param  {Object} item
+ * @return {Boolean}
+ */
+SettingsController.prototype.validMenuItem = function(item) {
+  var setting = this.settings[item.key];
+  return !!setting && setting.supported();
+};
+
 });
 define('lib/bytes-to-pixels', [
     'require',

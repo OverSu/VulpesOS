@@ -43,6 +43,18 @@
   padding: 1rem 1.5rem;
   transform: none;
 }
+#display #vulpes-layout-row {
+  display: block !important;
+  min-height: 10rem;
+  height: auto !important;
+  padding-bottom: 1rem;
+}
+#vulpes-layout-row > p {
+  height: auto;
+  line-height: 2.4rem;
+  padding: 1rem 1.5rem;
+  transform: none;
+}
 :root[data-vulpes-theme="dark"][data-vulpes-app="settings"] h2 {
   background-color: var(--vulpes-surface) !important;
 }
@@ -154,6 +166,12 @@ html[data-vulpes-layout="compact"][data-vulpes-app="homescreen"] #apps gaia-app-
 html[data-vulpes-layout="compact"][data-vulpes-app="homescreen"] #apps-panel > .scrollable {
   padding-top: 2px;
   padding-bottom: 0;
+}
+html[data-vulpes-app="homescreen"] gaia-grid#icons {
+  box-sizing: border-box;
+}
+html[data-vulpes-app="homescreen"] body.edit-mode gaia-grid#icons {
+  padding-bottom: calc(5rem + var(--software-home-button-height, 5rem));
 }
 
 /* A single applications panel; saved pinned pages remain available in classic mode. */
