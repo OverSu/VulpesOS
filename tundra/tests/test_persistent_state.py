@@ -24,7 +24,8 @@ class PersistentStateTests(unittest.TestCase):
 
     def validate(self):
         self.path.write_text(json.dumps(self.value))
-        with patch.object(state,'digest',return_value='a'*64):
+        with patch.object(state,'digest',return_value='a'*64), \
+             patch.object(state,'embedded_system_sha',return_value='b'*64):
             return state.validate_manifest(self.path)
 
     def test_valid_prepared_state(self):
@@ -47,6 +48,13 @@ class PersistentStateTests(unittest.TestCase):
     def test_missing_fs_check_rejected(self):
         self.value['filesystemCheckPassed']=False
         with self.assertRaisesRegex(ValueError,'verification'):self.validate()
+
+    def test_system_image_mismatch_in_data_image_rejected(self):
+        self.path.write_text(json.dumps(self.value))
+        with patch.object(state,'digest',return_value='a'*64), \
+             patch.object(state,'embedded_system_sha',return_value='c'*64):
+            with self.assertRaisesRegex(ValueError,'different system image'):
+                state.validate_manifest(self.path)
 
 
 if __name__=='__main__':unittest.main()
