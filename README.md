@@ -4,7 +4,7 @@
 <p align="center">Firefox OS fork · Open source</p>
 
 <p align="center">
-<a href="https://nnsprod.com/git/oversu/VulpesOS/releases"><img src="https://img.shields.io/badge/Vulpes-2.7%20Preview%2024-0755be?style=flat-square" alt="Vulpes: 2.7 Preview 24"></a>
+<a href="https://nnsprod.com/git/oversu/VulpesOS/releases"><img src="https://img.shields.io/badge/Vulpes-2.7%20Preview%2025-0755be?style=flat-square" alt="Vulpes: 2.7 Preview 25"></a>
 <img src="https://img.shields.io/badge/Gaia-2.7-0755be?style=flat-square" alt="Gaia: 2.7">
 <img src="https://img.shields.io/badge/Gecko-156.0.1-0099cc?style=flat-square" alt="Gecko: 156.0.1">
 <img src="https://img.shields.io/badge/Tundra-0.1.0-0099cc?style=flat-square" alt="Tundra: 0.1.0">
@@ -34,13 +34,13 @@ I’m OverSu, and I develop Vulpes mostly on my own, with help from people who t
 | --- | --- |
 | **Linux** | Run Gaia from source to explore the interface or develop applications. |
 | **Android** | Install the [APK from the releases page](https://nnsprod.com/git/oversu/VulpesOS/releases). It runs as an Android application and does not replace your phone’s operating system. |
-| **Google Pixel 3a · Sargo** | Run Vulpes as a native operating system with Tundra. A downloadable image is still being prepared; see the [device page](https://vulpes-os.org/devices/pixel-3a.php?lang=en) for tested features and known limitations. |
+| **Google Pixel 3a · Sargo** | Experimental native Tundra image. [Hardware support](https://vulpes-os.org/devices/pixel-3a.php?lang=en) |
 
 On the Pixel 3a, **Tundra boots Gecko and Gaia directly** and provides access to the hardware. Droidian was used as a testing environment early in development. It is not included in Vulpes OS, and Tundra is not based on it.
 
-### Preview 24 · released
+### Preview 25 · released
 
-Preview 24 includes the Desktop source, APK and an experimental Pixel 3a image. Boot is not qualified; installation fully erases `userdata`. Read the [changelog](CHANGELOG.en.md) and the [release warnings](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.24) before installing.
+Download the Android APK, Linux x86_64 desktop archive or Pixel 3a image. Updating from corrected P24 preserves data. A full first installation erases the Pixel. [Changelog](CHANGELOG.en.md) · [Downloads](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.25)
 
 Desktop/Sargo use Gecko **156.0.1**; Android uses GeckoView **156.0**. Android 8 / API 26 minimum is declared. The APK is a signed development build with debugging available through authorized ADB.
 ### Linux

@@ -110,6 +110,12 @@
     port.postMessage({inputFocus:state});
     return true;
   }
+  if (location.hostname === 'system.localhost') {
+    addEventListener('vulpes-address-focus', event => {
+      if (!document.hidden && event.target === document.activeElement &&
+          event.target.matches?.('#rocketbar.active #rocketbar-input')) reportFocus(event.target);
+    }, true);
+  }
   connect();
   refreshInputConfiguration();
   for (const type of ['focusin', 'pointerdown', 'click']) addEventListener(type, event => {

@@ -275,6 +275,11 @@
     }
     if (type === 'screen-on') window.ScreenManager?.turnScreenOn(true);
     if (type === 'home' || type === 'holdhome') {
+      if (window.VulpesPlatform === 'tundra' && type === 'home') {
+        call('settings.get', {key:'vibration.enabled'}).then(setting => {
+          if (setting.value !== false) navigator.vibrate(30);
+        }).catch(console.error);
+      }
       call('activities.cancel', {}).catch(console.error);
       dispatchEvent(new CustomEvent(type));
     }

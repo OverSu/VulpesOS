@@ -70,7 +70,7 @@
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0628,U+0631,U+0639,U+064A;
+  unicode-range: U+0627,U+0628,U+0629,U+0631,U+0633,U+0639,U+0641,U+0644,U+064A,U+06CC;
 }
 
 @font-face {
@@ -79,7 +79,7 @@
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0982,U+09A6,U+09AC,U+09B2,U+09B6,U+09BE,U+09C7;
+  unicode-range: U+0982,U+0985,U+09A4,U+09A6,U+09AA,U+09AC,U+09AD,U+09B0,U+09B2,U+09B6,U+09BE,U+09C7,U+09CD;
 }
 
 @font-face {
@@ -88,7 +88,7 @@
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0928,U+092A,U+0932,U+093E,U+0940,U+0947;
+  unicode-range: U+0926,U+0928,U+092A,U+0932,U+0939,U+093E,U+093F,U+0940,U+0947,U+094D;
 }
 
 @font-face {
@@ -111,9 +111,72 @@
 
 @font-face {
   font-family: FiraSans;
+  src: url("languages/VulpesLanguageHebrew-Regular.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+05B0,U+05B4,U+05D1,U+05D9,U+05E2,U+05E8,U+05EA;
+}
+
+@font-face {
+  font-family: FiraSans;
+  src: url("languages/VulpesLanguageMyanmar-Regular.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+1014,U+1019,U+102C,U+103A,U+103C;
+}
+
+@font-face {
+  font-family: FiraSans;
+  src: url("languages/VulpesLanguageTamil-Regular.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0BA4,U+0BAE,U+0BB4,U+0BBF,U+0BCD;
+}
+
+@font-face {
+  font-family: FiraSans;
+  src: url("languages/VulpesLanguageTelugu-Regular.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0C17,U+0C24,U+0C32,U+0C41,U+0C46;
+}
+
+@font-face {
+  font-family: FiraSans;
+  src: url("languages/VulpesLanguageThai-Regular.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0E17,U+0E22,U+0E44;
+}
+
+@font-face {
+  font-family: FiraSans;
+  src: url("languages/VulpesLanguage-Regular.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+1EBF,U+1EC7,U+1EE5;
+}
+
+@font-face {
+  font-family: FiraSans;
+  src: url("languages/VulpesLanguageTibetan-Regular.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0F0B,U+0F41,U+0F44,U+0F62,U+0F7C,U+0FAB;
+}
+
+@font-face {
+  font-family: FiraSans;
   src: url("languages/VulpesLanguageCJK-Regular.woff2") format("woff2");
   font-weight: 100 900;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+4E2D,U+4F53,U+6587,U+65E5,U+672C,U+6B63,U+7B80,U+7E41,U+8A9E,U+9AD4,U+AD6D,U+C5B4,U+D55C;
+  unicode-range: U+4E2D,U+4F53,U+62FC,U+6587,U+65E5,U+672C,U+6B63,U+7B80,U+7E41,U+8A9E,U+97F3,U+9AD4,U+AD6D,U+C5B4,U+D55C;
 }

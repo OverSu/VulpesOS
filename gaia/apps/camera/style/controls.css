@@ -411,14 +411,11 @@
 }
 
 /**
- * mode-video & :active,
- * mode-video & recording,
- * mode-video & capture-active
+ * The stop glyph follows the recorder state. Gecko can keep :active
+ * on the last control tapped after the touch has ended.
  */
 
-.controls.mode-video .capture-button:active .center:before,
-.controls.mode-video.recording .capture-button .center:before,
-.controls.mode-video.capture-active .capture-button .center:before {
+.controls.mode-video.recording .capture-button .center:before {
   border-radius: 3px;
   background-color: white;
 }

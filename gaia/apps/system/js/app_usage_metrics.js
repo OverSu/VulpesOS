@@ -696,6 +696,14 @@
         icc: null
       };
 
+      // Desktop and Android builds do not expose the legacy Gaia SIM manager.
+      // Usage metrics must still be able to close their dialog on those hosts.
+      if (typeof SIMSlotManager === 'undefined' ||
+          !SIMSlotManager.noSIMCardConnectedToNetwork ||
+          !SIMSlotManager.getSlots) {
+        return simInfo;
+      }
+
       if (SIMSlotManager.noSIMCardConnectedToNetwork()) {
         // No connected SIMs
         return simInfo;

@@ -3,7 +3,11 @@ import {frameUnobscured} from 'resource://vulpes/services/view-visibility.mjs';
 import {requestMediaPermission} from 'resource://vulpes/services/media-permission.mjs';
 export class VulpesChild extends JSWindowActorChild {
   handleEvent(event) {
-    if(['focusin','pointerdown','click'].includes(event.type)) {
+    if (event.type === 'vulpes-address-focus' &&
+        (this.browsingContext.parent || this.document.location.origin !== 'http://system.localhost:8765' ||
+         this.document.hidden || event.target !== this.document.activeElement ||
+         !event.target.matches?.('#rocketbar.active #rocketbar-input'))) return;
+    if(['focusin','pointerdown','click','vulpes-address-focus'].includes(event.type)) {
       if(this._editor?.editing) return;
       if(!Services.cpmm.sharedData.get('vulpes:native-input')) return;
       let element=event.target;

@@ -136,10 +136,13 @@
     },
 
     hide: function bm_hide() {
+      if (this._toasterTimeout) {
+        clearTimeout(this._toasterTimeout);
+        this._toasterTimeout = null;
+      }
       var overlayCss = this.overlay.classList;
       if (overlayCss.contains('battery')) {
         this.overlay.classList.remove('battery');
-        this._toasterTimeout = null;
       }
     }
   });

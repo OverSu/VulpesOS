@@ -4,6 +4,42 @@
 
 Updates by date and platform. Within each group: Add, Change, Fix, Note, Test. Entries describe the state at their date; a fix in development requires an updated installed version.
 
+<a id="2.7-preview.25"></a>
+
+## 28/11/2026 · 2.7-preview.25
+
+![Published](https://img.shields.io/badge/Published-334155?style=flat-square)
+
+> **VULPES UPDATES KEEP YOUR DATA.** On Pixel 3a, updating from corrected P24 preserves apps, settings and files. A full first installation erases the phone.
+
+Download the Android APK, Linux x86_64 desktop archive or Pixel 3a image. On Linux, extract the archive and run `./run.sh`.
+
+### ![All Platforms](https://img.shields.io/badge/All%20Platforms-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Installation messages and buttons use the Gaia text scale.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wallpaper](https://img.shields.io/badge/Wallpaper-475569?style=flat-square) Stock wallpapers keep their order when rebuilding Gaia.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Languages](https://img.shields.io/badge/Languages-475569?style=flat-square) Keyboard language names include previously missing characters. The lock screen clock keeps its font in Greek.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) The catalogue reopens after closing. Cancelling offline dismisses the confirmation. Returning to the catalogue keeps the selected language.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Battery](https://img.shields.io/badge/Battery-475569?style=flat-square) The low-battery banner background fills its bounds without tiling.
+
+### ![Desktop / Pixel 3a](https://img.shields.io/badge/Desktop%20%2F%20Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Home](https://img.shields.io/badge/Home-475569?style=flat-square) Edit and Delete clear the Home button.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) Import several contacts from one vCard file. Structured names, grouped fields and phone types are preserved. Incomplete files are rejected before import.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Notifications](https://img.shields.io/badge/Notifications-475569?style=flat-square) Notifications keep a fallback icon when an app supplies an invalid icon or mixes scalable and numbered sizes.
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) Connecting remains visible while scanning for networks.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![APN](https://img.shields.io/badge/APN-475569?style=flat-square) Back returns to the previous mobile network panel.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) Import a single-contact vCard from Downloads within Contacts.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Camera](https://img.shields.io/badge/Camera-475569?style=flat-square) The shutter turns round again after recording a video.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Ringtones](https://img.shields.io/badge/Ringtones-475569?style=flat-square) Back returns to Sound settings.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) The Settings switch turns the radio off and on again.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Phone](https://img.shields.io/badge/Phone-475569?style=flat-square) Dial `*#06#` to display the Pixel’s IMEI.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Browser](https://img.shields.io/badge/Browser-475569?style=flat-square) Links open their destination and playback pauses when returning to the home screen.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) The active network stays visible in crowded areas. Saved networks can reconnect using their profile, and the IP address remains available if link speed cannot be read.
+
 <a id="2.7-preview.24"></a>
 
 ## 04/11/2026: 2.7-preview.24

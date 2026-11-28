@@ -12,15 +12,19 @@ from fontTools import subset
 root=Path(__file__).resolve().parents[1]
 out=root/'gaia/shared/elements/vulpes-fonts/languages';out.mkdir(exist_ok=True)
 labels=json.loads((root/'assets/webapps/settings.gaiamobile.org/shared/resources/languages.json').read_text())
-wanted=set(map(ord,''.join(labels.values())))
+keyboard=root/'assets/webapps/keyboard.gaiamobile.org'
+layouts=json.loads((keyboard/'js/settings/layouts.json').read_text())
+inputs=json.loads((keyboard/'manifest.webapp').read_text())['inputs']
+names=[*labels.values(),*(layout['name'] for layout in layouts),*(entry['name'] for entry in inputs.values())]
+wanted=set(map(ord,''.join(names)))
 fira=TTFont(out.parent/'FiraSans-Regular.otf');covered=set(fira.getBestCmap());missing=wanted-covered
-sources=['/usr/share/fonts/noto/NotoSans'+s+'-Regular.ttf' for s in ['Arabic','Bengali','Devanagari','Gurmukhi','Khmer']]+['/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc']
+sources=['/usr/share/fonts/noto/NotoSans'+s+'-Regular.ttf' for s in ['Arabic','Bengali','Devanagari','Gurmukhi','Khmer','Hebrew','Myanmar','Tamil','Telugu','Thai','']]+['/usr/share/fonts/noto/NotoSerifTibetan-Regular.ttf','/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc']
 css=['/* Native language names missing from Fira Sans. Subsets retain shaping tables. */']
 report=[]
 for source in sources:
  p=Path(source);font=TTFont(p,fontNumber=0);chars=missing&set(font.getBestCmap())
  if not chars:continue
- name=p.stem.replace('NotoSans','VulpesLanguage');family=name+' Subset'
+ name=p.stem.replace('NotoSerif','VulpesLanguage').replace('NotoSans','VulpesLanguage');family=name+' Subset'
  attrib={str(i):font['name'].getDebugName(i) for i in (0,5,13,14)}
  opt=subset.Options();opt.flavor='woff2';opt.name_IDs=['*'];opt.name_legacy=True;opt.name_languages=['*']
  sub=subset.Subsetter(options=opt);sub.populate(unicodes=chars);sub.subset(font)

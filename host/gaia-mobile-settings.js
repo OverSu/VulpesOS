@@ -336,6 +336,9 @@
   }
   function apnSettingsPanel() {
     return {onInit(panel){
+      panel.querySelector('gaia-header').addEventListener('action',event=>{
+        event.stopImmediatePropagation();navigate('carrier');
+      },true);
       for(const anchor of panel.querySelectorAll('[data-apn-type]')) {
         const supported=['default','mms'].includes(anchor.dataset.apnType);
         if(!supported)anchor.setAttribute('aria-disabled','true');
@@ -351,7 +354,9 @@
   }
   function apnListPanel() {
     let panel,type='default';
-    return {onInit(element){panel=element;panel.querySelector('.add-apn').disabled=true;panel.querySelector('gaia-header').dataset.href='#apn-settings';},
+    return {onInit(element){panel=element;panel.querySelector('.add-apn').disabled=true;panel.querySelector('gaia-header').addEventListener('action',event=>{
+        event.stopImmediatePropagation();navigate('apn-settings');
+      },true);},
       async onBeforeShow(element,options={}) {
         type=options.type==='mms'?'mms':'default';
         document.l10n.setAttributes(panel.querySelector('h1'),type==='mms'?'messageSettings-header':'dataSettings-header');

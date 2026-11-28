@@ -483,6 +483,8 @@
           if (value.pictureSize) stream.setPictureSize(value.pictureSize);
           if (value.mode && !['picture',...(videoMime ? ['video'] : [])].includes(value.mode))
             throw new DOMException('Video unavailable', 'NotSupportedError');
+          // Gaia hides the viewfinder on reconfiguration and deduplicates preview states.
+          emit(stream, 'previewstatechange', { newState: 'stopped' });
           if(value.mode)mode=value.mode;
           queueMicrotask(() => emit(stream, 'previewstatechange', { newState: 'started' }));
           return configuration();

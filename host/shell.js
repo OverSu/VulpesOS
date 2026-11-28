@@ -63,7 +63,7 @@ window.addEventListener('load', async () => {
       parent: { esModuleURI: 'resource://vulpes/host/actors/VulpesParent.sys.mjs' },
       child: {
         esModuleURI: 'resource://vulpes/host/actors/VulpesChild.sys.mjs',
-        events: { DOMDocElementInserted: { capture: true }, focusin:{capture:true}, pointerdown:{capture:true}, click:{capture:true} },
+        events: { DOMDocElementInserted: { capture: true }, 'vulpes-address-focus':{capture:true,wantUntrusted:true}, focusin:{capture:true}, pointerdown:{capture:true}, click:{capture:true} },
       },
       allFrames: true,
       safeForUntrustedWebProcess: true,

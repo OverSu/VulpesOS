@@ -85,6 +85,7 @@
   });
   VulpesCompat.call('layout.current', {}).then(value => {
     compactDefault = value.compactDefault;
+    document.documentElement.toggleAttribute('data-vulpes-home-overlay', value.homeButtonOverlay === true);
     document.documentElement.dataset.vulpesMotion = value.reducedMotion ? 'reduced' : 'standard';
     if (value.reducedMotion) {
       // Preserve animationend callbacks used by Gaia, and leave busy indicators running.

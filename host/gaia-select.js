@@ -110,6 +110,13 @@
       event.preventDefault();open(event.target);
     }
   }, true);
+  // Gaia FormButton opens an invisible select through a visible button.
+  // Embedded Gecko does not supply the original value-selector behavior.
+  addEventListener('vulpes-select-open', event => {
+    if (event.target.tagName !== 'SELECT') return;
+    event.preventDefault();
+    open(event.target);
+  }, true);
   addEventListener('pagehide', () => close(false));
   document.addEventListener('visibilitychange', () => {if (document.hidden) close(false);});
   addEventListener('panelready', event => {
@@ -157,14 +164,16 @@
     window.close = () => parent.postMessage({type:'vulpes-keyboard-close'}, systemOrigin);
   }
   let pending, sequence=0;
-  addEventListener('click', event => {
+  function openDateTime(event) {
     const input=event.target;
     if (input.tagName !== 'INPUT' || !['date','time'].includes(input.type) || input.disabled || input.readOnly) return;
     event.preventDefault();event.stopImmediatePropagation();
     pending={input,id:++sequence};
     parent.postMessage({type:'vulpes-datetime-open',id:sequence,inputType:input.type,
       value:input.value,min:input.min,max:input.max},systemOrigin);
-  },true);
+  }
+  addEventListener('click',openDateTime,true);
+  addEventListener('vulpes-select-open',openDateTime,true);
   addEventListener('message', event => {
     if(event.source!==parent || event.origin!==systemOrigin || event.data?.type!=='vulpes-datetime-result' || event.data.id!==pending?.id)return;
     const {input}=pending;pending=null;

@@ -10,10 +10,16 @@
       "14": "https://openfontlicense.org"
     },
     "unicode": [
+      1575,
       1576,
+      1577,
       1585,
+      1587,
       1593,
-      1610
+      1601,
+      1604,
+      1610,
+      1740
     ]
   },
   {
@@ -28,12 +34,18 @@
     },
     "unicode": [
       2434,
+      2437,
+      2468,
       2470,
+      2474,
       2476,
+      2477,
+      2480,
       2482,
       2486,
       2494,
-      2503
+      2503,
+      2509
     ]
   },
   {
@@ -47,12 +59,16 @@
       "14": "https://scripts.sil.org/OFL"
     },
     "unicode": [
+      2342,
       2344,
       2346,
       2354,
+      2361,
       2366,
+      2367,
       2368,
-      2375
+      2375,
+      2381
     ]
   },
   {
@@ -93,6 +109,131 @@
     ]
   },
   {
+    "file": "VulpesLanguageHebrew-Regular.woff2",
+    "source": "NotoSansHebrew-Regular.ttf",
+    "sourceSha256": "cdefaf8efd47045f6820928eba84db5bed7557539328952b5f828315485e02ee",
+    "attribution": {
+      "0": "Copyright 2024 The Noto Project Authors (https://github.com/notofonts/hebrew)",
+      "5": "Version 3.001; ttfautohint (v1.8.4.7-5d5b)",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This Font Software is distributed on an \"AS IS\" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the SIL Open Font License for the specific language, permissions and limitations governing your use of this Font Software.",
+      "14": "http://scripts.sil.org/OFL"
+    },
+    "unicode": [
+      1456,
+      1460,
+      1489,
+      1497,
+      1506,
+      1512,
+      1514
+    ]
+  },
+  {
+    "file": "VulpesLanguageMyanmar-Regular.woff2",
+    "source": "NotoSansMyanmar-Regular.ttf",
+    "sourceSha256": "fafce4db400bc0b214907ccdbfb0ad2f18a57bfefd08c8a571830b84088cf2fc",
+    "attribution": {
+      "0": "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/myanmar)",
+      "5": "Version 2.107; ttfautohint (v1.8.4.7-5d5b)",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "14": "https://scripts.sil.org/OFL"
+    },
+    "unicode": [
+      4116,
+      4121,
+      4140,
+      4154,
+      4156
+    ]
+  },
+  {
+    "file": "VulpesLanguageTamil-Regular.woff2",
+    "source": "NotoSansTamil-Regular.ttf",
+    "sourceSha256": "3c0a186feb3c63c7f6d63e1511dcdc144e745ae09b98e217c83f3e317974f6f9",
+    "attribution": {
+      "0": "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/tamil)",
+      "5": "Version 2.004; ttfautohint (v1.8.4.7-5d5b)",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "14": "https://scripts.sil.org/OFL"
+    },
+    "unicode": [
+      2980,
+      2990,
+      2996,
+      3007,
+      3021
+    ]
+  },
+  {
+    "file": "VulpesLanguageTelugu-Regular.woff2",
+    "source": "NotoSansTelugu-Regular.ttf",
+    "sourceSha256": "b274780b69d1d23fe84b55e809a152cb2ac5306d33864b1f87622f6971871aae",
+    "attribution": {
+      "0": "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/telugu)",
+      "5": "Version 2.005; ttfautohint (v1.8.4.7-5d5b)",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "14": "https://scripts.sil.org/OFL"
+    },
+    "unicode": [
+      3095,
+      3108,
+      3122,
+      3137,
+      3142
+    ]
+  },
+  {
+    "file": "VulpesLanguageThai-Regular.woff2",
+    "source": "NotoSansThai-Regular.ttf",
+    "sourceSha256": "61cf814eec46b294d6ea4401ac295d0cecd5207bd2331dcc5a15e7301d30ee44",
+    "attribution": {
+      "0": "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai)",
+      "5": "Version 2.002; ttfautohint (v1.8.4.7-5d5b)",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "14": "https://scripts.sil.org/OFL"
+    },
+    "unicode": [
+      3607,
+      3618,
+      3652
+    ]
+  },
+  {
+    "file": "VulpesLanguage-Regular.woff2",
+    "source": "NotoSans-Regular.ttf",
+    "sourceSha256": "478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823",
+    "attribution": {
+      "0": "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)",
+      "5": "Version 2.015; ttfautohint (v1.8.4.7-5d5b)",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "14": "https://scripts.sil.org/OFL"
+    },
+    "unicode": [
+      7871,
+      7879,
+      7909
+    ]
+  },
+  {
+    "file": "VulpesLanguageTibetan-Regular.woff2",
+    "source": "NotoSerifTibetan-Regular.ttf",
+    "sourceSha256": "ee97bf3dc56e813651db734c9f35f8f1d41e7e31acf5f7d893e64ad22b292446",
+    "attribution": {
+      "0": "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/tibetan)",
+      "5": "Version 2.103",
+      "13": "This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is available with a FAQ at: https://scripts.sil.org/OFL",
+      "14": "https://scripts.sil.org/OFL"
+    },
+    "unicode": [
+      3851,
+      3905,
+      3908,
+      3938,
+      3964,
+      4011
+    ]
+  },
+  {
     "file": "VulpesLanguageCJK-Regular.woff2",
     "source": "NotoSansCJK-Regular.ttc",
     "sourceSha256": "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a",
@@ -105,6 +246,7 @@
     "unicode": [
       20013,
       20307,
+      25340,
       25991,
       26085,
       26412,
@@ -112,6 +254,7 @@
       31616,
       32321,
       35486,
+      38899,
       39636,
       44397,
       50612,

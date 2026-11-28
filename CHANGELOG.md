@@ -4,6 +4,42 @@
 
 Les nouveautés, par date et par plateforme. Dans chaque groupe : Add, Change, Fix, Note, Test. Les entrées décrivent la situation à leur date ; une correction en développement nécessite une nouvelle version installée.
 
+<a id="2.7-preview.25"></a>
+
+## 28/11/2026 · 2.7-preview.25
+
+![Publié](https://img.shields.io/badge/Publi%C3%A9-334155?style=flat-square)
+
+> **LES MISES À JOUR VULPES PRÉSERVENT VOS DONNÉES.** Sur Pixel 3a, la mise à jour depuis la P24 corrigée conserve applications, réglages et fichiers. La première installation complète efface le téléphone.
+
+Téléchargez l’APK Android, l’archive Desktop pour Linux x86_64 ou l’image Pixel 3a. Sur Linux, extrayez l’archive et lancez `./run.sh`.
+
+### ![Toutes les plateformes](https://img.shields.io/badge/Toutes%20les%20plateformes-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Fonds d’écran](https://img.shields.io/badge/Fonds%20d%E2%80%99%C3%A9cran-475569?style=flat-square) Les fonds d’origine gardent leur ordre lors de la reconstruction de Gaia.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Le texte et les boutons après installation retrouvent une taille lisible.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Langues](https://img.shields.io/badge/Langues-475569?style=flat-square) Les noms des langues du clavier disposent des caractères manquants. L’horloge verrouillée garde sa police en grec.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Le catalogue se rouvre après fermeture. Annuler hors ligne ferme la confirmation. La langue choisie est conservée au retour au catalogue.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Batterie](https://img.shields.io/badge/Batterie-475569?style=flat-square) Le fond de la bannière de batterie faible couvre toute sa surface, sans se répéter.
+
+### ![Desktop / Pixel 3a](https://img.shields.io/badge/Desktop%20%2F%20Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Accueil](https://img.shields.io/badge/Accueil-475569?style=flat-square) Les commandes Modifier et Supprimer dégagent le bouton Home.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) Un fichier vCard peut contenir plusieurs contacts. Les noms structurés, les champs groupés et les types de numéro sont conservés. Un fichier incomplet est refusé avant l’import.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Notifications](https://img.shields.io/badge/Notifications-475569?style=flat-square) Une icône invalide ou proposée en plusieurs formats ne fait plus disparaître la notification ou son icône de repli.
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) La connexion en cours reste visible pendant la recherche des réseaux.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![APN](https://img.shields.io/badge/APN-475569?style=flat-square) Les flèches de retour ramènent au panneau réseau précédent.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) L’import d’une vCard depuis Téléchargements se fait dans Contacts.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Photo](https://img.shields.io/badge/Photo-475569?style=flat-square) Après un enregistrement vidéo, le déclencheur retrouve sa forme ronde.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Sonneries](https://img.shields.io/badge/Sonneries-475569?style=flat-square) La flèche de retour rouvre les paramètres de son.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) Le bouton des paramètres permet de couper et de réactiver la radio.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Téléphone](https://img.shields.io/badge/T%C3%A9l%C3%A9phone-475569?style=flat-square) Composer `*#06#` affiche l’IMEI du Pixel.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Navigateur](https://img.shields.io/badge/Navigateur-475569?style=flat-square) Les liens ouvrent leur destination et la lecture multimédia se suspend au retour à l’accueil.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) Le réseau actif reste visible dans les zones denses. Les réseaux mémorisés peuvent être rejoints avec leur profil et l’adresse IP reste visible si le débit est indisponible.
+
 <a id="2.7-preview.24"></a>
 
 ## 04/11/2026 : 2.7-preview.24

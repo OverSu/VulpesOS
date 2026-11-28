@@ -8,7 +8,7 @@
 
 #battery {
   display: none;
-  background-image: url('images/header_bg.png');
+  background: #404040 url('images/header_bg.png') center / 100% 100% no-repeat;
   position: absolute;
   top: 0;
   left: 0;

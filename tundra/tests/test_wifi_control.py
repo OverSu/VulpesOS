@@ -62,6 +62,8 @@ class WifiTests(unittest.TestCase):
                     return SimpleNamespace(returncode=0, stdout='enabled\n')
                 if args[:2] == ('-g', 'GENERAL.STATE'):
                     return SimpleNamespace(returncode=0, stdout='100 (connected)\n')
+                if args[-2:] == ('--rescan', 'no'):
+                    return SimpleNamespace(returncode=0, stdout='')
                 if args[:2] == ('-g', 'GENERAL.CON-UUID'):
                     return SimpleNamespace(returncode=0, stdout=uid+'\n')
                 raise AssertionError(args)
@@ -71,6 +73,19 @@ class WifiTests(unittest.TestCase):
         self.assertEqual(result['state'], 'connected')
         self.assertEqual(result['network']['ssid'], AP['ssid'])
         self.assertEqual(result['network']['savedId'], uid)
+
+    def test_connected_status_reads_signal_without_triggering_scan(self):
+        active = {**AP, 'signal': 26, 'connected': True}
+        with tempfile.TemporaryDirectory() as folder, \
+             patch.object(wifi, 'nm', return_value=SimpleNamespace(returncode=0, stdout='enabled')), \
+             patch.object(wifi, 'device_state', return_value='connected'), \
+             patch.object(wifi, 'active_wifi_uuid', return_value='profile'), \
+             patch.object(wifi, 'connection_info', return_value={}), \
+             patch.object(wifi, 'networks', return_value=[active]) as read:
+            result = wifi.dispatch({'operation':'status'}, Path(folder))
+        read.assert_called_once_with(rescan=False)
+        self.assertEqual(result['network']['signal'], 26)
+        self.assertEqual(result['network']['savedId'], 'profile')
 
     def test_secret_persists_only_after_success(self):
         for fail in (False, True):
@@ -141,6 +156,45 @@ class WifiTests(unittest.TestCase):
         for ssid in ('','x'*33,'é'*17):
             with tempfile.TemporaryDirectory() as folder, self.assertRaises(wifi.WifiError):
                 wifi.dispatch({'operation':'connectHidden','ssid':ssid,'security':'open'},Path(folder))
+
+    def test_active_access_point_survives_scan_limit(self):
+        lines = [f'/org/freedesktop/NetworkManager/AccessPoint/{n}:wifi{n}:80:WPA2:' for n in range(130)]
+        lines.append('/org/freedesktop/NetworkManager/AccessPoint/999:Active:5:WPA2:*')
+        with patch.object(wifi, 'nm', return_value=SimpleNamespace(returncode=0, stdout='\n'.join(lines))):
+            rows = wifi.networks()
+        self.assertEqual(len(rows), 128)
+        self.assertTrue(any(row['connected'] and row['signal'] == 5 for row in rows))
+
+    def test_bitrate_timeout_preserves_ip_address(self):
+        def nm(*args, **kwargs):
+            value = '192.0.2.4/24' if args[1] == 'IP4.ADDRESS' else '/org/freedesktop/NetworkManager/Devices/4'
+            return SimpleNamespace(returncode=0, stdout=value)
+        with patch.object(wifi, 'nm', side_effect=nm), patch.object(wifi.subprocess, 'run', side_effect=wifi.subprocess.TimeoutExpired('busctl', 3)):
+            self.assertEqual(wifi.connection_info(), {'ipAddress':'192.0.2.4'})
+
+    def test_plain_text_saved_ssid_remains_available(self):
+        uid = 'd31f8c9d-a1f9-4df1-876a-491fe814cf2a'
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / ('vulpes-' + uid + '.nmconnection')
+            path.write_text('[connection]\nuuid=' + uid + '\n[wifi]\nssid=Café du coin\n')
+            self.assertEqual(wifi.saved_profiles(path.parent)[0]['ssid'], 'Café du coin')
+
+    def test_changing_network_reports_target_while_connecting(self):
+        uid = 'd31f8c9d-a1f9-4df1-876a-491fe814cf2a'
+        old = {**AP, 'connected':True}
+        with patch.object(wifi, 'active_wifi_uuid', return_value=uid), patch.object(wifi, 'saved_profiles', return_value=[{'id':uid,'ssid':'Target','security':'open'}]):
+            active = wifi.current_network(None, 'connecting', [old])
+        self.assertEqual(active['ssid'], 'Target')
+        self.assertFalse(active['connected'])
+
+    def test_known_network_reconnects_by_saved_uuid_without_live_ap_id(self):
+        uid = 'd31f8c9d-a1f9-4df1-876a-491fe814cf2a'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ('vulpes-' + uid + '.nmconnection')).write_text(wifi.profile_text(AP, 'original-password', uid))
+            with patch.object(wifi,'networks',return_value=[]), patch.object(wifi,'nm',return_value=SimpleNamespace(returncode=0)) as command:
+                self.assertTrue(wifi.dispatch({'operation':'connect','id':uid}, root)['connected'])
+            self.assertIn(unittest.mock.call('connection','up','uuid',uid,'ifname',wifi.DEVICE),command.call_args_list)
 
     def test_socket_round_trip_and_limits(self):
         a, b = socket.socketpair()

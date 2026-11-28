@@ -174,6 +174,18 @@ html[data-vulpes-app="homescreen"] body.edit-mode gaia-grid#icons {
   padding-bottom: calc(5rem + var(--software-home-button-height, 5rem));
 }
 
+/* shell.css overlays the 44px Home button on the active homescreen. */
+@media (orientation: portrait) {
+  html[data-vulpes-home-overlay][data-vulpes-app="homescreen"] .edit-mode #bottombar {
+    bottom: 44px;
+  }
+}
+@media (orientation: landscape) {
+  html[data-vulpes-home-overlay][data-vulpes-app="homescreen"] .edit-mode #bottombar {
+    right: 44px;
+  }
+}
+
 /* A single applications panel; saved pinned pages remain available in classic mode. */
 html[data-vulpes-layout="compact"][data-vulpes-app="homescreen"] :is(#page-indicator-header, #pages-panel, #shadow) {
   display: none;

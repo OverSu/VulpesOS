@@ -61,6 +61,8 @@ def selected_files():
                 ROOT.parent/'assets/webapps/communications.gaiamobile.org/contacts/js/activities.js',
                 ROOT.parent/'assets/webapps/communications.gaiamobile.org/dialer/js/call_log.js',
                 ROOT.parent/'assets/webapps/communications.gaiamobile.org/dialer/gaia_build_defer_index.js',
+                ROOT.parent/'assets/webapps/clock.gaiamobile.org/js/panels/alarm_edit/main.js',
+                ROOT.parent/'assets/webapps/clock.gaiamobile.org/js/panels/timer/main.js',
                 ROOT.parent/'assets/webapps/search.gaiamobile.org/manifest.webapp',
                 ROOT.parent/'assets/webapps/homescreen.gaiamobile.org/gaia_build_defer_index.js',
                 ROOT.parent/'assets/webapps/settings.gaiamobile.org/js/panels/app_permissions_list/panel.js',

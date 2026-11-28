@@ -22,6 +22,7 @@ export function authorizePlatform(app, operation, params = {}) {
     cameraPreview: app.id === 'camera' && writeMedia('pictures'),
     pick: writeMedia(params.type),
     contact: !!permissions.contacts?.access?.includes('write'),
+    imei: app.id === 'communications',
     dial: app.id === 'communications',
     calls: ['system', 'communications', 'callscreen'].includes(app.id),
     callHistory: app.id === 'communications',

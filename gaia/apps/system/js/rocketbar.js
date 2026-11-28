@@ -447,6 +447,12 @@
           this.input.blur();
         }
         this.input.focus();
+        // On Wayland a web view can retain window focus even though Gaia
+        // selected the address field. No focusin is delivered in that case.
+        if (window.VulpesNativeInput && !document.hasFocus() &&
+            document.activeElement === this.input) {
+          this.input.dispatchEvent(new Event('vulpes-address-focus', {bubbles:true}));
+        }
       }
     },
 

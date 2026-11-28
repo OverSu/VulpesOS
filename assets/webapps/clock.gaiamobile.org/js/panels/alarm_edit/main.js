@@ -267,6 +267,9 @@ FormButton.prototype = {
    */
   focus: function(event) {
     event.preventDefault();
+    this.input.dispatchEvent(new CustomEvent('vulpes-select-open', {
+      bubbles: true
+    }));
     setTimeout(this.input.focus.bind(this.input), 10);
   },
 

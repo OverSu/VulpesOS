@@ -13,7 +13,28 @@ export async function auditTickets({win,evaluate,wait,tap,sleep,root}) {
     await sleep(600);
   };
   win.focus();win.document.getElementById('system').focus();
-  await step('unlock',()=>ev('system','ScreenManager.turnScreenOn(true);if(Service.query("locked"))lockScreen.unlock(true);return !Service.query("locked");'));
+  await step('unlock',()=>ev('system','ScreenManager.turnScreenOn(true);if(Service.query("locked"))await Service.request("unlock",{forcibly:true});return !Service.query("locked");'));
+  await step('alarmTime',async()=>{
+    await launch('clock');
+    await tap('clock','#alarm-new',10000);
+    await tap('clock','#time-select + button',10000);
+    await wait('system',"return !!document.querySelector('.value-selector-time-picker-popup:not([hidden])');",10000);
+    const minute=await ev('system',`const picker=Service.query('getActiveApp').valueSelector._timePicker.minute;
+      const next=(picker.getSelectedIndex()+1)%60;picker.setSelectedIndex(next);return next;`);
+    await tap('system','.value-selector-time-picker-popup:not([hidden]) .value-selector-confirm',10000);
+    return await wait('clock',`return Number(document.querySelector('#time-select').value.split(':')[1])===${minute};`,10000);
+  });
+  await step('browserAddress',async()=>{
+    await launch('search');
+    await tap('system','.appWindow.active .urlbar',10000);
+    await wait('system',`const k=document.querySelector('#vulpes-gaia-keyboard');
+      return !!k && !k.hidden && k.offsetHeight>0 && document.activeElement.id==='rocketbar-input';`,10000);
+    await wait('keyboard','return !!navigator.mozInputMethod.inputcontext;',10000);
+    await ev('keyboard',"await navigator.mozInputMethod.inputcontext.replaceSurroundingText('v',0,0);return true;");
+    return await wait('system',"return document.getElementById('rocketbar-input').value.includes('v');",5000);
+  });
+  win.document.getElementById('home').click();
+  await sleep(700);
   await step('cameraOpen',async()=>{
     await launch('camera');
     await wait('camera','return !!app.camera.mozCamera && !app.camera.isBusy;',15000);
@@ -36,12 +57,18 @@ export async function auditTickets({win,evaluate,wait,tap,sleep,root}) {
   await step('cameraVideo',async()=>{
     try{
       Services.perms.addFromPrincipal(principal,'microphone',Ci.nsIPermissionManager.ALLOW_ACTION,Ci.nsIPermissionManager.EXPIRE_SESSION);
-      await ev('camera','window.__ticketVideo=null;app.once("newmedia",v=>{window.__ticketVideo=v;});app.settings.mode.select("video");return true;');
+      await ev('camera','window.__ticketVideo=null;app.once("newmedia",v=>{window.__ticketVideo=v;});return true;');
+      await tap('camera','.js-switch-handle',10000);
+      await wait('camera', "return app.camera.mode==='video' && document.querySelector('.viewfinder.visible')?.checkVisibility({checkOpacity:true});", 10000);
       await wait('camera','return app.camera.mode==="video" && !!app.camera.mozCamera && !app.camera.isBusy;',15000);
+      await wait('camera', "const e=document.querySelector('.js-capture'),r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));", 10000);
       await tap('camera','.js-capture',10000);
       await wait('camera','return app.camera.get("recording")==="started";',15000);
+      const shutterHasRadius=radius=>`const c=document.querySelector('.js-capture .center');return getComputedStyle(c,'::before').borderRadius===${JSON.stringify(radius)};`;
+      await wait('camera',shutterHasRadius('3px'),5000);
       await sleep(2200);await tap('camera','.js-capture',10000);
       await wait('camera','return !!window.__ticketVideo?.blob;',20000);
+      await wait('camera',shutterHasRadius('50%'),5000);
       return await ev('camera',`const v=__ticketVideo,el=document.createElement('video');el.muted=true;el.src=URL.createObjectURL(v.blob);
         try{await Promise.race([new Promise((ok,no)=>{el.onloadeddata=ok;el.onerror=()=>no(Error('Decode failed'));}),new Promise((_,no)=>setTimeout(()=>no(Error('Decode timeout')),7000))]);
         return {bytes:v.blob.size,type:v.blob.type,width:el.videoWidth,height:el.videoHeight,poster:v.poster.blob.size};}

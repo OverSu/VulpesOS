@@ -9,7 +9,7 @@ navigator.mozSetMessageHandler('activity', function(activity) {
   // Conclude the activity if the user taps "back".
   document.getElementById('header').addEventListener('action', function() {
     tonePlayer.stop();
-    window.close();
+    activity.postResult(null);
   });
 
   function addNewTone(customRingtonesList) {

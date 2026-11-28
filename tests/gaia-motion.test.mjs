@@ -13,7 +13,7 @@ async function fixture(reducedMotion) {
     getTiming:()=>({iterations,duration}),updateTiming:value=>writes.push(value)}});
   const finite=animation(1,300),busy=animation(Infinity,1000);
   vm.runInNewContext(source,{
-    document:{documentElement:{dataset},getAnimations:()=>[finite,busy],
+    document:{documentElement:{dataset,toggleAttribute(){}},getAnimations:()=>[finite,busy],
       addEventListener:(name,fn)=>listeners[name]=fn},
     window:{},location:{hostname:'system.localhost'},
     addEventListener(){},requestAnimationFrame:fn=>fn(),console,

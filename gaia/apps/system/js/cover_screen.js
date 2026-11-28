@@ -164,9 +164,30 @@
       this.publish('-deactivated');
       this.service.request('unregisterHierarchy', this);
 
+      var timeout;
+      function transOsLogo(event) {
+        if (!self.osLogo || (event && (event.target !== self.osLogo ||
+            event.propertyName !== 'opacity'))) return;
+        clearTimeout(timeout);
+        self.osLogo.removeEventListener('transitionend', transOsLogo);
+        self.osLogo.parentNode.removeChild(self.osLogo);
+        delete self.osLogo; // Don't entrain the DOM nodes.
+        window.performance.mark('osLogoEnd');
+        window.dispatchEvent(new CustomEvent('logohidden'));
+        if (callback) {
+          callback();
+        }
+      }
+      function hideOsLogo() {
+        self.osLogo.addEventListener('transitionend', transOsLogo);
+        self.osLogo.classList.add('hide');
+        // A suspended compositor can leave the opacity transition at time zero.
+        timeout = setTimeout(transOsLogo, 3500);
+      }
+
       // No carrier logo - Just animate OS logo.
       if (!this.poweronLogoLoader.found) {
-        this.osLogo.classList.add('hide');
+        hideOsLogo();
 
       // Has carrier logo - Animate carrier logo, then OS logo.
       } else {
@@ -201,21 +222,12 @@
           self.carrierLogo.parentNode.removeChild(self.carrierLogo);
           delete self.carrierLogo; // Don't entrain the DOM nodes.
 
-          self.osLogo.classList.add('hide');
+          hideOsLogo();
           self.carrierPowerOnElement = null;
         });
       }
 
-      self.osLogo.addEventListener('transitionend', function transOsLogo() {
-        self.osLogo.removeEventListener('transitionend', transOsLogo);
-        self.osLogo.parentNode.removeChild(self.osLogo);
-        delete self.osLogo; // Don't entrain the DOM nodes.
-        window.performance.mark('osLogoEnd');
-        window.dispatchEvent(new CustomEvent('logohidden'));
-        if (callback) {
-          callback();
-        }
-      });
+
     },
 
     poweroff: function(reboot) {

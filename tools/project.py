@@ -11,10 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE_OVERRIDES = {
     "system": ["js/launcher.js", "js/gaia_scheduler.js", "js/keyboard_manager.js",
                "js/core.js", "js/rocketbar.js", "js/wrapper_factory.js",
-               "js/cover_screen.js", "js/lockscreen_window.js"],
+               "js/cover_screen.js", "js/lockscreen_window.js",
+               "js/app_usage_metrics.js", "js/battery_overlay.js"],
     "camera": ["js/views/setting-options.js", "js/views/setting.js"],
-    "communications": ["dialer/js/telephony_helper.js"],
-    "settings": ["js/modules/storage_helper.js", "js/startup.js"],
+    "communications": ["dialer/js/telephony_helper.js", "dialer/js/mmi.js"],
+    "settings": ["js/modules/storage_helper.js", "js/modules/wifi_context.js", "js/startup.js"],
     "keyboard": ["js/settings/layout_dictionary_downloader.js"] + [
         str(path.relative_to(ROOT / "gaia/apps/keyboard"))
         for path in sorted((ROOT / "gaia/apps/keyboard/js/imes/latin/dictionaries").glob("*.dict"))

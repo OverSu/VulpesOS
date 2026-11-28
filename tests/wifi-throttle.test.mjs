@@ -194,3 +194,71 @@ test('saved networks outside the scan have zero signal and retain security type'
   assert.equal(network.security[0],'WPA-EAP');
   assert.equal(network.savedId,'4');
 });
+
+test('association remains visible during a scan and clears after a rejected password', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const vm = await import('node:vm');
+  const navigator = {};
+  let rejectConnect;
+  const call = async (_, params) => {
+    if (params.operation === 'connect') return new Promise((_, reject) => { rejectConnect = reject; });
+    return {enabled:true, state:'disconnected', networks:[]};
+  };
+  const ctx = vm.createContext({navigator, console, Event, EventTarget,
+    window:{VulpesNativeWifi:true}, location:{hostname:'settings.localhost'},
+    addEventListener(){}, VulpesCompat:{call, request:value=>value}});
+  vm.runInContext(await readFile(new URL('../host/gaia-wifi.js',import.meta.url),'utf8'),ctx);
+  const manager = navigator.mozWifiManager;
+  const result = manager.associate({ssid:'Lab', security:['WPA-PSK'], psk:'test'});
+  await manager.getNetworks();
+  assert.equal(manager.connection.status,'connecting');
+  assert.equal(manager.connection.network.ssid,'Lab');
+  assert.equal(manager.connection.network.psk,undefined);
+  assert.equal(manager.connectionInformation,null);
+  rejectConnect(Error('WIFI_CONNECT_FAILED'));
+  await assert.rejects(result,/WIFI_CONNECT_FAILED/);
+  assert.equal(manager.connection.status,'disconnected');
+});
+
+test('a late Wi-Fi broker initializes Gaia after the first status read fails', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const vm = await import('node:vm');
+  let retry, attempts = 0, observers = 0;
+  const events = {};
+  const navigator = {mozSettings:{addObserver(){ observers++; }}};
+  const call = async (_, params) => {
+    if (params.operation === 'status' && ++attempts === 1) throw Error('BROKER_READ_FAILED');
+    return {enabled:true, state:'disconnected', networks:[]};
+  };
+  vm.runInNewContext(await readFile(new URL('../host/gaia-wifi.js',import.meta.url),'utf8'), {
+    navigator, console, Event, EventTarget, window:{VulpesNativeWifi:true},
+    location:{hostname:'settings.localhost'}, VulpesCompat:{call, request:value=>value},
+    addEventListener:(key,cb)=>{events[key]=cb;}, setTimeout:cb=>{retry=cb;}, setInterval(){}
+  });
+  await events.DOMContentLoaded();
+  assert.equal(observers,0);
+  await retry();
+  assert.equal(navigator.mozWifiManager.enabled,true);
+  assert.equal(observers,1);
+});
+
+test('two APs with the same name keep the active AP identifier; a saved network uses its profile ID',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const vm=await import('node:vm');
+  const inactive={id:'ap-a',ssid:'Campus',security:'open',signal:75};
+  const active={id:'ap-b',ssid:'Campus',security:'wpa-psk',signal:40,connected:true,savedId:'profile-b'};
+  const state={enabled:true,state:'connected',networks:[inactive,active],network:active};
+  const navigator={};let target;
+  const call=async(_,p)=>{
+    if(p.operation==='known')return {networks:[{id:'profile-b',ssid:'Campus',security:'wpa-psk'}]};
+    if(p.operation==='connect')target=p.id;
+    return state;
+  };
+  vm.runInNewContext(await readFile(new URL('../host/gaia-wifi.js',import.meta.url),'utf8'),{
+    navigator,window:{VulpesNativeWifi:true},location:{hostname:'system.localhost'},Event,EventTarget,
+    VulpesCompat:{call,request:p=>p},addEventListener(){}});
+  const wifi=navigator.mozWifiManager;
+  await wifi.getNetworks();
+  assert.equal(wifi.connection.network.vulpesId,'ap-b');
+  const [known]=await wifi.getKnownNetworks();await wifi.associate(known);assert.equal(target,'profile-b');
+});

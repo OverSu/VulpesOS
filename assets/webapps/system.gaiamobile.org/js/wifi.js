@@ -112,7 +112,7 @@
 
       // when wifi is really disabled, emit event to notify QuickSettings
       wifiManager.ondisabled = function onWifiDisabled() {
-        this._enabled = false;
+        self._enabled = false;
         var evt = document.createEvent('CustomEvent');
         evt.initCustomEvent('wifi-disabled',
           /* canBubble */ true, /* cancelable */ false, null);

@@ -81,6 +81,11 @@ FormButton.prototype = {
    */
   focus: function(event) {
     event.preventDefault();
+    // Embedded Gecko has no native Gaia value-selector on select focus.
+    // Notify the shared compatibility layer before focusing the real input.
+    this.input.dispatchEvent(new CustomEvent('vulpes-select-open', {
+      bubbles: true
+    }));
     setTimeout(this.input.focus.bind(this.input), 10);
   },
 

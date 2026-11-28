@@ -544,15 +544,12 @@
       return;
     }
 
-    if (!this.isMaximized() && this.app.isBrowser()) {
-      if (this.pinned) {
-        this.app.element.classList.add('collapsible');
-        this.scrollable.scrollTop = 0;
-      }
-      this.maximize();
-    } else {
-      window.dispatchEvent(new CustomEvent('global-search-request'));
+    if (!this.isMaximized() && this.app.isBrowser() && this.pinned) {
+      this.app.element.classList.add('collapsible');
+      this.scrollable.scrollTop = 0;
     }
+    // Rocketbar expands a collapsed toolbar before focusing the address field.
+    window.dispatchEvent(new CustomEvent('global-search-request'));
   };
 
   AppChrome.prototype.onClickSiteIcon = function onClickSiteIcon() {

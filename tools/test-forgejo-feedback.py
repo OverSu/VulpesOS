@@ -70,6 +70,8 @@ return ul.querySelector('li span')?.textContent==='Test installed app';
     ev('settings',"document.querySelector('.manage-tones-button').click();return true;")
     wait('ringtones',"return location.pathname==='/manage.html' && document.body?.dataset.ready==='true';")
     check('manage-tones-opens',True)
+    ev('ringtones',"document.getElementById('header').dispatchEvent(new CustomEvent('action'));return true;")
+    check('manage-tones-back',wait('system',"return Service.query('getActiveApp')?.origin?.includes('settings.localhost');"))
     ev('system',"dispatchEvent(new CustomEvent('home'));return true;")
     ev('system',"await navigator.mozSettings.createLock().set({'homescreen.manifestURL':'http://verticalhome.localhost:8765/manifest.webapp'});return true;")
     wait('verticalhome',"return window.app?.itemStore.ready && app.grid.getItems().length>10;")
