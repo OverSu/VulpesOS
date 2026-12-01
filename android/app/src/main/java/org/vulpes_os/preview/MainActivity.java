@@ -342,6 +342,7 @@ public final class MainActivity extends Activity {
       params.topMargin = !landscape && overlay ? -dp(44) : 0;
       params.leftMargin = landscape && overlay ? -dp(44) : 0;
       home.setLayoutParams(params);
+      home.setVisibility(overlay && app.trayOverHome ? View.INVISIBLE : View.VISIBLE);
       if (overlay && app.homeAtBottom) home.setBackgroundColor(Color.TRANSPARENT);
       else if (overlay) home.setBackground(
         new android.graphics.drawable.GradientDrawable(

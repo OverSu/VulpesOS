@@ -26,7 +26,7 @@
     if (releases.has(stream)) return releases.get(stream);
     if (current === stream) current = null;
     const release = Promise.resolve().then(async () => {
-      await stream.vulpesFinishRecording?.();
+      try { await stream.vulpesFinishRecording?.(); } catch (error) { recordError(error); }
       emit(stream, 'previewstatechange', {newState:'stopped'});
       // Stop the capture producer before detaching its consumers. Gecko can
       // otherwise block in srcObject=null while a GPU-backed frame is in use.
@@ -465,7 +465,7 @@
           thumbnailSizes: [],
           recorderProfiles: videoMime ? {webm:profile} : {},
           flashModes: native?.flashModes?.length ? native.flashModes : ['off'],
-          focusModes: native ? (native.focusModes.includes('auto') ? ['auto','infinity'] : ['fixed']) : ['fixed'],
+          focusModes: native?.focusModes?.length ? native.focusModes : ['fixed'],
           sceneModes: ['auto'],
           whiteBalanceModes: ['auto'],
           isoModes: ['auto'],
@@ -671,6 +671,20 @@
           const done=recording.done;stream.stopRecording();await done;
         },
       });
+      if (native?.focusModes?.some(value => value.startsWith('continuous-'))) {
+        let focusMode = null;
+        Object.defineProperty(stream, 'focusMode', {
+          configurable: true, get: () => focusMode,
+          set(value) {
+            if (value === focusMode || !native.focusModes.includes(value) || value === 'fixed') return;
+            focusMode = value;
+            stream.vulpesCameraControl({action:'focusMode',mode:value}).catch(error => {
+              if (focusMode === value) focusMode = null;
+              recordError(error);
+            });
+          }
+        });
+      }
       if (native) Object.defineProperty(stream,'flashMode',{
         configurable:true, get:()=>flashMode,
         set(value) {

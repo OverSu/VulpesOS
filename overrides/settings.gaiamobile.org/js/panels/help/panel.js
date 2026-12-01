@@ -37,7 +37,7 @@ define('panels/help/support',["require", "modules/settings_cache", "shared/lazy_
        * refer to the JSON File Data.
        */
       this._callSupportInfo = null;
-      var url = 'https://vulpes-os.org/';
+      var url = 'https://vulpes-os.org/help.php';
       this._elements.userGuide.addEventListener('click', () => {
         this._elements.userGuide.blur();
         var activity = new window.MozActivity({
@@ -73,7 +73,7 @@ define('panels/help/support',["require", "modules/settings_cache", "shared/lazy_
         callback(this._supportInfo);
       }.bind(this)).catch(function(error) {
         console.warn('Support information:', error);
-        callback({onlinesupport: {title: 'Vulpes OS', href: 'https://vulpes-os.org/'}, callsupport: []});
+        callback({onlinesupport: {title: 'Vulpes OS', href: 'https://vulpes-os.org/help.php'}, callsupport: []});
       });
     },
     /**

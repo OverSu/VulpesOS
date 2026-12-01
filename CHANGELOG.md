@@ -4,6 +4,64 @@
 
 Les nouveautés, par date et par plateforme. Dans chaque groupe : Add, Change, Fix, Note, Test. Les entrées décrivent la situation à leur date ; une correction en développement nécessite une nouvelle version installée.
 
+<a id="2.7-preview.26"></a>
+
+## 01/12/2026 · 2.7-preview.26
+
+![Publié](https://img.shields.io/badge/Publi%C3%A9-334155?style=flat-square)
+
+**Gecko 161.0 sur PC, Android et Pixel 3a · Tundra 0.2.0 sur Pixel**
+
+Le bureau Linux et le Pixel 3a passent de Gecko 156.0.1 à **161.0**. Sur le Pixel, **Tundra 0.2.0** réduit les réveils en veille. Le gain d’autonomie reste à mesurer. La barre Accueil prend les couleurs de l’application et disparaît pendant les animations de démarrage et d’arrêt. L’APK Android passe lui aussi à **GeckoView 161.0**. Les trois éditions partagent **Gaia 2.7.0**.
+
+### ![Toutes les plateformes](https://img.shields.io/badge/Toutes%20les%20plateformes-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Alarmes](https://img.shields.io/badge/Alarmes-475569?style=flat-square) Une alarme annulée en attente de livraison est retirée. Les erreurs de stockage et le recul de l’heure système sont mieux gérés. Sans alarme, le service arrête son minuteur.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le catalogue retrouve le fond orange de Gaia et affiche une seule fois le fond bleu de Vulpes. Le Marketplace retrouve son icône ronde.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les Paramètres proposent l’assistance Vulpes, son dépôt de sources et la notice du Vulpes Marketplace.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le fond d’écran garde sa taille pendant l’ouverture et la fermeture du tiroir de notifications. Depuis les Paramètres, les liens d’aide, de navigation privée et de confidentialité ouvrent les pages Vulpes en français ou en anglais.
+
+### ![Desktop / Pixel 3a](https://img.shields.io/badge/Desktop%20/%20Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) L’import vCard conserve davantage de données de la fiche, dont les adresses postales, les sites web, les organisations, les notes et les numéros préférés.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Un paquet installé illisible est isolé au démarrage. Une mise à jour dont les fichiers sont invalides conserve la copie installée.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La barre Accueil reste masquée pendant le logo de démarrage et les animations d’arrêt et de redémarrage. Au lancement, le fond du shell reprend le bleu du splash Vulpes.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La zone active du bouton Accueil est centrée. Dans le menu Alimentation, sa barre reprend le gris du pied de menu et laisse Annuler accessible. Le bouton Caméra de Vidéo ouvre le mode vidéo. Les options du calendrier occupent chacune leur ligne.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) L’accueil retire la rangée vide en fin de liste. Le bouton Accueil dégage Annuler et le tiroir de notifications. Le navigateur affiche les favicons du site après une redirection.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Navigateur](https://img.shields.io/badge/Navigateur-475569?style=flat-square) Toucher la page en dehors du champ de saisie permet de fermer le clavier.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Capture d’écran](https://img.shields.io/badge/Capture%20d%E2%80%99%C3%A9cran-475569?style=flat-square) Les captures d’écran PNG utilisent la densité de l’écran pour conserver les détails du texte et des icônes.
+
+### ![Desktop](https://img.shields.io/badge/Desktop-2563EB?style=flat-square)
+
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) ![Accueil](https://img.shields.io/badge/Accueil-475569?style=flat-square) La couleur du cercle Accueil et celle de sa barre suivent l’application ouverte. La barre reste transparente dans les applications récentes et pendant tout le retour à l’accueil. Sur l’écran verrouillé, elle disparaît pour laisser toute la place au geste de déverrouillage.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Accueil](https://img.shields.io/badge/Accueil-475569?style=flat-square) Après déverrouillage, maintenir le bouton Accueil avec la souris ouvre les applications récentes. Elles restent affichées quand on relâche le bouton.
+
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Gaia démarre sur le moteur candidat Gecko 161.0. Les réglages persistent après redémarrage. La navigation et le retour à l’accueil fonctionnent. L’aperçu de la caméra reste bloqué sur la demande d’autorisation.
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) Après une bascule radio, un ancien scan ne peut plus remplacer le résultat du suivant dans le cache. La barre d’état actualise les barres de réception quand la mesure disparaît.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Veille](https://img.shields.io/badge/Veille-475569?style=flat-square) Lorsque l’écran s’éteint, le système signale la mise en veille aux sessions Gaia. Le service des boutons physiques cesse de se réveiller chaque seconde en l’absence d’interaction.
+
+- ![Note](https://img.shields.io/badge/Note-52677D?style=flat-square) ![Autonomie](https://img.shields.io/badge/Autonomie-475569?style=flat-square) Le correctif de veille est installé sur le Pixel de test. Le gain d’autonomie en mode avion reste à mesurer (#35).
+
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Gaia démarre sur Gecko 161.0 ARM64 en RAM sur le Pixel 3a. La P26 a ensuite été flashée sur le slot A du Pixel de test avec vérification par relecture, sans effacement des données. La vérification de l’écran d’appel a échoué pendant cet essai. La caméra reste à tester sur le téléphone.
+
+### ![Pixel 3a / Nokia 2720 Flip](https://img.shields.io/badge/Pixel%203a%20/%20Nokia%202720%20Flip-2563EB?style=flat-square)
+
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Le Pixel 3a et le Nokia 2720 Flip utilisent désormais le même numéro de version pour Tundra (0.2.0). Chaque modèle conserve son numéro d’adaptation matérielle.
+
 <a id="2.7-preview.25"></a>
 
 ## 28/11/2026 · 2.7-preview.25
@@ -129,10 +187,10 @@ Téléchargez l’APK Android, l’archive Desktop pour Linux x86_64 ou l’imag
 ### ![Tundra / Pixel 3a](https://img.shields.io/badge/Tundra%20%2F%20Pixel%203a-2563EB?style=flat-square)
 
 - ![Change](https://img.shields.io/badge/Change-64748B?style=flat-square) ![Démarrage](https://img.shields.io/badge/D%C3%A9marrage-475569?style=flat-square) : Le boot ne relit plus les 3 Gio de l’image système en SHA-256. La provenance reste contrôlée à la préparation ; au démarrage, taille et type sont vérifiés avant le montage en lecture seule. L’attente HAL est plafonnée à 8 s.
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Autonomie](https://img.shields.io/badge/Autonomie-475569?style=flat-square) : Tundra attend la fin d’initialisation du HAL puis active les états basse consommation Qualcomm. Le boot RAM v23 confirme `sleep_disabled=N` ; CPU0 a résidé 3,6 à 4,0 s en C3 sur des fenêtres de 5,2 s.
 - ![Change](https://img.shields.io/badge/Change-64748B?style=flat-square) ![Affichage](https://img.shields.io/badge/Affichage-475569?style=flat-square) : Gaia ne dépend plus de l’attente de session réseau pour démarrer.
-- ![Test](https://img.shields.io/badge/Test-6B7280?style=flat-square) ![Écran éteint](https://img.shields.io/badge/%C3%89cran%20%C3%A9teint-475569?style=flat-square) : En RAM, l’écran éteint laisse encore `Isolated Web Co` à 21 %, `crtc_commit` à 13 % et Firefox à 10 % d’un cœur. Batterie à 29,5 °C et CPU autour de 38 °C ; téléphone branché, donc taux de décharge non mesuré.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Autonomie](https://img.shields.io/badge/Autonomie-475569?style=flat-square) : Tundra attend la fin d’initialisation du HAL puis active les états basse consommation Qualcomm. Le boot RAM v23 confirme `sleep_disabled=N` ; CPU0 a résidé 3,6 à 4,0 s en C3 sur des fenêtres de 5,2 s.
 - ![Note](https://img.shields.io/badge/Note-6B7280?style=flat-square) ![Qualification](https://img.shields.io/badge/Qualification-475569?style=flat-square) : Image v23 privée, démarrée en RAM sans écriture de partition. Le profilage des processus Gaia et la mesure prolongée sans câble restent à faire.
+- ![Test](https://img.shields.io/badge/Test-6B7280?style=flat-square) ![Écran éteint](https://img.shields.io/badge/%C3%89cran%20%C3%A9teint-475569?style=flat-square) : En RAM, l’écran éteint laisse encore `Isolated Web Co` à 21 %, `crtc_commit` à 13 % et Firefox à 10 % d’un cœur. Batterie à 29,5 °C et CPU autour de 38 °C ; téléphone branché, donc taux de décharge non mesuré.
 
 <a id="development-2026-10-20-web-nokia"></a>
 

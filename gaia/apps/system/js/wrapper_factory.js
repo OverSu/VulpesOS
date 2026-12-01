@@ -117,9 +117,9 @@
           var isManuallyRegular = activeApp && activeApp.url &&
             activeApp.url.includes('private=0');
           if (activeApp && (activeApp.isBrowser() || activeApp.isSearch())) {
-            activeApp.isPrivate = activeApp.hasOwnProperty('isPrivate') ?
-              activeApp.isPrivate :
-              (Browser.privateByDefault && !isManuallyRegular);
+            activeApp.isPrivate = activeApp.isPrivateBrowser() ||
+              (activeApp.hasOwnProperty('isPrivate') ? activeApp.isPrivate :
+              (Browser.privateByDefault && !isManuallyRegular));
             activeApp.navigate(url);
             return;
           }

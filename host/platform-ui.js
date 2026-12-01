@@ -231,20 +231,45 @@
       schedule();
     }
     if (app === 'system') {
-      let previous;
+      let bootComplete = false;
+      let returningHome = false;
+      let previous, previousSplash, previousTray, previousRecents, previousDark, previousApp, previousLockscreen, previousBoot;
       const navigation = () => {
         const active = document.querySelector('.appWindow.active');
-        const home = !!active?.querySelector('iframe[src*="homescreen.localhost"]') &&
+        if (!bootComplete && active && !document.querySelector('#os-logo, #carrier-logo')) bootComplete = true;
+        const bootSplash = !bootComplete;
+        const powerMenu = !!document.querySelector('#sleep-menu.visible');
+        const home = !powerMenu && !!active?.querySelector('iframe[src*="homescreen.localhost"]') &&
           !document.querySelector('#screen.locked, .attentionWindow.active');
-        if (home === previous) return;
+        const lockscreen = !powerMenu && !!document.querySelector('#screen.locked, .lockScreenWindow.active') &&
+          !document.querySelector('.attentionWindow.active');
+        const powerSplash = !!document.getElementById('poweroff-splash');
+        const trayOverHome = home && !!document.querySelector('#screen.utility-tray, #screen.utility-tray-in-transition');
+        const frame = active?.querySelector('iframe');
+        const appId = powerMenu ? 'power-menu' : frame?.src.match(/^http:\/\/([a-z0-9-]+)\.localhost(?=[:/])/)?.[1] || '';
+        // Gaia clears cards-view at the start of the return animation.
+        if (document.querySelector('#task-manager.to-home')) returningHome = true;
+        else if (active || powerMenu || lockscreen || powerSplash) returningHome = false;
+        const recents = !powerMenu && !lockscreen && !powerSplash &&
+          (returningHome || !!document.querySelector('#screen.cards-view'));
+        const dark = document.documentElement.dataset.vulpesTheme === 'dark';
+        if (bootSplash === previousBoot && lockscreen === previousLockscreen && appId === previousApp && recents === previousRecents && dark === previousDark && home === previous && powerSplash === previousSplash && trayOverHome === previousTray) return;
+        previousBoot = bootSplash;
+        previousLockscreen = lockscreen;
+        previousApp = appId;
+        previousRecents = recents;
+        previousDark = dark;
+        previousTray = trayOverHome;
         previous = home;
-        call('desktop.navigation', { home }).catch(console.error);
+        previousSplash = powerSplash;
+        call('desktop.navigation', { home, powerSplash, trayOverHome, recents, dark, appId, lockscreen, bootSplash }).catch(console.error);
       };
+      new MutationObserver(navigation).observe(document.documentElement, { attributes: true, attributeFilter: ['data-vulpes-theme'] });
       new MutationObserver(navigation).observe(document.body, {
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: ['class'],
+        attributeFilter: ['class', 'src'],
       });
       navigation();
     }

@@ -633,7 +633,7 @@
             Math.ceil(visibleChildren / cols)) / pageHeight) *
             pageHeight) + (scrollHeight - pageHeight);
         } else {
-          gridHeight = (Math.ceil(visibleChildren / cols) + 1) * iconHeight;
+          gridHeight = Math.ceil(visibleChildren / cols) * iconHeight;
         }
 
         this.pageHeight = pageHeight;

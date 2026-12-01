@@ -154,6 +154,20 @@ class Camera:
             actual = int(self.read_parameters().get('zoom',index))
             if not 0 <= actual < len(self.zoom_ratios): raise RuntimeError('CAMERA_INVALID_ZOOM_REPLY')
             return {'zoom':self.zoom_ratios[actual]}
+        if action == 'focusMode':
+            mode = command.get('mode')
+            # AutoFocusMode from libhybris camera_compatibility_layer_capabilities.h.
+            modes = {'continuous-video': 1, 'auto': 2, 'macro': 3,
+                     'continuous-picture': 4, 'infinity': 5}
+            if mode not in modes or mode not in self.metadata()['focusModes']:
+                raise ValueError('CAMERA_FOCUS_UNAVAILABLE')
+            function(self.lib,'android_camera_stop_autofocus',[P])(self.camera)
+            if mode.startswith('continuous-'):
+                function(self.lib,'android_camera_reset_focus_region',[P])(self.camera)
+            function(self.lib,'android_camera_set_auto_focus_mode',[P,I])(self.camera,modes[mode])
+            if self.read_parameters().get('focus-mode') != mode:
+                raise RuntimeError('CAMERA_FOCUS_READBACK_FAILED')
+            return {'mode': mode}
         if action == 'focus':
             if 'auto' not in self.metadata()['focusModes']:
                 raise ValueError('CAMERA_FOCUS_UNAVAILABLE')

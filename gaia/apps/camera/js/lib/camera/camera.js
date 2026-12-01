@@ -657,6 +657,7 @@ Camera.prototype.release = function(done) {
     debug('failed to release hardware');
     self.ready();
     self.releasing = false;
+    self.emit('released');
     done(err);
   }
 };

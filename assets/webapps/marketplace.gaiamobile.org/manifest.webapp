@@ -4,7 +4,7 @@
   "launch_path": "/index.html",
   "type": "certified",
   "icons": {
-    "512": "/icon.png"
+    "128": "/icon.png"
   },
   "permissions": {
     "browser": {},

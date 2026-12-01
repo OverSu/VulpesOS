@@ -71,6 +71,7 @@ define(function(require) {
         this._elements.passcodeInput.maxLength = 8;
         this._elements.passcodeInput.oninput =
           this._onPasscodeInput.bind(this);
+        this._elements.passcodeContainer.setAttribute('data-vulpes-keep-input', '');
         this._elements.passcodeContainer.onclick =
           this._onPasscodeContainerClick.bind(this);
       },

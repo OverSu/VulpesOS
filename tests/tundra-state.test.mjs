@@ -24,7 +24,10 @@ test('Tundra rejects missing/stale status and preserves the real battery value',
 
 test('native capabilities report the camera adapter and gate modem/Wi-Fi services', () => {
   globalThis.Services = { appinfo: { platformVersion: '156.0.1' } };
-  const caps = tundraCapabilities({ version: '2.7-preview.7', gaia: '2.7.0' });
+  const caps = tundraCapabilities({ version: '2.7-preview.26', gaia: '2.7.0',
+    tundra: '0.2.0', adapters: { sargo: '0.1.0-dev' } });
+  assert.equal(caps.tundra, '0.2.0');
+  assert.deepEqual(caps.adapter, { device: 'sargo', version: '0.1.0-dev' });
   assert.equal(caps.platform, 'tundra');
   assert.equal(caps.gecko, '156.0.1');
   assert.equal(caps.camera, true);

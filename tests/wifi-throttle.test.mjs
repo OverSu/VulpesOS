@@ -262,3 +262,74 @@ test('two APs with the same name keep the active AP identifier; a saved network 
   assert.equal(wifi.connection.network.vulpesId,'ap-b');
   const [known]=await wifi.getKnownNetworks();await wifi.associate(known);assert.equal(target,'profile-b');
 });
+
+test('live Wi-Fi updates distinguish roaming, unknown targets and unchanged polling',async()=>{
+  const {readFile}=await import('node:fs/promises');
+  const vm=await import('node:vm');
+  const events={}, navigator={mozSettings:{addObserver(){}}};
+  let state={enabled:true, state:'disconnected', networks:[]}, refresh;
+  vm.runInNewContext(await readFile(new URL('../host/gaia-wifi.js',import.meta.url),'utf8'),{
+    navigator,document:{},window:{VulpesNativeWifi:true},location:{hostname:'system.localhost'},
+    Event,EventTarget,console,VulpesCompat:{call:async()=>state,request:p=>p},
+    addEventListener:(k,cb)=>{events[k]=cb;},setInterval:cb=>{refresh=cb;},clearInterval(){}});
+  await events.DOMContentLoaded();
+  const wifi=navigator.mozWifiManager;
+  let signals=0, changes=0;
+  wifi.onconnectioninfoupdate=()=>signals++;
+  wifi.onstatuschange=()=>changes++;
+  state={enabled:true,state:'connected',network:{id:'ap1',ssid:'Lab',signal:10,security:'open'}};
+  await refresh();
+  assert.equal(wifi.connection.network.vulpesId,'ap1');
+  await refresh();
+  assert.equal(signals,1);
+  state.network.id='ap2';
+  await refresh();
+  assert.equal(changes,2);
+  state={enabled:true,state:'connecting'};
+  await refresh();
+  assert.equal(wifi.connection.status,'connecting');
+  assert.equal(wifi.connectionInformation,null);
+});
+
+
+test('a scan started before disabling Wi-Fi cannot overwrite a newer scan cache', async () => {
+  const {tundraWifi: wifi} = await import('../host/Tundra.sys.mjs?scan-generation');
+  const responses=[];
+  globalThis.Services={env:{get:key => key==='VULPES_TUNDRA_WIFI'?'1':''}};
+  globalThis.ChromeUtils={importESModule:()=>({Subprocess:{call:async ()=>{
+    let read=false;
+    const result=new Promise(resolve=>responses.push(resolve));
+    return {stdin:{write:async()=>{},close:async()=>{}},stdout:{readString:async()=>{
+      if(read)return null;read=true;return JSON.stringify({result:await result});
+    }},wait:async()=>({exitCode:0})};
+  }}})};
+  const stale=wifi({operation:'scan'});
+  const off=wifi({operation:'setEnabled',enabled:false});
+  responses[1]({enabled:false});await off;
+  const fresh=wifi({operation:'scan'});
+  assert.equal(responses.length,3);
+  responses[2]({enabled:false,networks:[]});await fresh;
+  responses[0]({enabled:true,networks:[{ssid:'Old'}]});await stale;
+  assert.equal((await wifi({operation:'scan'})).enabled,false);
+});
+
+test('status icon resets stale bars and the connecting spinner when telemetry disappears', async () => {
+  const {readFile}=await import('node:fs/promises');
+  const vm=await import('node:vm');
+  const window={};
+  vm.runInNewContext(await readFile(new URL('../gaia/apps/system/js/wifi_icon.js',import.meta.url),'utf8'),{
+    window,BaseIcon:function(){},navigator:{mozL10n:{setAttributes(){}}}
+  });
+  const icon=new window.WifiIcon();
+  const wifi={connection:{status:'connected'},connectionInformation:null};
+  Object.assign(icon,{manager:{wifiManager:wifi},element:{dataset:{level:'4',connecting:'true'}},
+    enabled:()=>true,show(){},publish(){}});
+  icon.update();
+  assert.equal(icon.element.dataset.level,0);
+  assert.equal(icon.element.dataset.connecting,undefined);
+  for (const [signal,level] of [[-1,0],[NaN,0],[21,1],[99,4]]) {
+    wifi.connectionInformation={relSignalStrength:signal};
+    icon.update();
+    assert.equal(icon.element.dataset.level,level);
+  }
+});

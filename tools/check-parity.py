@@ -50,6 +50,10 @@ with source as archive:
             actual = gaia.read("_vulpes/" + name)
             assert actual == expected, "Stale Android shared UI: " + name
             results[name] = hashlib.sha256(actual).hexdigest()
+        settings_html = gaia.read("settings/index.html").decode()
+        for link in ("system-privacy.php#reports", "system-privacy.php#telemetry",
+                     "browser-help.php#private", "browser-help.php#tracking", "browser-help.php#dnt"):
+            assert "https://vulpes-os.org/" + link in settings_html, "Stale Settings help link: " + link
         wifi = translate((ROOT / "overrides/system.gaiamobile.org/js/wifi.js").read_text()).encode()
         assert gaia.read("system/js/wifi.js") == wifi, "Stale Android Gaia Wi-Fi timer"
         results["system/js/wifi.js"] = hashlib.sha256(wifi).hexdigest()

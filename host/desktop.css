@@ -256,3 +256,9 @@ html[data-vulpes-app] .vulpes-select-label {
 }
 html[dir=rtl][data-vulpes-app] .vulpes-select-label { inset: 0 1.1rem 0 3.5rem; }
 html[data-vulpes-theme=dark] .vulpes-select-label { color: #eee; }
+
+html[data-vulpes-app="calendar"] #vulpes-value-selector [role="option"] > label {
+  position: static;
+  inset: auto;
+  height: auto;
+}

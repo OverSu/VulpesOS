@@ -230,6 +230,10 @@ export class Platform {
       if (operation === 'power') return tundraHardware({operation:'power', action:params.action});
       if (operation === 'wifi') return tundraWifi(params);
       if (operation === 'deviceSettings') return tundraRadio('deviceSettings', params);
+      if (operation === 'carrierName') {
+        const network = await tundraRadio('mobileSettings', {action:'network'});
+        return ['registered', 'roaming'].includes(network.status) ? network.operator || '' : '';
+      }
       if (operation === 'mobileSettings') return tundraRadio('mobileSettings', params);
       if (operation === 'bluetooth') return tundraBluetooth(params);
       if (['callHistory','ackCallHistory'].includes(operation)) return this.radio(operation, params);
@@ -259,7 +263,7 @@ export class Platform {
       if (operation === 'snapshot') return tundraSnapshot();
       if (operation === 'capabilities') return {
         platform:'tundra', platformName:'Tundra', model:'Nokia 2720 Flip',
-        adapter:{version:'0.1.0-dev',device:'beatles'}, tundra:'0.1.0-dev',
+        adapter:{version:this.runtime.release.adapters.beatles,device:'beatles'}, tundra:this.runtime.release.tundra,
         version:this.runtime.release.version, gaia:this.runtime.release.gaia,
         gecko:Services.appinfo.platformVersion, hardwareStatus:true,
         radioStatus:true, wifiControl:Services.env.get('VULPES_TUNDRA_WIFI') === '1', camera:Services.env.get('VULPES_TUNDRA_CAMERA') === '1', media:true, contacts:true,

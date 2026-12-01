@@ -2,9 +2,9 @@
   "jdk": "Temurin 21.0.12.1+1",
   "gradle": "9.5.0",
   "androidGradlePlugin": "9.3.3",
-  "geckoview": "156.0.20260921121718",
+  "geckoview": "161.0.20261118180411",
   "sdk": [
-    "platforms;android-37.1",
+    "platforms;android-37.2",
     "build-tools;37.0.0"
   ],
   "archives": {
@@ -17,8 +17,8 @@
       "url": "https://services.gradle.org/distributions/gradle-9.5.0-bin.zip"
     },
     "geckoview.aar": {
-      "sha256": "42f80fcccbbe72c17f67bc7be3044cae097e4cb61a9084b406ec935f66e8edca",
-      "url": "https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview/156.0.20260921121718/geckoview-156.0.20260921121718.aar"
+      "sha256": "56523d3b98cf09a127e7ea019c674cf951d85182fd534143d3079b5344be637b",
+      "url": "https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview/161.0.20261118180411/geckoview-161.0.20261118180411.aar"
     },
     "commandlinetools.zip": {
       "url": "https://dl.google.com/android/repository/commandlinetools-linux-13114758_latest.zip",

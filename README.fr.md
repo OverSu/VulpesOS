@@ -4,10 +4,10 @@
 <p align="center">Firefox OS fork · Open source</p>
 
 <p align="center">
-<a href="https://nnsprod.com/git/oversu/VulpesOS/releases"><img src="https://img.shields.io/badge/Vulpes-2.7%20Preview%2025-0755be?style=flat-square" alt="Vulpes : 2.7 Preview 25"></a>
+<a href="https://nnsprod.com/git/oversu/VulpesOS/releases"><img src="https://img.shields.io/badge/Vulpes-2.7%20Preview%2026-0755be?style=flat-square" alt="Vulpes : 2.7 Preview 26"></a>
 <img src="https://img.shields.io/badge/Gaia-2.7-0755be?style=flat-square" alt="Gaia: 2.7">
-<img src="https://img.shields.io/badge/Gecko-156.0.1-0099cc?style=flat-square" alt="Gecko: 156.0.1">
-<img src="https://img.shields.io/badge/Tundra-0.1.0-0099cc?style=flat-square" alt="Tundra: 0.1.0">
+<img src="https://img.shields.io/badge/Gecko-161.0-0099cc?style=flat-square" alt="Gecko: 161.0">
+<img src="https://img.shields.io/badge/Tundra-0.2.0-0099cc?style=flat-square" alt="Tundra: 0.2.0">
 </p>
 <p align="center">
 <a href="https://nnsprod.com/git/oversu/VulpesOS/releases"><img src="https://img.shields.io/badge/Android%20APK-Available-26764a?style=flat-square" alt="Android APK: Available"></a>
@@ -21,6 +21,12 @@
 Vulpes OS reprend Firefox OS pour faire fonctionner **Gaia**, son interface et ses applications HTML/CSS/JavaScript, avec un moteur **Gecko** récent.
 
 Je développe Vulpes principalement seul, sous le nom d’OverSu, avec l’aide des personnes qui testent et contribuent au projet. **Vulpes est libre et gratuit, et le restera.** Aucun abonnement ni fonctionnalité payante n’est prévu.
+
+## Preview 26 · Gecko 161.0 sur PC, Android et Pixel 3a · Tundra 0.2.0 sur Pixel
+
+Le bureau Linux et le Pixel 3a passent de Gecko 156.0.1 à **161.0**. Sur le Pixel, **Tundra 0.2.0** réduit les réveils en veille. Le gain d’autonomie reste à mesurer. La barre Accueil prend les couleurs de l’application et disparaît pendant les animations de démarrage et d’arrêt. L’APK Android passe lui aussi à **GeckoView 161.0**. Les trois éditions partagent **Gaia 2.7.0**.
+
+Sur un Pixel déjà sous P25, préparer le moteur ARM64 avant de mettre à jour le démarrage conserve les données. Une première installation complète **efface le téléphone**. Les deux procédures figurent dans l’archive Sargo. [Publication P26](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.26) · [Changelog](CHANGELOG.md)
 
 <p align="center">
 <a href="https://nnsprod.com/git/oversu/VulpesOS/media/branch/main/docs/media/vulpes-desktop.png"><img src="docs/media/vulpes-desktop.png" width="260" alt="L’accueil de Gaia"></a>
@@ -38,11 +44,7 @@ Je développe Vulpes principalement seul, sous le nom d’OverSu, avec l’aide 
 
 Sur Pixel 3a, **Tundra démarre directement Gecko et Gaia** et assure leur accès au matériel. Droidian a servi d’environnement de test au début du projet : il n’est pas inclus dans Vulpes OS et Tundra ne repose pas dessus.
 
-### Preview 25 · publiée
 
-L’APK Android, l’archive Desktop pour Linux x86_64 et l’image Pixel 3a sont disponibles. La mise à jour depuis la P24 corrigée conserve les données. Une première installation complète efface le Pixel. [Changelog](CHANGELOG.md) · [Téléchargements](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.25)
-
-PC/Sargo utilisent Gecko **156.0.1** ; Android utilise GeckoView **156.0**. Android 8 / API 26 minimum est déclaré. L’APK est un build de développement signé, avec débogage via ADB autorisé.
 ### Linux
 
 Prérequis : Linux x86_64, Git, Python 3 et les bibliothèques système nécessaires à Firefox.

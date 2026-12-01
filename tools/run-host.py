@@ -70,11 +70,15 @@ def main():
             raise RuntimeError("Port Gaia 8765 déjà occupé. Fermer le précédent hôte/serveur Gaia.")
         finally:
             probe.close()
+        profile_prefix = "host-" if args.test else "desktop-"
+        if args.candidate and not args.test:
+            # Leave the desktop-VERSION path available for migration on activation.
+            profile_prefix = "candidate-"
         profile = (
             ROOT
             / "profiles"
             / (
-                ("host-" if args.test else "desktop-")
+                profile_prefix
                 + ("legacy-" if args.legacy_apps else "")
                 + lock["version"]
             )
@@ -115,6 +119,7 @@ def main():
             "chrome://vulpes/content/shell.xhtml",
         ]
         if args.test:
+            env["MOZ_REMOTE_ALLOW_SYSTEM_ACCESS"] = "1"
             command += ["-marionette", "--remote-allow-system-access", "-new-window", "about:blank"]
         proc = None
         with (ROOT / "logs/gaia-server.log").open("w") as output:

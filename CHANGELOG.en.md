@@ -4,6 +4,64 @@
 
 Updates by date and platform. Within each group: Add, Change, Fix, Note, Test. Entries describe the state at their date; a fix in development requires an updated installed version.
 
+<a id="2.7-preview.26"></a>
+
+## 01/12/2026 · 2.7-preview.26
+
+![Published](https://img.shields.io/badge/Published-334155?style=flat-square)
+
+**Gecko 161.0 on desktop, Android and Pixel 3a · Tundra 0.2.0 on Pixel**
+
+The Linux desktop and Pixel 3a move from Gecko 156.0.1 to **161.0**. On the Pixel, **Tundra 0.2.0** reduces wakeups in standby. Battery-life gains still need measuring. The Home bar follows the active app’s colours and stays hidden during startup and shutdown. The Android APK also moves to **GeckoView 161.0**. All three editions share **Gaia 2.7.0**.
+
+### ![All Platforms](https://img.shields.io/badge/All%20Platforms-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Alarms](https://img.shields.io/badge/Alarms-475569?style=flat-square) Cancelling an alarm removes a queued delivery. Alarms handle failed storage writes and backward clock changes. The service stops its timer when no alarms remain.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The wallpaper picker restores the original Gaia orange wallpaper and lists the blue Vulpes wallpaper once. Marketplace uses its round icon again.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Settings links to Vulpes support, the source repository and the Vulpes Marketplace privacy notice.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The wallpaper keeps its size when opening or closing the notification shade. Settings links to the Vulpes help, browsing and system privacy pages in English and French.
+
+### ![Desktop / Pixel 3a](https://img.shields.io/badge/Desktop%20/%20Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) vCard import preserves more contact details, including postal addresses, websites, organisations, notes and preferred numbers.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) An unreadable installed package is isolated at startup. An update with invalid files leaves the installed copy intact.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The Home bar stays hidden during the startup logo and the shutdown and restart animations. The shell opens with the same blue background as the Vulpes splash screen.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The Home button responds in its centre. In the power menu, the Home bar matches the grey footer and leaves Cancel within reach. Open Camera in Videos requests video mode. Calendar selector options each occupy their own row.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The home screen removes the extra empty row. The Home button clears the power menu and notification shade. The browser shows same-origin site icons after redirects.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Browser](https://img.shields.io/badge/Browser-475569?style=flat-square) Tapping the page outside a text field dismisses the keyboard.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Screenshots](https://img.shields.io/badge/Screenshots-475569?style=flat-square) PNG screenshots use the display’s pixel density to preserve text and icon detail.
+
+### ![Desktop](https://img.shields.io/badge/Desktop-2563EB?style=flat-square)
+
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) ![Home](https://img.shields.io/badge/Home-475569?style=flat-square) The Home ring and bar follow the colours of the open app. The bar stays transparent in recent apps and throughout the transition back to Home and disappears on the lock screen to leave room for the unlock gesture.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Home](https://img.shields.io/badge/Home-475569?style=flat-square) After unlocking, holding the Home button with the mouse opens recent apps. They stay open when the button is released.
+
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Gaia boots on the Gecko 161.0 candidate. Settings survive a restart. Browser navigation and returning Home work. Camera preview is blocked at the permission prompt.
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) After a radio change, a stale scan can no longer overwrite the next scan in the cache. The status bar updates signal bars when measurements disappear.
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Standby](https://img.shields.io/badge/Standby-475569?style=flat-square) When the screen turns off, the system marks Gaia sessions as idle. The hardware button service no longer wakes every second while waiting for input.
+
+- ![Note](https://img.shields.io/badge/Note-52677D?style=flat-square) ![Battery life](https://img.shields.io/badge/Battery%20life-475569?style=flat-square) The standby fix is installed on the test Pixel. Battery life in airplane mode still needs to be measured (#35).
+
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Pixel 3a boots Gaia on ARM64 Gecko 161.0 from RAM. P26 was then flashed to slot A on the test Pixel with full readback verification and no data wipe. The call screen check failed in this trial. The phone camera still needs testing.
+
+### ![Pixel 3a / Nokia 2720 Flip](https://img.shields.io/badge/Pixel%203a%20/%20Nokia%202720%20Flip-2563EB?style=flat-square)
+
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Pixel 3a and Nokia 2720 Flip now share the Tundra version (0.2.0). Each model keeps its own hardware adaptation version.
+
 <a id="2.7-preview.25"></a>
 
 ## 28/11/2026 · 2.7-preview.25
@@ -129,10 +187,10 @@ Download the Android APK, Linux x86_64 desktop archive or Pixel 3a image. On Lin
 ### ![Tundra / Pixel 3a](https://img.shields.io/badge/Tundra%20%2F%20Pixel%203a-2563EB?style=flat-square)
 
 - ![Change](https://img.shields.io/badge/Change-64748B?style=flat-square) ![Startup](https://img.shields.io/badge/Startup-475569?style=flat-square) : Boot no longer rereads the 3 GiB system image to calculate SHA-256. Provenance remains checked during preparation; boot checks file type and size before mounting read-only. The HAL wait is capped at 8 seconds.
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Battery life](https://img.shields.io/badge/Battery%20life-475569?style=flat-square) : Tundra waits for HAL initialization to finish, then enables Qualcomm low-power states. RAM boot v23 confirms `sleep_disabled=N`; CPU0 spent 3.6–4.0 seconds in C3 over 5.2-second samples.
 - ![Change](https://img.shields.io/badge/Change-64748?style=flat-square) ![Display](https://img.shields.io/badge/Display-475569?style=flat-square) : Gaia startup no longer waits for the network login barrier.
-- ![Test](https://img.shields.io/badge/Test-6B7280?style=flat-square) ![Screen off](https://img.shields.io/badge/Screen%20off-475569?style=flat-square) : With the backlight off in RAM, `Isolated Web Co` still used 21%, `crtc_commit` 13% and Firefox 10% of one core. Battery was 29.5 °C and CPU around 38 °C; the phone was plugged in, so discharge rate was not measured.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Battery life](https://img.shields.io/badge/Battery%20life-475569?style=flat-square) : Tundra waits for HAL initialization to finish, then enables Qualcomm low-power states. RAM boot v23 confirms `sleep_disabled=N`; CPU0 spent 3.6–4.0 seconds in C3 over 5.2-second samples.
 - ![Note](https://img.shields.io/badge/Note-6B7280?style=flat-square) ![Qualification](https://img.shields.io/badge/Qualification-475569?style=flat-square) : Private v23 image booted in RAM without partition writes. Gaia process profiling and a longer unplugged measurement remain.
+- ![Test](https://img.shields.io/badge/Test-6B7280?style=flat-square) ![Screen off](https://img.shields.io/badge/Screen%20off-475569?style=flat-square) : With the backlight off in RAM, `Isolated Web Co` still used 21%, `crtc_commit` 13% and Firefox 10% of one core. Battery was 29.5 °C and CPU around 38 °C; the phone was plugged in, so discharge rate was not measured.
 
 <a id="development-2026-10-20-web-nokia"></a>
 

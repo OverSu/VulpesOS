@@ -144,6 +144,7 @@ const ready = (async () => {
       save: (state) => browser.storage.local.set({ alarms: state }),
     },
     (callback, delay) => setInterval(callback, delay),
+    timer => clearInterval(timer),
   );
   await alarms.init();
   console.info('VULPES Android services ready');
@@ -448,7 +449,7 @@ async function handle(peer, request) {
   }
   if (method === 'desktop.navigation') {
     if (app.id !== 'system' || typeof params?.home !== 'boolean') throw Error('PERMISSION_DENIED');
-    return browser.runtime.sendNativeMessage('vulpes', { type: 'navigation', home: params.home });
+    return browser.runtime.sendNativeMessage('vulpes', { type: 'navigation', home: params.home, trayOverHome: params.trayOverHome === true });
   }
   if (method === 'desktop.screen') {
     if (!app.manifest.permissions?.power) throw Error('PERMISSION_DENIED');

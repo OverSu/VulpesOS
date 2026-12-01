@@ -19,6 +19,7 @@ public final class VulpesApplication extends Application {
   AndroidNotifications notifications;
   boolean pendingScreenLock;
   boolean homeVisible;
+  boolean trayOverHome;
   boolean homeAtBottom;
   boolean trackingProtection = true;
 
@@ -132,6 +133,7 @@ public final class VulpesApplication extends Application {
                 }
                 if (json.optString("type").equals("navigation")) {
                   homeVisible = json.optBoolean("home");
+                  trayOverHome = json.optBoolean("trayOverHome");
                   if (activity != null) activity.setHomeSurface(homeVisible);
                   return GeckoResult.fromValue(null);
                 }

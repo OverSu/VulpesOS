@@ -205,7 +205,8 @@
         break;
 
       case 'holdhome':
-        if (!this.locked) {
+        // The window manager also handles unlocks initiated outside this panel.
+        if (!(Service.query('locked') ?? this.locked)) {
           return;
         }
 

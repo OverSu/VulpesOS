@@ -31,6 +31,7 @@ prefs = {
     "".join("user_pref(" + json.dumps(k) + "," + json.dumps(v) + ");\n" for k, v in prefs.items())
 )
 env = os.environ.copy()
+env["MOZ_REMOTE_ALLOW_SYSTEM_ACCESS"] = "1"
 for name in list(env):
     if name.startswith("MOZ_DISABLE_") or name == "B2G_HOMESCREEN":
         env.pop(name)

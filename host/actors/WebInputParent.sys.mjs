@@ -14,6 +14,16 @@ export class WebInputParent extends JSWindowActorParent {
       }
       return;
     }
+    if (message.name === 'Vulpes:WebDismissInput') {
+      if (!Runtime.identity(this) && Runtime.inputIdentity(this) && Runtime.input.focus) {
+        const owner = Runtime.input.focus.actor;
+        if (owner.browsingContext.top === this.browsingContext.top ||
+            (Runtime.identity(owner)?.id === 'system' &&
+             owner.browsingContext.top.embedderElement.ownerDocument ===
+               this.browsingContext.top.embedderElement.ownerDocument)) Runtime.input.hide();
+      }
+      return;
+    }
     if (message.name !== 'Vulpes:InputFocus') throw Error('METHOD_NOT_SUPPORTED');
     if (Runtime.identity(this)) return; // Bundled apps already use VulpesChild.
     Runtime.input.changed(this, message.data);

@@ -84,7 +84,7 @@ def main():
         for _, _, _, executable in installs
         if not executable.is_file()
     ]
-    packages = [sdk / "platforms/android-37.1/android.jar", sdk / "build-tools/37.0.0/apksigner"]
+    packages = [sdk / "platforms/android-37.2/android.jar", sdk / "build-tools/37.0.0/apksigner"]
     if args.check:
         missing += [str(path.relative_to(ROOT)) for path in packages if not path.is_file()]
         if missing:

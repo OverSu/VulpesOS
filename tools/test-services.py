@@ -54,6 +54,7 @@ results = {}
 try:
     for phase in ["first", "restart"]:
         env = os.environ.copy()
+        env["MOZ_REMOTE_ALLOW_SYSTEM_ACCESS"] = "1"
         for key in list(env):
             if key.startswith("MOZ_DISABLE_") or key == "B2G_HOMESCREEN":
                 env.pop(key)
