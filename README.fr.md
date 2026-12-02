@@ -22,12 +22,6 @@ Vulpes OS reprend Firefox OS pour faire fonctionner **Gaia**, son interface et s
 
 Je développe Vulpes principalement seul, sous le nom d’OverSu, avec l’aide des personnes qui testent et contribuent au projet. **Vulpes est libre et gratuit, et le restera.** Aucun abonnement ni fonctionnalité payante n’est prévu.
 
-## Preview 26 · Gecko 161.0 sur PC, Android et Pixel 3a · Tundra 0.2.0 sur Pixel
-
-Le bureau Linux et le Pixel 3a passent de Gecko 156.0.1 à **161.0**. Sur le Pixel, **Tundra 0.2.0** réduit les réveils en veille. Le gain d’autonomie reste à mesurer. La barre Accueil prend les couleurs de l’application et disparaît pendant les animations de démarrage et d’arrêt. L’APK Android passe lui aussi à **GeckoView 161.0**. Les trois éditions partagent **Gaia 2.7.0**.
-
-Sur un Pixel déjà sous P25, préparer le moteur ARM64 avant de mettre à jour le démarrage conserve les données. Une première installation complète **efface le téléphone**. Les deux procédures figurent dans l’archive Sargo. [Publication P26](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.26) · [Changelog](CHANGELOG.md)
-
 <p align="center">
 <a href="https://nnsprod.com/git/oversu/VulpesOS/media/branch/main/docs/media/vulpes-desktop.png"><img src="docs/media/vulpes-desktop.png" width="260" alt="L’accueil de Gaia"></a>
 <a href="https://nnsprod.com/git/oversu/VulpesOS/media/branch/main/docs/media/vulpes-gecko.png"><img src="docs/media/vulpes-gecko.png" width="260" alt="Les paramètres de Gaia, écran Informations système"></a>
