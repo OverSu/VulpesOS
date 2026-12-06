@@ -16,51 +16,58 @@ Le bureau Linux et le Pixel 3a passent de Gecko 156.0.1 à **161.0**. Sur le Pix
 
 ### ![Toutes les plateformes](https://img.shields.io/badge/Toutes%20les%20plateformes-2563EB?style=flat-square)
 
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Alarmes](https://img.shields.io/badge/Alarmes-475569?style=flat-square) Une alarme annulée en attente de livraison est retirée. Les erreurs de stockage et le recul de l’heure système sont mieux gérés. Sans alarme, le service arrête son minuteur.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le catalogue retrouve le fond orange de Gaia et affiche une seule fois le fond bleu de Vulpes. Le Marketplace retrouve son icône ronde.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les Paramètres proposent l’assistance Vulpes, son dépôt de sources et la notice du Vulpes Marketplace.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le fond d’écran garde sa taille pendant l’ouverture et la fermeture du tiroir de notifications. Depuis les Paramètres, les liens d’aide, de navigation privée et de confidentialité ouvrent les pages Vulpes en français ou en anglais.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Alarmes](https://img.shields.io/badge/Alarmes-475569?style=flat-square) Une alarme annulée ne sonne plus si elle était déjà en attente.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Alarmes](https://img.shields.io/badge/Alarmes-475569?style=flat-square) Les alarmes gèrent mieux les erreurs d’enregistrement et les retours en arrière de l’horloge.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Alarmes](https://img.shields.io/badge/Alarmes-475569?style=flat-square) Le minuteur s’arrête quand il ne reste aucune alarme.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Dans Paramètres, le fond orange de Gaia est de retour et le fond bleu de Vulpes n’apparaît qu’une fois.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le Marketplace retrouve son icône ronde.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les liens dans Paramètres ouvrent l’assistance Vulpes, le code source et la notice de confidentialité du Marketplace.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le fond d’écran garde sa taille quand on ouvre ou ferme le tiroir de notifications.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les liens d’aide et de confidentialité dans Paramètres ouvrent les pages Vulpes dans la langue choisie (français ou anglais).
 
 ### ![Desktop / Pixel 3a](https://img.shields.io/badge/Desktop%20/%20Pixel%203a-2563EB?style=flat-square)
 
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) L’import vCard conserve davantage de données de la fiche, dont les adresses postales, les sites web, les organisations, les notes et les numéros préférés.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Un paquet installé illisible est isolé au démarrage. Une mise à jour dont les fichiers sont invalides conserve la copie installée.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La barre Accueil reste masquée pendant le logo de démarrage et les animations d’arrêt et de redémarrage. Au lancement, le fond du shell reprend le bleu du splash Vulpes.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La zone active du bouton Accueil est centrée. Dans le menu Alimentation, sa barre reprend le gris du pied de menu et laisse Annuler accessible. Le bouton Caméra de Vidéo ouvre le mode vidéo. Les options du calendrier occupent chacune leur ligne.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) L’accueil retire la rangée vide en fin de liste. Le bouton Accueil dégage Annuler et le tiroir de notifications. Le navigateur affiche les favicons du site après une redirection.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Navigateur](https://img.shields.io/badge/Navigateur-475569?style=flat-square) Toucher la page en dehors du champ de saisie permet de fermer le clavier.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Capture d’écran](https://img.shields.io/badge/Capture%20d%E2%80%99%C3%A9cran-475569?style=flat-square) Les captures d’écran PNG utilisent la densité de l’écran pour conserver les détails du texte et des icônes.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) L’import vCard conserve aussi les adresses, sites web, organisations, notes et numéros préférés.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Au démarrage, le Marketplace met de côté les paquets illisibles.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Si une mise à jour est endommagée, l’application déjà installée reste disponible.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La barre Accueil reste masquée au démarrage, à l’arrêt et au redémarrage.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le fond de l’écran de démarrage garde le même bleu.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La zone tactile est centrée sur le bouton Accueil.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Dans le menu Alimentation, la barre Accueil reprend le fond gris et laisse le bouton Annuler accessible.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Dans Vidéo, le bouton Caméra ouvre directement le mode vidéo.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Dans Agenda, chaque option du sélecteur tient sur sa propre ligne.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La rangée vide en bas de l’accueil a disparu.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le bouton Accueil ne recouvre plus le tiroir de notifications.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le navigateur affiche l’icône du site après une redirection sur le même domaine.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Navigateur](https://img.shields.io/badge/Navigateur-475569?style=flat-square) Toucher la page en dehors du champ de saisie ferme le clavier.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Capture d’écran](https://img.shields.io/badge/Capture%20d%E2%80%99%C3%A9cran-475569?style=flat-square) Le texte et les icônes sont plus nets sur les captures d’écran PNG.
 
 ### ![Desktop](https://img.shields.io/badge/Desktop-2563EB?style=flat-square)
 
-- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) ![Accueil](https://img.shields.io/badge/Accueil-475569?style=flat-square) La couleur du cercle Accueil et celle de sa barre suivent l’application ouverte. La barre reste transparente dans les applications récentes et pendant tout le retour à l’accueil. Sur l’écran verrouillé, elle disparaît pour laisser toute la place au geste de déverrouillage.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Accueil](https://img.shields.io/badge/Accueil-475569?style=flat-square) Après déverrouillage, maintenir le bouton Accueil avec la souris ouvre les applications récentes. Elles restent affichées quand on relâche le bouton.
-
-- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Gaia démarre sur le moteur candidat Gecko 161.0. Les réglages persistent après redémarrage. La navigation et le retour à l’accueil fonctionnent. L’aperçu de la caméra reste bloqué sur la demande d’autorisation.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) ![Accueil](https://img.shields.io/badge/Accueil-475569?style=flat-square) La barre Accueil prend la couleur de l’application ouverte.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) ![Accueil](https://img.shields.io/badge/Accueil-475569?style=flat-square) La barre reste transparente dans les applications récentes et au retour à l’accueil.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) ![Accueil](https://img.shields.io/badge/Accueil-475569?style=flat-square) La barre disparaît sur l’écran verrouillé pour laisser la place au déverrouillage.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Accueil](https://img.shields.io/badge/Accueil-475569?style=flat-square) Après déverrouillage, un clic long sur Accueil ouvre les applications récentes.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Accueil](https://img.shields.io/badge/Accueil-475569?style=flat-square) Les applications récentes restent affichées quand on relâche la souris.
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Gaia démarre sur Gecko 161.0 et conserve les réglages après redémarrage.
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) La navigation et le retour à l’accueil fonctionnent.
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) L’aperçu caméra reste bloqué à la demande d’autorisation.
 
 ### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
 
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) Après une bascule radio, un ancien scan ne peut plus remplacer le résultat du suivant dans le cache. La barre d’état actualise les barres de réception quand la mesure disparaît.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Veille](https://img.shields.io/badge/Veille-475569?style=flat-square) Lorsque l’écran s’éteint, le système signale la mise en veille aux sessions Gaia. Le service des boutons physiques cesse de se réveiller chaque seconde en l’absence d’interaction.
-
-- ![Note](https://img.shields.io/badge/Note-52677D?style=flat-square) ![Autonomie](https://img.shields.io/badge/Autonomie-475569?style=flat-square) Le correctif de veille est installé sur le Pixel de test. Le gain d’autonomie en mode avion reste à mesurer (#35).
-
-- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Gaia démarre sur Gecko 161.0 ARM64 en RAM sur le Pixel 3a. La P26 a ensuite été flashée sur le slot A du Pixel de test avec vérification par relecture, sans effacement des données. La vérification de l’écran d’appel a échoué pendant cet essai. La caméra reste à tester sur le téléphone.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) Après avoir réactivé le Wi-Fi, la liste affiche les réseaux de la dernière recherche.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) L’indicateur de réception s’actualise quand le signal ne peut plus être mesuré.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Veille](https://img.shields.io/badge/Veille-475569?style=flat-square) Gaia passe en veille quand l’écran s’éteint.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Veille](https://img.shields.io/badge/Veille-475569?style=flat-square) Les boutons physiques ne réveillent plus le Pixel chaque seconde au repos.
+- ![Note](https://img.shields.io/badge/Note-52677D?style=flat-square) ![Autonomie](https://img.shields.io/badge/Autonomie-475569?style=flat-square) Le gain d’autonomie en mode avion reste à mesurer sur le Pixel de test (#35).
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Gaia démarre en RAM sur Gecko 161.0 ARM64.
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) La P26 a été flashée et vérifiée sur le slot A. Les données ont été conservées.
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Le test de l’écran d’appel a échoué.
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) La caméra reste à tester sur le Pixel.
 
 ### ![Pixel 3a / Nokia 2720 Flip](https://img.shields.io/badge/Pixel%203a%20/%20Nokia%202720%20Flip-2563EB?style=flat-square)
 
-- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Le Pixel 3a et le Nokia 2720 Flip utilisent désormais le même numéro de version pour Tundra (0.2.0). Chaque modèle conserve son numéro d’adaptation matérielle.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Le Pixel et le Nokia partagent Tundra 0.2.0. Chaque modèle garde sa version matérielle.
 
 <a id="2.7-preview.25"></a>
 
@@ -76,14 +83,19 @@ Téléchargez l’APK Android, l’archive Desktop pour Linux x86_64 ou l’imag
 
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Fonds d’écran](https://img.shields.io/badge/Fonds%20d%E2%80%99%C3%A9cran-475569?style=flat-square) Les fonds d’origine gardent leur ordre lors de la reconstruction de Gaia.
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Le texte et les boutons après installation retrouvent une taille lisible.
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Langues](https://img.shields.io/badge/Langues-475569?style=flat-square) Les noms des langues du clavier disposent des caractères manquants. L’horloge verrouillée garde sa police en grec.
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Le catalogue se rouvre après fermeture. Annuler hors ligne ferme la confirmation. La langue choisie est conservée au retour au catalogue.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Langues](https://img.shields.io/badge/Langues-475569?style=flat-square) Les noms de langues du clavier affichent les caractères manquants.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Langues](https://img.shields.io/badge/Langues-475569?style=flat-square) En grec, l’horloge de l’écran verrouillé garde sa police.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Le catalogue se rouvre après sa fermeture.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Hors ligne, Annuler ferme la demande de confirmation.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Le catalogue garde la langue choisie quand on y revient.
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Batterie](https://img.shields.io/badge/Batterie-475569?style=flat-square) Le fond de la bannière de batterie faible couvre toute sa surface, sans se répéter.
 
 ### ![Desktop / Pixel 3a](https://img.shields.io/badge/Desktop%20%2F%20Pixel%203a-2563EB?style=flat-square)
 
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Accueil](https://img.shields.io/badge/Accueil-475569?style=flat-square) Les commandes Modifier et Supprimer dégagent le bouton Home.
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) Un fichier vCard peut contenir plusieurs contacts. Les noms structurés, les champs groupés et les types de numéro sont conservés. Un fichier incomplet est refusé avant l’import.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) Un seul fichier vCard peut importer plusieurs contacts.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) L’import conserve les noms structurés, les champs groupés et les types de numéro.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) Contacts refuse les fichiers incomplets avant l’import.
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Notifications](https://img.shields.io/badge/Notifications-475569?style=flat-square) Une icône invalide ou proposée en plusieurs formats ne fait plus disparaître la notification ou son icône de repli.
 
 ### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
@@ -95,8 +107,11 @@ Téléchargez l’APK Android, l’archive Desktop pour Linux x86_64 ou l’imag
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Sonneries](https://img.shields.io/badge/Sonneries-475569?style=flat-square) La flèche de retour rouvre les paramètres de son.
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) Le bouton des paramètres permet de couper et de réactiver la radio.
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Téléphone](https://img.shields.io/badge/T%C3%A9l%C3%A9phone-475569?style=flat-square) Composer `*#06#` affiche l’IMEI du Pixel.
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Navigateur](https://img.shields.io/badge/Navigateur-475569?style=flat-square) Les liens ouvrent leur destination et la lecture multimédia se suspend au retour à l’accueil.
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) Le réseau actif reste visible dans les zones denses. Les réseaux mémorisés peuvent être rejoints avec leur profil et l’adresse IP reste visible si le débit est indisponible.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Navigateur](https://img.shields.io/badge/Navigateur-475569?style=flat-square) Les liens ouvrent la page demandée.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Navigateur](https://img.shields.io/badge/Navigateur-475569?style=flat-square) Revenir à l’accueil met la lecture en pause.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) Le réseau actif reste visible même quand de nombreux réseaux sont détectés.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) Le Pixel se reconnecte avec les réglages enregistrés du réseau.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) L’adresse IP reste visible même si le débit est inconnu.
 
 <a id="2.7-preview.24"></a>
 

@@ -16,51 +16,58 @@ The Linux desktop and Pixel 3a move from Gecko 156.0.1 to **161.0**. On the Pixe
 
 ### ![All Platforms](https://img.shields.io/badge/All%20Platforms-2563EB?style=flat-square)
 
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Alarms](https://img.shields.io/badge/Alarms-475569?style=flat-square) Cancelling an alarm removes a queued delivery. Alarms handle failed storage writes and backward clock changes. The service stops its timer when no alarms remain.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The wallpaper picker restores the original Gaia orange wallpaper and lists the blue Vulpes wallpaper once. Marketplace uses its round icon again.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Settings links to Vulpes support, the source repository and the Vulpes Marketplace privacy notice.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The wallpaper keeps its size when opening or closing the notification shade. Settings links to the Vulpes help, browsing and system privacy pages in English and French.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Alarms](https://img.shields.io/badge/Alarms-475569?style=flat-square) Cancelled alarms no longer ring if they were already queued.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Alarms](https://img.shields.io/badge/Alarms-475569?style=flat-square) Alarms handle failed saves and clocks moving backwards more reliably.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Alarms](https://img.shields.io/badge/Alarms-475569?style=flat-square) The timer stops when there are no alarms left.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) In Settings, the orange Gaia wallpaper is back and the blue Vulpes wallpaper appears only once.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Marketplace has its round icon back.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Settings links now open Vulpes support, the source code and the Marketplace privacy notice.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The wallpaper stays the same size when you open or close the notification shade.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Help and privacy links in Settings open the Vulpes pages in your selected language (English or French).
 
 ### ![Desktop / Pixel 3a](https://img.shields.io/badge/Desktop%20/%20Pixel%203a-2563EB?style=flat-square)
 
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) vCard import preserves more contact details, including postal addresses, websites, organisations, notes and preferred numbers.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) An unreadable installed package is isolated at startup. An update with invalid files leaves the installed copy intact.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The Home bar stays hidden during the startup logo and the shutdown and restart animations. The shell opens with the same blue background as the Vulpes splash screen.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The Home button responds in its centre. In the power menu, the Home bar matches the grey footer and leaves Cancel within reach. Open Camera in Videos requests video mode. Calendar selector options each occupy their own row.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The home screen removes the extra empty row. The Home button clears the power menu and notification shade. The browser shows same-origin site icons after redirects.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Browser](https://img.shields.io/badge/Browser-475569?style=flat-square) Tapping the page outside a text field dismisses the keyboard.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Screenshots](https://img.shields.io/badge/Screenshots-475569?style=flat-square) PNG screenshots use the display’s pixel density to preserve text and icon detail.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) Importing a vCard now keeps addresses, websites, organisations, notes and preferred numbers.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Marketplace skips unreadable packages at startup.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) If an update is damaged, the installed app stays available.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The Home bar stays hidden during startup, shutdown and restart.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The startup screen keeps the same blue background.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The tap target is centred on the Home button.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) In the power menu, the Home bar blends into the grey footer and leaves Cancel within reach.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) In Videos, the Camera button opens video mode directly.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Calendar lists each option on its own line.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The empty row at the bottom of the home screen is gone.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The Home button no longer covers the notification shade.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The browser shows the site icon after a redirect on the same domain.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Browser](https://img.shields.io/badge/Browser-475569?style=flat-square) Tap outside a text field to dismiss the keyboard.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Screenshots](https://img.shields.io/badge/Screenshots-475569?style=flat-square) Text and icons are sharper in PNG screenshots.
 
 ### ![Desktop](https://img.shields.io/badge/Desktop-2563EB?style=flat-square)
 
-- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) ![Home](https://img.shields.io/badge/Home-475569?style=flat-square) The Home ring and bar follow the colours of the open app. The bar stays transparent in recent apps and throughout the transition back to Home and disappears on the lock screen to leave room for the unlock gesture.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Home](https://img.shields.io/badge/Home-475569?style=flat-square) After unlocking, holding the Home button with the mouse opens recent apps. They stay open when the button is released.
-
-- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Gaia boots on the Gecko 161.0 candidate. Settings survive a restart. Browser navigation and returning Home work. Camera preview is blocked at the permission prompt.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) ![Home](https://img.shields.io/badge/Home-475569?style=flat-square) The Home bar matches the open app’s colours.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) ![Home](https://img.shields.io/badge/Home-475569?style=flat-square) The bar stays transparent in recent apps and on the way back to Home.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) ![Home](https://img.shields.io/badge/Home-475569?style=flat-square) The bar is hidden on the lock screen so you can swipe to unlock.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Home](https://img.shields.io/badge/Home-475569?style=flat-square) After unlocking, hold the Home button with the mouse to open recent apps.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Home](https://img.shields.io/badge/Home-475569?style=flat-square) Recent apps stay open when you release the mouse.
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Gaia boots on Gecko 161.0 and keeps settings after restart.
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Browsing and returning Home work.
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) The camera preview still stalls at the permission prompt.
 
 ### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
 
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) After a radio change, a stale scan can no longer overwrite the next scan in the cache. The status bar updates signal bars when measurements disappear.
-
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Standby](https://img.shields.io/badge/Standby-475569?style=flat-square) When the screen turns off, the system marks Gaia sessions as idle. The hardware button service no longer wakes every second while waiting for input.
-
-- ![Note](https://img.shields.io/badge/Note-52677D?style=flat-square) ![Battery life](https://img.shields.io/badge/Battery%20life-475569?style=flat-square) The standby fix is installed on the test Pixel. Battery life in airplane mode still needs to be measured (#35).
-
-- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Pixel 3a boots Gaia on ARM64 Gecko 161.0 from RAM. P26 was then flashed to slot A on the test Pixel with full readback verification and no data wipe. The call screen check failed in this trial. The phone camera still needs testing.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) After Wi-Fi is switched back on, the list shows the latest scan results.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) The signal indicator updates when signal strength is no longer available.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Standby](https://img.shields.io/badge/Standby-475569?style=flat-square) Gaia enters standby when the screen turns off.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Standby](https://img.shields.io/badge/Standby-475569?style=flat-square) The hardware buttons no longer wake the idle Pixel every second.
+- ![Note](https://img.shields.io/badge/Note-52677D?style=flat-square) ![Battery life](https://img.shields.io/badge/Battery%20life-475569?style=flat-square) Battery life in airplane mode still needs measuring on the test Pixel (#35).
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) Gaia boots from RAM on ARM64 Gecko 161.0.
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) P26 was flashed and verified on slot A. The phone kept its data.
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) The call screen check failed.
+- ![Test](https://img.shields.io/badge/Test-52677D?style=flat-square) The camera still needs testing on the Pixel.
 
 ### ![Pixel 3a / Nokia 2720 Flip](https://img.shields.io/badge/Pixel%203a%20/%20Nokia%202720%20Flip-2563EB?style=flat-square)
 
-- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Pixel 3a and Nokia 2720 Flip now share the Tundra version (0.2.0). Each model keeps its own hardware adaptation version.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Pixel and Nokia share Tundra 0.2.0. Each model keeps its own hardware adaptation version.
 
 <a id="2.7-preview.25"></a>
 
@@ -76,14 +83,19 @@ Download the Android APK, Linux x86_64 desktop archive or Pixel 3a image. On Lin
 
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) Installation messages and buttons use the Gaia text scale.
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wallpaper](https://img.shields.io/badge/Wallpaper-475569?style=flat-square) Stock wallpapers keep their order when rebuilding Gaia.
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Languages](https://img.shields.io/badge/Languages-475569?style=flat-square) Keyboard language names include previously missing characters. The lock screen clock keeps its font in Greek.
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) The catalogue reopens after closing. Cancelling offline dismisses the confirmation. Returning to the catalogue keeps the selected language.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Languages](https://img.shields.io/badge/Languages-475569?style=flat-square) Keyboard language names show the missing characters.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Languages](https://img.shields.io/badge/Languages-475569?style=flat-square) In Greek, the lock screen clock keeps its font.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) The catalogue reopens after you close it.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) When offline, Cancel dismisses the confirmation.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Marketplace](https://img.shields.io/badge/Marketplace-475569?style=flat-square) The catalogue remembers your language when you return.
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Battery](https://img.shields.io/badge/Battery-475569?style=flat-square) The low-battery banner background fills its bounds without tiling.
 
 ### ![Desktop / Pixel 3a](https://img.shields.io/badge/Desktop%20%2F%20Pixel%203a-2563EB?style=flat-square)
 
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Home](https://img.shields.io/badge/Home-475569?style=flat-square) Edit and Delete clear the Home button.
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) Import several contacts from one vCard file. Structured names, grouped fields and phone types are preserved. Incomplete files are rejected before import.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) One vCard file can import several contacts.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) Import keeps structured names, grouped fields and phone number types.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Contacts](https://img.shields.io/badge/Contacts-475569?style=flat-square) Contacts rejects incomplete files before importing.
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Notifications](https://img.shields.io/badge/Notifications-475569?style=flat-square) Notifications keep a fallback icon when an app supplies an invalid icon or mixes scalable and numbered sizes.
 
 ### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
@@ -95,8 +107,11 @@ Download the Android APK, Linux x86_64 desktop archive or Pixel 3a image. On Lin
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Ringtones](https://img.shields.io/badge/Ringtones-475569?style=flat-square) Back returns to Sound settings.
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) The Settings switch turns the radio off and on again.
 - ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Phone](https://img.shields.io/badge/Phone-475569?style=flat-square) Dial `*#06#` to display the Pixel’s IMEI.
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Browser](https://img.shields.io/badge/Browser-475569?style=flat-square) Links open their destination and playback pauses when returning to the home screen.
-- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) The active network stays visible in crowded areas. Saved networks can reconnect using their profile, and the IP address remains available if link speed cannot be read.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Browser](https://img.shields.io/badge/Browser-475569?style=flat-square) Links open the requested page.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Browser](https://img.shields.io/badge/Browser-475569?style=flat-square) Returning to the home screen pauses playback.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) The active network stays visible even when many networks are nearby.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) The Pixel reconnects using the network’s saved settings.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) ![Wi-Fi](https://img.shields.io/badge/Wi-Fi-475569?style=flat-square) The IP address stays visible even when the link speed is unknown.
 
 <a id="2.7-preview.24"></a>
 
