@@ -4,6 +4,86 @@
 
 Les nouveautés, par date et par plateforme. Dans chaque groupe : Add, Change, Fix, Note, Test. Les entrées décrivent la situation à leur date ; une correction en développement nécessite une nouvelle version installée.
 
+<a id="2.7-preview.27"></a>
+
+## 13/12/2026 · 2.7-preview.27 · Image Pixel 3a publiée
+
+[Release](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.27)
+
+### ![Toutes les plateformes](https://img.shields.io/badge/Toutes%20les%20plateformes-2563EB?style=flat-square)
+
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Le clavier Gaia permet de passer des lettres aux emojis et de revenir à la saisie.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Clavier Gaia : les dispositions optionnelles peuvent être installées hors ligne. La touche de changement parcourt les claviers activés et la dernière disposition utilisée est mémorisée.
+- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) Le clavier classe les emojis de chaque catégorie dans l’ordre du clavier Android AOSP.
+- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) Courriel signe les nouveaux messages « Envoyé depuis Vulpes OS » par défaut.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Un appui long sur un raccourci du tiroir de notifications ouvre ses paramètres. Un appui court garde son action habituelle.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les boutons nouvel onglet et navigation privée restent en place à l’ouverture des applications récentes.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Galerie : écarter deux doigts agrandit la photo et les rapprocher la réduit, y compris pour les petites images reçues par MMS.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Messages : les photos des MMS envoyés et reçus s’ouvrent dans Galerie et peuvent être enregistrées. La présentation SMIL ne figure plus parmi les pièces jointes.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) SMS : les conversations et la rédaction s’ouvrent aussi lorsque l’index de contacts hérité est incomplet.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) L’accueil du navigateur affiche de nouveau les pages visitées. Un glissement sur son champ de recherche laisse le clavier fermé. (#135, #136)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les aperçus des applications récentes conservent leurs proportions et montrent les bords de la fenêtre. (#133)
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) À partir de 90 % d’ouverture du tiroir de notifications, la barre de navigation devient gris foncé et le bouton Accueil blanc. En repassant sous ce seuil, la barre retrouve sa couleur. En paysage, la grille de l’accueil adapte son nombre de colonnes à la largeur disponible.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Chaque application Gaia peut choisir la couleur de sa barre de navigation indépendamment de son en-tête. Le bouton Accueil adapte son contraste et garde un seul contour dans les sites épinglés.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le tiroir de notifications et la grille des applications s’arrêtent au bord supérieur pendant un glissement.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Dans Agenda, les menus de synchronisation et de rappels affichent leur titre au-dessus des choix. (#115)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le son de Cut the Rope se met en pause au retour à l’accueil ou au verrouillage et reprend en revenant au jeu. (#100)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La barre d’état reprend la couleur déclarée par l’application, y compris dans les Paramètres. (#76)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le menu du navigateur propose « Épingler la page » même lorsque le réglage est absent. Le dialogue utilise l’aperçu en cache et une carte sans couleur de thème reste affichable. Un site épinglé comme application affiche son favicon sur l’accueil et s’ouvre dans un nouvel onglet du navigateur Vulpes. Le menu reste accessible à l’ouverture et le bandeau de confirmation laisse la page visible. (#111)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le libellé Annuler du menu Alimentation est centré. (#110)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Dans la configuration du code de verrouillage, toucher les points cible directement le champ numérique. (#118)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le viseur photo et vidéo reprend après un passage dans une autre application, même lorsque la géolocalisation est indisponible. (#119)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La barre d’adresse conserve le mode privé à l’ouverture du résultat. Les visites privées restent hors de l’historique Gaia. (#121)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La liste des paramètres traduit la disponibilité du compte Firefox. Le panneau conserve la présentation Gaia. (#127)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La recherche sur l’accueil réserve la place du bouton Accueil lorsque le clavier Gaia est affiché sur un écran tactile. La barre Accueil prend un fond gris et son cercle devient blanc pendant la saisie. (#125)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les applications tierces affichent une barre Accueil noire avec un cercle blanc. (#130)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les cartes des applications récentes affichent leur icône. Les boutons Nouvel onglet et Navigation privée ont leur propre rangée au-dessus de la barre Accueil, qui reste fixe à l’ouverture d’un onglet. (#128, #129)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La Caméra et l’Horloge utilisent une barre Accueil noire avec un cercle blanc.
+
+### ![Tundra / Pixel 3a](https://img.shields.io/badge/Tundra%20%2F%20Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Un glissement rapide du rond vers le cadenas est pris en compte au relâchement.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le verrou suit la rotation du Pixel, y compris au réveil en paysage. Glisser le rond vers le cadenas déverrouille l’écran.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Le Pixel guide la capture d’une empreinte après la saisie de son nom (essai en RAM).
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La case de déverrouillage devient disponible dès la première empreinte enregistrée.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Avec le verrouillage par empreinte activé, glisser le cadenas ne suffit plus à ouvrir le Pixel.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) En mode empreinte, le verrou affiche l’icône des Paramètres dans le rond blanc à la place de la glissière.
+- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) L’activation de l’empreinte demande un code de secours à quatre chiffres. « Utiliser un code » ouvre le clavier du verrou. La glissière reste masquée pendant le zoom vers l’accueil.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Chaque empreinte peut être supprimée individuellement depuis Paramètres → Verrouillage.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le lecteur d’empreintes est prêt plus vite au verrouillage du Pixel.
+- ![Test](https://img.shields.io/badge/Test-8250DF?style=flat-square) Le Pixel 3a détecte les tags NFC.
+- ![Test](https://img.shields.io/badge/Test-8250DF?style=flat-square) Flash photo et lampe torche confirmés sur le Pixel 3a.
+- ![Test](https://img.shields.io/badge/Test-8250DF?style=flat-square) Le décodeur matériel Qualcomm lit le H.264 720p. L’application Vidéo utilise encore le décodage logiciel.
+- ![Fix](https://img.shields.io/badge/Fix-B91C1C?style=flat-square) MMS : maintien de la connexion LTE pendant les transferts, correction du profil Orange France du Pixel, des noms de pièces jointes et des notifications de téléchargement sans date d’expiration. Le modem peut transmettre les avis MMS à Tundra et les photos envoyées par Gaia sont référencées dans la présentation du message.
+- ![Fix](https://img.shields.io/badge/Fix-B91C1C?style=flat-square) Données mobiles : le Pixel peut établir sa connexion Internet quand le Wi-Fi est coupé.
+- ![Fix](https://img.shields.io/badge/Fix-B91C1C?style=flat-square) Le contrôle de démarrage laisse au modem le temps de répondre avant de confirmer le démarrage du Pixel.
+- ![Fix](https://img.shields.io/badge/Fix-B91C1C?style=flat-square) Le curseur suit la ligne de réponse dans Courriel. En essai RAM, le Pixel conserve son repère horaire entre deux démarrages.
+- ![Fix](https://img.shields.io/badge/Fix-B91C1C?style=flat-square) Le curseur reste visible dès le premier appui dans un champ lorsque le clavier Gaia s’ouvre.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La luminosité automatique accepte la première mesure du capteur dès le démarrage. Après le signalement de clignotements, la P27 a redémarré en RAM avec l’accueil visible. Le test sur le Pixel 3a confirme que le clignotement a disparu après ce redémarrage.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Sans carte SIM, le Pixel affiche le pictogramme Gaia et la mention « Appels d’urgence uniquement » sur l’écran verrouillé. Le mode avion garde son propre indicateur. (#137)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Sur le Pixel, les demandes de haute précision attendent une position satellite. Une estimation par adresse IP pouvait auparavant placer le téléphone dans une autre commune.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le GPS du Pixel peut joindre les serveurs d’assistance depuis Tundra.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La luminosité automatique utilise le capteur de lumière. Le tiroir affiche le raccourci Données mobiles et la consommation depuis le démarrage. (#132, #134)
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Sur Pixel 3a, la recherche OTA est quotidienne par défaut. Une notification par nouvelle version ouvre la rubrique Mises à jour des Paramètres. Les états et commandes d’origine réutilisent les traductions Gaia et le résultat apparaît dans la ligne prévue par les Paramètres. Canal expérimental : les Paramètres affichent la disponibilité, le téléchargement et les raisons de refus. Installation et retour arrière en qualification.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le Pixel dessine le point d’insertion à partir de la sélection de l’éditeur Gaia. Le curseur reste aligné quand le champ passe de vide à rempli. Vérifié dans SMS et dans la barre d’adresse du Pixel 3a. (#109)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) En mode avion, Téléphonie et données affiche les interrupteurs Gaia grisés. Ils redeviennent utilisables lorsque le modem confirme son état. (#126)
+
+### ![Desktop](https://img.shields.io/badge/Desktop-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Sur Desktop, le mode avion agit dans l’émulateur. Le panneau Téléphonie et données indique le mode avion ou l’absence de SIM. (#126)
+
+### ![Desktop / Pixel 3a](https://img.shields.io/badge/Desktop%20%2F%20Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-B91C1C?style=flat-square) Courriel retrouve la réception IMAP et l’envoi SMTP avec TLS. Lecture et réponse vérifiées sur Pixel 3a.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le test de position respecte l’autorisation déjà donnée dans Gaia et distingue une absence de position d’un refus.
+- ![Add](https://img.shields.io/badge/Add-52677D?style=flat-square) Localiser mon appareil : test de position à la demande dans les Paramètres, avec précision en mètres et indication si la localisation est désactivée.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le menu Compte Firefox affiche le compte connecté. Firefox Sync indique sa progression, son résultat et la date du dernier passage, avec la présentation des Paramètres Gaia.
+- ![Add](https://img.shields.io/badge/Add-52677D?style=flat-square) Les paramètres ouvrent la connexion au compte Mozilla et proposent la synchronisation du profil Gecko.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les liens qui demandent un nouvel onglet s’ouvrent dans le navigateur Vulpes. Les fenêtres demandées par les pages web restent dans Vulpes. (#97)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le navigateur demande les pages mobiles. Google et Google Images s’adaptent à la largeur de l’écran.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le chevron de la barre Accueil replie le clavier Gaia et conserve la saisie.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les captures PNG incluent les éléments visibles du navigateur et de la barre Accueil, à la densité de la fenêtre. (#124)
+
 <a id="2.7-preview.26"></a>
 
 ## 01/12/2026 · 2.7-preview.26

@@ -4,6 +4,86 @@
 
 Updates by date and platform. Within each group: Add, Change, Fix, Note, Test. Entries describe the state at their date; a fix in development requires an updated installed version.
 
+<a id="2.7-preview.27"></a>
+
+## 13/12/2026 · 2.7-preview.27 · Pixel 3a image published
+
+[Release](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.27)
+
+### ![All Platforms](https://img.shields.io/badge/All%20Platforms-2563EB?style=flat-square)
+
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) The Gaia keyboard can switch between letters and emoji.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Gaia keyboard: optional layouts can be installed offline. The switch key cycles through enabled keyboards and remembers the last typing layout.
+- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) Emoji within each category follow the Android AOSP keyboard order.
+- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) Email now signs new messages with “Sent from Vulpes OS” by default.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Press and hold a notification shade shortcut to open its settings. A short tap keeps its usual action.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The new tab and private browsing buttons stay in place when opening Recent Apps.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Gallery: spread two fingers to zoom in and pinch to zoom out, including on small MMS photos.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Messages: open and save photos from sent and received MMS in Gallery. The SMIL presentation is hidden from the attachment list.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Messages: open a conversation or compose a message even when the legacy contact index is incomplete.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The browser start page shows recently visited pages again. Swiping across its search field keeps the keyboard closed. (#135, #136)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Recent app previews preserve their aspect ratio and show the window edges. (#133)
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) When the notification shade reaches 90% open, the navigation bar turns dark gray and the Home button turns white. Below that threshold, the previous colors return. In landscape, the home screen adjusts its icon columns to the available width.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Gaia apps can style their navigation bar independently of the header. The Home button adjusts its contrast and keeps a single outline in pinned sites.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The notification shade and app grid stop at their upper edge when dragged.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Calendar’s sync and reminder menus show their title above the options. (#115)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Cut the Rope pauses its audio on Home or screen lock and resumes when you return to the game. (#100)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The status bar follows the app’s declared theme colour, including in Settings. (#76)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The browser offers page pinning when the setting is missing. The dialog uses the cached preview, and pinned cards handle missing theme colours. A site pinned as an app shows its favicon on the home screen and opens in a new Vulpes browser tab. The menu stays within reach when opening the site, and the confirmation banner leaves the page visible. (#111)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The Cancel label is centered in the power menu. (#110)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Tapping the passcode dots now targets the numeric field directly when setting up the screen lock. (#118)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Photo and video previews resume after switching apps, including when geolocation is unavailable. (#119)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The address bar preserves private mode when opening a result. Private visits stay out of Gaia history. (#121)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The Settings list shows Firefox Accounts availability in the selected language. The panel retains its Gaia layout. (#127)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Home search reserves space for the Home button when the Gaia keyboard opens on a touchscreen. The Home bar turns grey with a white ring while typing. (#125)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Third-party apps use a black Home bar with a white ring. (#130)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Recent Apps cards show their app icons. New Tab and Private Tab sit in their own row above the Home bar, which stays in place when opening a tab. (#128, #129)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Camera and Clock use a black Home bar with a white ring.
+
+### ![Tundra / Pixel 3a](https://img.shields.io/badge/Tundra%20%2F%20Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) A quick swipe from the handle to the padlock now registers when you lift your finger.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The lock screen follows the Pixel’s orientation, including when waking in landscape. Swipe the handle to the padlock to unlock.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Pixel guides you through fingerprint capture after you name the finger (RAM trial).
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The fingerprint unlock switch becomes available after the first fingerprint is saved.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) With fingerprint lock enabled, swiping the padlock alone no longer opens the Pixel.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) With fingerprint unlock enabled, the Settings fingerprint icon appears inside the white circle in place of the slider.
+- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) Enabling fingerprint unlock requires a four-digit backup passcode. “Use passcode” opens the lock screen keypad. The slider stays hidden during the transition to Home.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Each fingerprint can be removed individually in Settings → Screen lock.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The fingerprint reader becomes ready sooner when the Pixel locks.
+- ![Test](https://img.shields.io/badge/Test-8250DF?style=flat-square) The Pixel 3a detects NFC tags.
+- ![Test](https://img.shields.io/badge/Test-8250DF?style=flat-square) Camera flash and flashlight confirmed on the Pixel 3a.
+- ![Test](https://img.shields.io/badge/Test-8250DF?style=flat-square) The Qualcomm hardware decoder handles 720p H.264. The Video app still uses software decoding.
+- ![Fix](https://img.shields.io/badge/Fix-B91C1C?style=flat-square) MMS: kept LTE connected during transfers and fixed the legacy Orange France profile on Pixel, attachment filenames and download notifications without an expiry date. The modem can pass incoming MMS notifications to Tundra, and Gaia identifies the photo presentation in outgoing messages.
+- ![Fix](https://img.shields.io/badge/Fix-B91C1C?style=flat-square) Mobile data: the Pixel can connect to the internet with Wi-Fi off.
+- ![Fix](https://img.shields.io/badge/Fix-B91C1C?style=flat-square) The Pixel boot check waits for the modem to respond before confirming startup.
+- ![Fix](https://img.shields.io/badge/Fix-B91C1C?style=flat-square) The caret follows the reply line in Email. Pixel RAM trials retain their clock checkpoint between boots.
+- ![Fix](https://img.shields.io/badge/Fix-B91C1C?style=flat-square) The text caret stays visible from the first tap when the Gaia keyboard opens.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Automatic brightness now handles the first light sensor reading at startup. After a report of screen flicker, Preview 27 booted into RAM with the home screen visible. Testing on the Pixel 3a confirmed that the screen stopped flickering after this restart.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) With no SIM inserted, the Pixel shows the Gaia status icon and an emergency-calls-only message on the lock screen. Airplane mode keeps its own indicator. (#137)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) On Pixel, high-accuracy requests wait for a satellite fix. An IP estimate could previously place the phone in the wrong town.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Pixel GPS can reach its assistance servers from Tundra.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Automatic brightness uses the light sensor. The notification shade shows mobile data controls and usage since startup. (#132, #134)
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Pixel 3a checks for updates daily by default. A notification for each new version opens Software Updates in Settings. Original update labels use Gaia translations, and the result appears in the standard Settings status row. On the experimental channel, Settings shows update availability, download status and reasons an update cannot proceed. Installation and rollback are under test.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) On Pixel, Gaia uses the editor selection to draw the insertion caret. The caret stays aligned when typing into an empty field. Verified in Messages and the address bar on Pixel 3a. (#109)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) In airplane mode, Cellular & Data shows disabled Gaia switches. They become available again when the modem confirms its state. (#126)
+
+### ![Desktop](https://img.shields.io/badge/Desktop-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) On Desktop, airplane mode applies inside the emulator. Cellular & Data shows airplane mode or the absence of a SIM. (#126)
+
+### ![Desktop / Pixel 3a](https://img.shields.io/badge/Desktop%20%2F%20Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-B91C1C?style=flat-square) Email can receive IMAP mail and send SMTP mail over TLS again. Reading and replying were verified on Pixel 3a.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The location test honours the permission granted in Gaia and distinguishes a missing fix from a denial.
+- ![Add](https://img.shields.io/badge/Add-52677D?style=flat-square) Find My Device: on-demand local position check in Settings, including accuracy in metres and feedback when location is disabled.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Firefox Account shows the signed-in account. Firefox Sync reports progress, the result and the last sync time using Gaia Settings text styles.
+- ![Add](https://img.shields.io/badge/Add-52677D?style=flat-square) Settings opens Mozilla account sign-in and offers sync for the Gecko profile.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Links requesting a new tab open in Vulpes Browser. Scripted web pop-ups stay inside Vulpes. (#97)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The browser requests mobile pages. Google and Google Images fit the screen width.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The Home bar chevron hides the Gaia keyboard and keeps the text being edited.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) PNG screenshots include the visible browser and Home bar at the window’s pixel density. (#124)
+
 <a id="2.7-preview.26"></a>
 
 ## 01/12/2026 · 2.7-preview.26
