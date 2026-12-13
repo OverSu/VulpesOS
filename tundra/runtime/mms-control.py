@@ -59,7 +59,7 @@ def validate_send(value):
     total = 0
     for part in parts:
         if not isinstance(part,dict): raise ValueError('INVALID_MMS')
-        if not isinstance(part.get('id'),str) or not re.fullmatch(r'[\w .@+-]{1,100}',part['id']): raise ValueError('INVALID_MMS')
+        if not isinstance(part.get('id'),str) or not re.fullmatch(r'[\w .@+#()%&?-]{1,100}',part['id']): raise ValueError('INVALID_MMS')
         if not isinstance(part.get('type'),str) or not re.fullmatch(r'[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+',part['type']): raise ValueError('INVALID_MMS')
         try: total += len(base64.b64decode(part['data'],validate=True))
         except (ValueError,TypeError,KeyError): raise ValueError('INVALID_MMS')
@@ -97,6 +97,28 @@ def request(value):
     raise ValueError('NOT_SUPPORTED')
 
 
+def is_legacy_orange_profile(props):
+    return (props.get('AccessPointName') == 'orange-acte'
+            and props.get('MessageCenter') == 'http://mms.orange.fr'
+            and props.get('MessageProxy') == '192.168.10.200:8080'
+            and props.get('Name') == 'Orange MMS'
+            and props.get('Username') == 'orange' and props.get('Password') == 'orange'
+            and props.get('AuthenticationMethod') in ('any', 'pap')
+            and props.get('Protocol') == 'ip')
+
+
+def orange_profile_changes(props, imsi):
+    if not imsi.startswith('20801'):
+        return {}
+    if is_legacy_orange_profile(props):
+        return {'AuthenticationMethod':'pap', 'AccessPointName':'orange.acte'}
+    if not props.get('MessageCenter') and props.get('AccessPointName') in ('','mms','orange.acte'):
+        return {'AccessPointName':'orange.acte','Username':'orange','Password':'orange',
+                'AuthenticationMethod':'pap','Protocol':'ip','MessageProxy':'192.168.10.200:8080',
+                'MessageCenter':'http://mms.orange.fr'}
+    return {}
+
+
 @contextlib.contextmanager
 def bearer():
     import dbus
@@ -109,26 +131,27 @@ def bearer():
         contexts=[(str(p),v) for p,v in conn.GetContexts() if str(v.get('Type'))=='mms']
         if not contexts: raise ValueError('MMS_APN_MISSING')
         path,props=contexts[0]
-        # Only provision an incomplete default context, never replace user APNs.
-        if not props.get('MessageCenter'):
-            sim=dbus.Interface(bus.get_object('org.ofono',MODEM),'org.ofono.SimManager').GetProperties()
-            imsi=str(sim.get('SubscriberIdentity',''))
-            if imsi.startswith('20801') and str(props.get('AccessPointName')) in ('','mms'):
-                cfg={'AccessPointName':'orange.acte','Username':'orange','Password':'orange',
-                     'AuthenticationMethod':'pap','Protocol':'ip','MessageCenter':'http://mms.orange.fr',
-                     'MessageProxy':'192.168.10.200:8080'}
-                ctx=dbus.Interface(bus.get_object('org.ofono',path),'org.ofono.ConnectionContext')
-                for key,val in cfg.items():ctx.SetProperty(key,dbus.String(val,variant_level=1))
-                props=ctx.GetProperties()
-            else: raise ValueError('MMS_APN_MISSING')
         ctx=dbus.Interface(bus.get_object('org.ofono',path),'org.ofono.ConnectionContext')
+        legacy = is_legacy_orange_profile(props)
+        if legacy or not props.get('MessageCenter'):
+            sim=dbus.Interface(bus.get_object('org.ofono',MODEM),'org.ofono.SimManager').GetProperties()
+            changes = orange_profile_changes(props, str(sim.get('SubscriberIdentity','')))
+            if changes and not props.get('Active'):
+                for key,val in changes.items():
+                    ctx.SetProperty(key,dbus.String(val,variant_level=1))
+                props=ctx.GetProperties()
+            if not props.get('MessageCenter'):
+                raise ValueError('MMS_APN_MISSING')
         activated=False;manager=None;previous=None;cleanup=[]
         try:
             try:
                 manager=dbus.Interface(bus.get_object('org.ofono','/'),'org.nemomobile.ofono.ModemManager')
-                previous=manager.GetMmsSim()
-                sim=dbus.Interface(bus.get_object('org.ofono',MODEM),'org.ofono.SimManager').GetProperties()
-                manager.SetMmsSim(sim['SubscriberIdentity'])
+                # Selecting the active data modem again can detach LTE while
+                # oFono is bringing up the separate MMS context on Sargo.
+                if manager.GetDefaultDataModem() != MODEM and manager.GetMmsModem() != MODEM:
+                    previous=manager.GetMmsSim()
+                    sim=dbus.Interface(bus.get_object('org.ofono',MODEM),'org.ofono.SimManager').GetProperties()
+                    manager.SetMmsSim(sim['SubscriberIdentity'])
             except dbus.DBusException:manager=None
             if not props.get('Active'):
                 try:ctx.SetProperty('Active',dbus.Boolean(True,variant_level=1),timeout=45)
@@ -284,7 +307,9 @@ def agent():
         def ReceiveNotification(self,data,info,sender=None):
             if sender!=bus.get_name_owner('org.ofono'):raise dbus.DBusException('Denied')
             try:notification=codec('notification',data=base64.b64encode(bytes(data)).decode())
-            except Exception:return
+            except Exception as error:
+                print('MMS push decode failed:', type(error).__name__, file=sys.stderr, flush=True)
+                return
             identity=hashlib.sha256((notification['transaction']+'\n'+notification['url']).encode()).hexdigest()
             with LOCK:
                 rows=records()
@@ -293,7 +318,8 @@ def agent():
         @dbus.service.method('org.ofono.PushNotificationAgent',in_signature='',out_signature='',sender_keyword='sender')
         def Release(self,sender=None):
             if sender==bus.get_name_owner('org.ofono'):GLib.timeout_add_seconds(3,register)
-    push=Push(bus,path)
+    name=dbus.service.BusName("org.vulpes.MmsPush", bus=bus, do_not_queue=True)
+    push=Push(name,path)
     def register():
         try:dbus.Interface(bus.get_object('org.ofono',MODEM),'org.ofono.PushNotification').RegisterAgent(dbus.ObjectPath(path));return False
         except dbus.DBusException:return True

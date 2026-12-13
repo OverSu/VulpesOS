@@ -15,15 +15,35 @@ export function mmsPayload(message) {
   return {recipients:message.receivers,subject:message.subject || '',parts};
 }
 function utf8Base64(text) {const bytes=new TextEncoder().encode(text);let s='';for(const byte of bytes)s+=String.fromCharCode(byte);return btoa(s);}
+function mimeType(type) {
+  return String(type || '').split(';', 1)[0].trim().toLowerCase();
+}
+function isPresentation(type) {
+  return ['application/smil', 'application/smil+xml'].includes(mimeType(type));
+}
+function decodeText(data) {
+  return new TextDecoder().decode(Uint8Array.from(atob(data), c => c.charCodeAt(0)));
+}
+
+// Older inboxes stored parameterized SMIL parts as downloadable files.
+export function restoreMmsPresentation(message) {
+  const part = message.attachments?.find(a => isPresentation(a.content?.type) && a.content?.__vulpesBlobV1);
+  if (!part) return false;
+  message.smil ||= decodeText(part.content.base64);
+  message.attachments = message.attachments.filter(a => a !== part);
+  return true;
+}
+
 export function receivedMms(row) {
   let smil='',body='';const attachments=[];
   for(const part of row.parts || []) {
-    if(['application/smil','text/plain'].includes(part.type)) {
-      const text=new TextDecoder().decode(Uint8Array.from(atob(part.data),c=>c.charCodeAt(0)));
-      if(part.type==='application/smil') {smil=text;continue;}
+    const type=mimeType(part.type);
+    if(isPresentation(type) || type === 'text/plain') {
+      const text=decodeText(part.data);
+      if(isPresentation(type)) {smil=text;continue;}
       body+=text;
     }
-    attachments.push({id:part.id,location:part.id,content:{__vulpesBlobV1:true,type:part.type,base64:part.data}});
+    attachments.push({id:part.id,location:part.id,content:{__vulpesBlobV1:true,type,base64:part.data}});
   }
   return {...row,body,smil,attachments,timestamp:row.timestamp || Date.now()};
 }

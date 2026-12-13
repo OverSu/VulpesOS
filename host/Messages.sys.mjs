@@ -1,3 +1,4 @@
+import {restoreMmsPresentation} from '../services/mms.mjs';
 // Desktop message store. Radio operations fail explicitly; no synthetic SMS.
 export class Messages {
   constructor(storage, radio = null, notify = () => {}, radioStatus = null, mms = null) {
@@ -58,6 +59,7 @@ export class Messages {
     const migratedThreads=new Map();
     let migrated=false;
     for(const message of records) {
+      if(message.type==='mms' && restoreMmsPresentation(message)) migrated=true;
       if(!Number.isSafeInteger(message.id)) {message.id=nextId++;migrated=true;}
       if(!Number.isSafeInteger(message.threadId)) {
         const old=message.threadId;

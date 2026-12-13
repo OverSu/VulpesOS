@@ -15,8 +15,8 @@ SOURCE_OVERRIDES = {
                "js/app_usage_metrics.js", "js/battery_overlay.js", "js/wifi_icon.js"],
     "camera": ["js/views/setting-options.js", "js/views/setting.js"],
     "communications": ["dialer/js/telephony_helper.js", "dialer/js/mmi.js"],
-    "settings": ["js/modules/storage_helper.js", "js/modules/wifi_context.js", "js/startup.js"],
-    "keyboard": ["js/settings/layout_dictionary_downloader.js"] + [
+    "settings": ["js/activity_handler.js", "js/modules/storage_helper.js", "js/modules/wifi_context.js", "js/startup.js"],
+    "keyboard": ["js/layouts/emoji.js", "js/settings/layout_dictionary_downloader.js", "js/settings/layout_item_list.js"] + [
         str(path.relative_to(ROOT / "gaia/apps/keyboard"))
         for path in sorted((ROOT / "gaia/apps/keyboard/js/imes/latin/dictionaries").glob("*.dict"))
     ],

@@ -6,7 +6,7 @@ define([
     var scope = logic.scope('SmtpProber');
     exports.probeAccount = function (credentials, connInfo) {
         logic(scope, 'connecting', {
-            _credentials: credentials,
+
             connInfo: connInfo
         });
         var conn;

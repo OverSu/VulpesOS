@@ -11,7 +11,7 @@ define([
                 if (typeof _secretDebug !== 'undefined' && _secretDebug.fastSync) {
                     extraOptions = extraOptions.concat(_secretDebug.fastSync);
                 }
-                var hasOption = Array.slice(checkIntervalNode.options, 0).some(function (option) {
+                var hasOption = Array.prototype.slice.call(checkIntervalNode.options, 0).some(function (option) {
                     return syncIntervalString === option.value;
                 });
                 if (!hasOption && extraOptions.indexOf(currentInterval) === -1) {

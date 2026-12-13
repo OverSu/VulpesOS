@@ -612,8 +612,9 @@
       }
 
       const input = this.input.value;
+      const isPrivateBrowser = Service.query('AppWindowManager.getActiveWindow').isPrivateBrowser();
       this.loadSearchApp().then(() => {
-        this._port.postMessage({action: 'submit', input: input});
+        this._port.postMessage({action: 'submit', input, isPrivateBrowser});
       }).catch(error => {
         delete this.pendingInitConnection;
         console.error('Search connection failed', error);

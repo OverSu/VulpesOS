@@ -125,8 +125,9 @@
   };
 
   PinPageSystemDialog.prototype.save = function(evt) {
-    var action = evt.target.dataset.action;
-    var activeApp = Service.query('getTopMostWindow');
+    var action = evt.currentTarget.dataset.action;
+    var activeApp = this.currentApp;
+    if (!activeApp) { return; }
     switch (action) {
       case 'pin-page':
         activeApp.appChrome.pinPage();

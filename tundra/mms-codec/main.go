@@ -48,10 +48,15 @@ func run(r Request) (any, error) {
 			if total > limit || len(p.ID) > 100 || len(p.Type) > 100 {
 				return nil, errors.New("MMS_TOO_LARGE")
 			}
-			parts = append(parts, &mms.Attachment{ContentId: p.ID, ContentLocation: p.ID, Name: p.ID, MediaType: p.Type, Data: p.Data})
+			parts = append(parts, &mms.Attachment{ContentId: "<" + p.ID + ">", ContentLocation: p.ID, Name: p.ID, MediaType: p.Type, Data: p.Data})
 		}
 		message := mms.NewMSendReq(r.Recipients, parts, false)
 		message.Subject = r.Subject
+		if len(message.Attachments) > 0 && message.Attachments[0].MediaType == "application/smil" {
+			message.ContentTypeStart = message.Attachments[0].ContentId
+		} else {
+			message.ContentType = "application/vnd.wap.multipart.mixed"
+		}
 		var b bytes.Buffer
 		if err := mms.NewEncoder(&b).Encode(message); err != nil {
 			return nil, err
@@ -87,7 +92,7 @@ func run(r Request) (any, error) {
 		if message.Type != mms.TYPE_NOTIFICATION_IND {
 			return nil, errors.New("MMS_INVALID_PUSH")
 		}
-		return map[string]any{"transaction": message.TransactionId, "url": message.ContentLocation, "sender": strings.Split(message.From, "/TYPE=")[0], "subject": message.Subject, "expires": message.Expiry.Unix(), "size": message.Size}, nil
+		return map[string]any{"transaction": message.TransactionId, "url": message.ContentLocation, "sender": strings.Split(message.From, "/TYPE=")[0], "subject": message.Subject, "expires": message.Expire().Unix(), "size": message.Size}, nil
 	case "retrieve":
 		message := mms.NewMRetrieveConf("")
 		if err := mms.NewDecoder(r.Data).Decode(message); err != nil {

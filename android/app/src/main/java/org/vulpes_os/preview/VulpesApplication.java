@@ -19,7 +19,11 @@ public final class VulpesApplication extends Application {
   AndroidNotifications notifications;
   boolean pendingScreenLock;
   boolean homeVisible;
-  boolean trayOverHome;
+  boolean trayOpen;
+  boolean gaiaKeyboardVisible;
+  int navigationBackground = android.graphics.Color.BLACK;
+  int navigationRing = android.graphics.Color.WHITE;
+  boolean navigationHidden, darkSurface, recents;
   boolean homeAtBottom;
   boolean trackingProtection = true;
 
@@ -133,7 +137,14 @@ public final class VulpesApplication extends Application {
                 }
                 if (json.optString("type").equals("navigation")) {
                   homeVisible = json.optBoolean("home");
-                  trayOverHome = json.optBoolean("trayOverHome");
+                  String background = json.optString("background", "#000000");
+                  navigationBackground = background.equals("transparent") ? android.graphics.Color.TRANSPARENT : android.graphics.Color.parseColor(background);
+                  navigationRing = android.graphics.Color.parseColor(json.optString("ring", "#ffffff"));
+                  navigationHidden = json.optBoolean("hidden");
+                  darkSurface = json.optBoolean("dark");
+                  recents = json.optBoolean("recents");
+                  gaiaKeyboardVisible = json.optBoolean("keyboardVisible");
+                  trayOpen = json.optBoolean("trayOpen");
                   if (activity != null) activity.setHomeSurface(homeVisible);
                   return GeckoResult.fromValue(null);
                 }
@@ -149,7 +160,7 @@ public final class VulpesApplication extends Application {
                     }
                   });
                 if (json.optString("type").equals("open") && activity != null) activity.openBrowser(
-                  json.optString("url")
+                  json.optString("url"), json.optBoolean("isPrivate")
                 );
               }
               return GeckoResult.fromValue(null);
@@ -167,6 +178,15 @@ public final class VulpesApplication extends Application {
       port.postMessage(new JSONObject().put("type", "browser-closed"));
     } catch (Exception e) {
       Log.w("Vulpes", "Browser close notification", e);
+    }
+  }
+
+  void hideGaiaKeyboard() {
+    if (port == null) return;
+    try {
+      port.postMessage(new JSONObject().put("type", "hide-keyboard"));
+    } catch (Exception e) {
+      Log.w("Vulpes", "Hide keyboard", e);
     }
   }
 

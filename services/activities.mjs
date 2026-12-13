@@ -1,5 +1,10 @@
+function opensGallery(source) {
+  return source?.name === 'open' && typeof source.data?.type === 'string' &&
+    source.data.type.startsWith('image/') && !!source.data.blob;
+}
+
 export function isGaiaActivity(source) {
-  return (source?.name === 'record' && source.data?.type === 'videos') || source?.name === 'pick' || source?.name === 'share' ||
+  return opensGallery(source) || (source?.name === 'record' && source.data?.type === 'videos') || source?.name === 'pick' || source?.name === 'share' ||
     (source?.name === 'moz_configure_window' && source.data?.target === 'device') ||
     (source?.name === 'configure' && source.data?.target === 'device') ||
     (source?.name === 'configure' && source.data?.target === 'ringtone') ||
@@ -26,7 +31,8 @@ export class Activities {
   route(source, caller, shareProvider) {
     const types = [].concat(source?.data?.type || []), name=source?.name;
     let id = name === 'share' && ['sms','email'].includes(shareProvider) ? shareProvider : undefined;
-    if (name === 'record' && types.includes('videos')) id='camera';
+    if (opensGallery(source)) id='gallery';
+    else if (name === 'record' && types.includes('videos')) id='camera';
     else if (name === 'pick') {
       if (types.some(t=>['ringtone','alerttone'].includes(t))) id='ringtones';
       else if (types.includes('wallpaper')) id='wallpaper';

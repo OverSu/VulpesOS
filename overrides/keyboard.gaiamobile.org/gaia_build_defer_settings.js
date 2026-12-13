@@ -943,12 +943,326 @@ return navigator.mozInputMethod.addInput(this.id,{launch_path:'/index.html#'+thi
 this._userCancelled=undefined;this.downloadLoadedSize=0;this.downloadTotalSize=0;openLock.unlock();this._changeState(this.STATE_INSTALLABLE);throw(e||new Error('LayoutItem: Installation failed/cancelled.'));}.bind(this));return p;};LayoutItem.prototype.cancelInstall=function(){if(this.state!==this.STATE_INSTALLING_CANCELLABLE){throw new Error('LayoutItem: '+'Can\'t cancel an install under this state.');}
 this._userCancelled=true;this._dictionary.removeForLayout(this);};LayoutItem.prototype.remove=function(){if(this.state!==this.STATE_INSTALLED){throw new Error('LayoutItem: '+'Can\'t remove a layout under this state.');}
 var openLock=this.list.closeLockManager.requestLock('stayAwake');var p=Promise.resolve().then(function(){this._changeState(this.STATE_REMOVING);return navigator.mozInputMethod.removeInput(this.id);}.bind(this)).then(function(){return this.list.setLayoutAsUninstalled(this.id).catch(function(e){console.error('LayoutItem: Ignoring set uninstall failure.',e);});}.bind(this)).then(function(){return this._dictionary.removeForLayout(this).catch(function(e){console.error('LayoutItem: Ignoring dictionary removal failure.',e);});}.bind(this)).then(openLock.unlock.bind(openLock)).then(this._changeState.bind(this,this.STATE_INSTALLABLE)).catch(function(e){this._triggerError();openLock.unlock();this._changeState(this.STATE_INSTALLED);throw(e||new Error('LayoutItem: Removing failed.'));}.bind(this));return p;};LayoutItem.prototype.updateInstallProgress=function(loaded,total){if(this.state!==this.STATE_INSTALLING_CANCELLABLE){console.warn('LayoutItem: Ignoring updateInstallProgress call in the wrong state.');return;}
-this.downloadLoadedSize=loaded;this.downloadTotalSize=total;if(typeof this.onprogress==='function'){return this.onprogress(loaded,total);}};LayoutItem.prototype._triggerError=function(){if(typeof this.onerror==='function'){this.onerror(new LayoutItemErrorInfo(this.state));}};LayoutItem.prototype._changeState=function(state){this.state=state;if(typeof this.onstatechange==='function'){return this.onstatechange();}};exports.LayoutItemErrorInfo=LayoutItemErrorInfo;exports.LayoutItem=LayoutItem;}(window));;'use strict';(function(exports){var DownloadPreference=function(app){this.app=app;};DownloadPreference.prototype.STATE_PROMPT=0;DownloadPreference.prototype.STATE_ALLOW=1;DownloadPreference.prototype.STATE_DENY=2;DownloadPreference.prototype.PREF_DOWNLOAD_ON_DATA_CONNTECION='download.prompt-on-data-connection';DownloadPreference.prototype.start=function(){};DownloadPreference.prototype.stop=function(){};DownloadPreference.prototype.getCurrentState=function(){if(!this._isUsingDataConnection()){return Promise.resolve(this.STATE_ALLOW);}
-return this.app.preferencesStore.getItem(this.PREF_DOWNLOAD_ON_DATA_CONNTECION).then(function(val){switch(val){case undefined:return this.STATE_PROMPT;case true:return this.STATE_ALLOW;case false:return this.STATE_DENY;default:console.error('DownloadPreference: Unknown preference.',val);return this.STATE_PROMPT;}}.bind(this),function(e){e&&console.error(e);return this.STATE_PROMPT;}.bind(this));};DownloadPreference.prototype.setDataConnectionDownloadState=function(state){switch(state){case this.STATE_PROMPT:return this.app.preferencesStore.deleteItem(this.PREF_DOWNLOAD_ON_DATA_CONNTECION);case this.STATE_ALLOW:return this.app.preferencesStore.setItem(this.PREF_DOWNLOAD_ON_DATA_CONNTECION,true);case this.STATE_DENY:return this.app.preferencesStore.setItem(this.PREF_DOWNLOAD_ON_DATA_CONNTECION,false);default:throw new Error('DownloadPreference: Unknown state.');}};DownloadPreference.prototype._isUsingDataConnection=function(){if(!navigator.mozMobileConnections){console.warn('DownloadPreference: mozMobileConnections is not available. '+'Assuming no data charges.');return false;}
-var mobileDataConnected=Array.prototype.some.call(navigator.mozMobileConnections,function(conn){return(conn.data&&conn.data.connected);});return mobileDataConnected;};var LayoutEnabler=function(app){this.app=app;this.appManifestURL='';};LayoutEnabler.prototype.SETTING_ENABLE_LAYOUT_KEY='keyboard.enabled-layouts';LayoutEnabler.prototype.start=function(){this.appManifestURL=location.protocol+'//'+location.hostname+'/manifest.webapp';};LayoutEnabler.prototype.stop=function(){this.appManifestURL=null;};LayoutEnabler.prototype.enableLayout=function(id){return this.app.settingsPromiseManager.updateOne(this.SETTING_ENABLE_LAYOUT_KEY,function(obj){if(!obj[this.appManifestURL]){obj[this.appManifestURL]={};}
-obj[this.appManifestURL][id]=true;return obj;}.bind(this));};LayoutEnabler.prototype.disableLayout=function(id){return this.app.settingsPromiseManager.updateOne(this.SETTING_ENABLE_LAYOUT_KEY,function(obj){if(!obj[this.appManifestURL]){obj[this.appManifestURL]={};}
-delete obj[this.appManifestURL][id];return obj;}.bind(this));};var LayoutItemList=function(app){this.app=app;this.closeLockManager=app.closeLockManager;this.dictionaryList=null;this.downloadPreference=null;this.layoutEnabler=null;this._layoutConfigQueue=null;this._installedLayoutListSet=null;this.layoutItems=null;};LayoutItemList.prototype.ENABLED_LAYOUT_KEY='layout.dynamic-installed';LayoutItemList.prototype.CONFIG_FILE_PATH='./js/settings/layouts.json';LayoutItemList.prototype.onready=null;LayoutItemList.prototype.start=function(){this.dictionaryList=new LayoutDictionaryList(this);this.dictionaryList.start();this.downloadPreference=new DownloadPreference(this.app);this.downloadPreference.start();this.layoutEnabler=new LayoutEnabler(this.app);this.layoutEnabler.start();this.layoutItems=new Map();var p=this._getConfig().then(this._createLayoutItemsFromLayouts.bind(this)).then(function(){if(typeof this.onready==='function'){this.onready();}}.bind(this));this._layoutConfigQueue=p.catch(function(e){e&&console.error(e);});return p;};LayoutItemList.prototype.stop=function(){this.layoutItems.forEach(function(layoutItem){layoutItem.stop();});this.dictionaryList.stop();this.dictionaryList=null;this.downloadPreference.stop();this.downloadPreference=null;this.layoutEnabler.stop();this.layoutEnabler=null;this._layoutConfigQueue=null;this._installedLayoutListSet=null;};LayoutItemList.prototype.setLayoutAsInstalled=function(layoutId){var p=this._layoutConfigQueue.then(function(){this._installedLayoutListSet.add(layoutId);return this.app.preferencesStore.setItem(this.ENABLED_LAYOUT_KEY,Array.from(this._installedLayoutListSet));}.bind(this)).catch(function(e){this._installedLayoutListSet.delete(layoutId);throw e;});this._layoutConfigQueue=p.catch(function(e){e&&console.error(e);});return p;};LayoutItemList.prototype.setLayoutAsUninstalled=function(layoutId){var p=this._layoutConfigQueue.then(function(){this._installedLayoutListSet.delete(layoutId);return this.app.preferencesStore.setItem(this.ENABLED_LAYOUT_KEY,Array.from(this._installedLayoutListSet));}.bind(this)).catch(function(e){this._installedLayoutListSet.add(layoutId);throw e;});this._layoutConfigQueue=p.catch(function(e){e&&console.error(e);});return p;};LayoutItemList.prototype._getConfig=function(){var xhrPromise=new Promise(function(resolve,reject){var xhr=new XMLHttpRequest();xhr.open('GET',this.CONFIG_FILE_PATH);xhr.responseType='json';xhr.onload=function(){if(xhr.response){resolve(xhr.response);}else{reject();}};xhr.onerror=function(){reject();};xhr.send();}.bind(this));var installedLayoutsPromise=this.app.preferencesStore.getItem(this.ENABLED_LAYOUT_KEY);var p=Promise.all([xhrPromise,installedLayoutsPromise]).then(function(values){var layouts=values[0];var installedLayoutListSet=this._installedLayoutListSet=new Set(values[1]||[]);layouts.forEach(function(layout){layout.installed=layout.preloaded||installedLayoutListSet.has(layout.id);});return layouts;}.bind(this));return p;};LayoutItemList.prototype._createLayoutItemsFromLayouts=function(layouts){var needDownload=layouts.some(function(layout){return(layout.preloaded===false);});if(!needDownload){return;}
-this.dictionaryList.createDictionariesFromLayouts(layouts);layouts.forEach(function(layout){var layoutItem=new LayoutItem(this,layout);layoutItem.start();this.layoutItems.set(layout.id,layoutItem);},this);};exports.LayoutItemList=LayoutItemList;exports.DownloadPreference=DownloadPreference;exports.LayoutEnabler=LayoutEnabler;}(window));;'use strict';(function(exports){var LayoutItemView=function(list,layoutItem){BaseView.apply(this);this._statusEl=null;this._progressEl=null;if(typeof layoutItem!=='object'){throw new Error('LayoutItemView: '+'LayoutItemView does not create a LayoutItem for itself, '+'please pass an approate instance as the model.');}
+this.downloadLoadedSize=loaded;this.downloadTotalSize=total;if(typeof this.onprogress==='function'){return this.onprogress(loaded,total);}};LayoutItem.prototype._triggerError=function(){if(typeof this.onerror==='function'){this.onerror(new LayoutItemErrorInfo(this.state));}};LayoutItem.prototype._changeState=function(state){this.state=state;if(typeof this.onstatechange==='function'){return this.onstatechange();}};exports.LayoutItemErrorInfo=LayoutItemErrorInfo;exports.LayoutItem=LayoutItem;}(window));;'use strict';'use strict';
+
+/* global LayoutDictionaryList, LayoutItem */
+
+(function(exports) {
+
+var DownloadPreference = function(app) {
+  this.app = app;
+};
+
+DownloadPreference.prototype.STATE_PROMPT = 0;
+DownloadPreference.prototype.STATE_ALLOW = 1;
+DownloadPreference.prototype.STATE_DENY = 2;
+
+DownloadPreference.prototype.PREF_DOWNLOAD_ON_DATA_CONNTECION =
+  'download.prompt-on-data-connection';
+
+DownloadPreference.prototype.start = function() {
+  // noop
+};
+
+DownloadPreference.prototype.stop = function() {
+  // noop
+};
+
+DownloadPreference.prototype.getCurrentState = function() {
+  if (!this._isUsingDataConnection()) {
+    return Promise.resolve(this.STATE_ALLOW);
+  }
+
+  return this.app.preferencesStore
+    .getItem(this.PREF_DOWNLOAD_ON_DATA_CONNTECION)
+    .then(function(val) {
+      switch (val) {
+        case undefined:
+          return this.STATE_PROMPT;
+
+        case true:
+          return this.STATE_ALLOW;
+
+        case false:
+          return this.STATE_DENY;
+
+        default:
+          console.error('DownloadPreference: Unknown preference.', val);
+          return this.STATE_PROMPT;
+      }
+    }.bind(this), function(e) {
+      e && console.error(e);
+
+      return this.STATE_PROMPT;
+    }.bind(this));
+};
+
+DownloadPreference.prototype.setDataConnectionDownloadState = function(state) {
+  switch (state) {
+    case this.STATE_PROMPT:
+      return this.app.preferencesStore
+        .deleteItem(this.PREF_DOWNLOAD_ON_DATA_CONNTECION);
+    case this.STATE_ALLOW:
+      return this.app.preferencesStore
+        .setItem(this.PREF_DOWNLOAD_ON_DATA_CONNTECION, true);
+    case this.STATE_DENY:
+      return this.app.preferencesStore
+        .setItem(this.PREF_DOWNLOAD_ON_DATA_CONNTECION, false);
+    default:
+      throw new Error('DownloadPreference: Unknown state.');
+  }
+};
+
+DownloadPreference.prototype._isUsingDataConnection = function() {
+  if (!navigator.mozMobileConnections) {
+    console.warn('DownloadPreference: mozMobileConnections is not available. ' +
+      'Assuming no data charges.');
+
+    return false;
+  }
+
+  // The assumption here is that if any data connection is in connected state,
+  // the connection will be the default route and we will be consuming data.
+  var mobileDataConnected =
+    Array.prototype.some.call(navigator.mozMobileConnections, function(conn) {
+      return (conn.data && conn.data.connected);
+    });
+
+  return mobileDataConnected;
+};
+
+// This reimplements a subset of KeyboardHelper so that we don't need to
+// import it.
+// It enables or disables the layout with given id.
+//
+// Eventually we should provide this to app with a DOM API instead of writing
+// to mozSettings directly.
+var LayoutEnabler = function(app) {
+  this.app = app;
+  this.appManifestURL = '';
+};
+
+LayoutEnabler.prototype.SETTING_ENABLE_LAYOUT_KEY =
+  'keyboard.enabled-layouts';
+
+LayoutEnabler.prototype.start = function() {
+  this.appManifestURL =
+    location.origin + '/manifest.webapp';
+};
+
+LayoutEnabler.prototype.stop = function() {
+  this.appManifestURL = null;
+};
+
+LayoutEnabler.prototype.enableLayout = function(id) {
+  return this.app.settingsPromiseManager
+    .updateOne(this.SETTING_ENABLE_LAYOUT_KEY, function(obj) {
+      obj = obj || {};
+      if (!obj[this.appManifestURL]) {
+        var current = navigator.language.startsWith('fr') ? 'fr' : 'en';
+        obj[this.appManifestURL] = Object.assign({},
+          obj['app://keyboard.gaiamobile.org/manifest.webapp'], { [current]: true });
+      }
+
+      obj[this.appManifestURL][id] = true;
+
+      return obj;
+    }.bind(this));
+};
+
+LayoutEnabler.prototype.disableLayout = function(id) {
+  return this.app.settingsPromiseManager
+    .updateOne(this.SETTING_ENABLE_LAYOUT_KEY, function(obj) {
+      if (!obj || !obj[this.appManifestURL]) return obj || {};
+
+      delete obj[this.appManifestURL][id];
+
+      return obj;
+    }.bind(this));
+};
+
+var LayoutItemList = function(app) {
+  this.app = app;
+
+  this.closeLockManager = app.closeLockManager;
+  this.dictionaryList = null;
+  this.downloadPreference = null;
+  this.layoutEnabler = null;
+  this._layoutConfigQueue = null;
+
+  // This set stores the ids of enabled layouts.
+  this._installedLayoutListSet = null;
+
+  this.layoutItems = null;
+};
+
+LayoutItemList.prototype.ENABLED_LAYOUT_KEY = 'layout.dynamic-installed';
+
+// JSON file lists included layouts, generated by build script.
+LayoutItemList.prototype.CONFIG_FILE_PATH = './js/settings/layouts.json';
+
+LayoutItemList.prototype.onready = null;
+
+LayoutItemList.prototype.start = function() {
+  this.dictionaryList = new LayoutDictionaryList(this);
+  this.dictionaryList.start();
+
+  this.downloadPreference = new DownloadPreference(this.app);
+  this.downloadPreference.start();
+
+  this.layoutEnabler = new LayoutEnabler(this.app);
+  this.layoutEnabler.start();
+
+  this.layoutItems = new Map();
+
+  var p = this._getConfig()
+    .then(this._createLayoutItemsFromLayouts.bind(this))
+    .then(function() {
+      if (typeof this.onready === 'function') {
+        this.onready();
+      }
+    }.bind(this));
+
+  this._layoutConfigQueue = p
+    .catch(function(e) {
+      e && console.error(e);
+    });
+
+  // Return this promise in the start() function so unit test could catch the
+  // errors. Note that we do not expect the promise to reject in production
+  // so it's ok if the user of the class don't handle it.
+  return p;
+};
+
+LayoutItemList.prototype.stop = function() {
+  this.layoutItems.forEach(function(layoutItem) {
+    layoutItem.stop();
+  });
+
+  this.dictionaryList.stop();
+  this.dictionaryList = null;
+
+  this.downloadPreference.stop();
+  this.downloadPreference = null;
+
+  this.layoutEnabler.stop();
+  this.layoutEnabler = null;
+
+  this._layoutConfigQueue = null;
+  this._installedLayoutListSet = null;
+};
+
+LayoutItemList.prototype.setLayoutAsInstalled = function(layoutId) {
+  var p = this._layoutConfigQueue
+    .then(function() {
+      this._installedLayoutListSet.add(layoutId);
+
+      return this.app.preferencesStore.setItem(
+        this.ENABLED_LAYOUT_KEY, Array.from(this._installedLayoutListSet));
+    }.bind(this))
+    .catch(function(e) {
+      this._installedLayoutListSet.delete(layoutId);
+
+      throw e;
+    });
+
+  this._layoutConfigQueue = p
+    .catch(function(e) {
+      e && console.error(e);
+    });
+
+  return p;
+};
+
+LayoutItemList.prototype.setLayoutAsUninstalled = function(layoutId) {
+  var p = this._layoutConfigQueue
+    .then(function() {
+      this._installedLayoutListSet.delete(layoutId);
+
+      return this.app.preferencesStore.setItem(
+        this.ENABLED_LAYOUT_KEY, Array.from(this._installedLayoutListSet));
+    }.bind(this))
+    .catch(function(e) {
+      this._installedLayoutListSet.add(layoutId);
+
+      throw e;
+    });
+
+  this._layoutConfigQueue = p
+    .catch(function(e) {
+      e && console.error(e);
+    });
+
+  return p;
+};
+
+LayoutItemList.prototype._getConfig = function() {
+  var xhrPromise = new Promise(function(resolve, reject) {
+    var xhr = new XMLHttpRequest();
+    xhr.open('GET', this.CONFIG_FILE_PATH);
+    xhr.responseType = 'json';
+    xhr.onload = function() {
+      if (xhr.response) {
+        resolve(xhr.response);
+      } else {
+        reject();
+      }
+    };
+    xhr.onerror = function() {
+      reject();
+    };
+    xhr.send();
+
+  }.bind(this));
+
+  var installedLayoutsPromise =
+    this.app.preferencesStore.getItem(this.ENABLED_LAYOUT_KEY);
+
+  var p = Promise.all([xhrPromise, installedLayoutsPromise])
+    .then(function(values) {
+      var layouts = values[0];
+      var installedLayoutListSet =
+        this._installedLayoutListSet = new Set(values[1] || []);
+
+      layouts.forEach(function(layout) {
+        layout.installed =
+          layout.preloaded || installedLayoutListSet.has(layout.id);
+      });
+
+      return layouts;
+    }.bind(this));
+
+  return p;
+};
+
+LayoutItemList.prototype._createLayoutItemsFromLayouts = function(layouts) {
+  var needDownload = layouts.some(function(layout) {
+    return (layout.preloaded === false);
+  });
+
+  // If all the layouts are preloaded,
+  // we don't really need to show the list and enable the feature.
+  if (!needDownload) {
+    return;
+  }
+
+  this.dictionaryList.createDictionariesFromLayouts(layouts);
+
+  layouts.forEach(function(layout) {
+    var layoutItem = new LayoutItem(this, layout);
+    layoutItem.start();
+
+    this.layoutItems.set(layout.id, layoutItem);
+  }, this);
+};
+
+exports.LayoutItemList = LayoutItemList;
+exports.DownloadPreference = DownloadPreference;
+exports.LayoutEnabler = LayoutEnabler;
+
+}(window));
+
+;'use strict';(function(exports){var LayoutItemView=function(list,layoutItem){BaseView.apply(this);this._statusEl=null;this._progressEl=null;if(typeof layoutItem!=='object'){throw new Error('LayoutItemView: '+'LayoutItemView does not create a LayoutItem for itself, '+'please pass an approate instance as the model.');}
 this.list=list;this._model=layoutItem;};LayoutItemView.prototype=Object.create(BaseView.prototype);LayoutItemView.prototype.oninlistchange=null;LayoutItemView.prototype.inList=undefined;LayoutItemView.prototype.IN_LIST_INSTALLED=0;LayoutItemView.prototype.IN_LIST_INSTALLABLE=1;LayoutItemView.prototype.TEMPLATE_ID='installable-keyboard-list-item';LayoutItemView.prototype.start=function(){this._model.onerror=this._showError.bind(this);this._model.onprogress=this._updateProgress.bind(this);this._model.onstatechange=this._updateUI.bind(this);this._model.oninstall=this._showEnableDialog.bind(this);var template=document.getElementById(this.TEMPLATE_ID);var el=this.container=document.importNode(template.content,true).firstElementChild;el.querySelector('.label').textContent=this._model.name;if(this._model.nameL10nId){el.querySelector('.label').dataset.l10nId=this._model.nameL10nId;}
 el.addEventListener('click',this);this._statusEl=el.querySelector('.status');this._progressEl=el.querySelector('.progress');this._updateUI();};LayoutItemView.prototype._updateProgress=function(){var loadedSizeData=this._getHumanFileSize(this._model.downloadLoadedSize);var totalSizeData=this._getHumanFileSize(this._model.downloadTotalSize);this._progressEl.value=this._model.downloadLoadedSize;this._progressEl.max=this._model.downloadTotalSize;this._statusEl.dataset.l10nArgs=JSON.stringify({loadedSize:loadedSizeData.size,loadedSizeUnit:loadedSizeData.localizedUnit,totalSize:totalSizeData.size,totalSizeUnit:totalSizeData.localizedUnit});};LayoutItemView.prototype._updateUI=function(){var fileSizeData;var loadedSizeData;var totalSizeData;var item=this._model;switch(item.state){case item.STATE_PRELOADED:this.container.dataset.enabledAction='none';this._statusEl.dataset.l10nId='preInstalledStatus';fileSizeData=this._getHumanFileSize(item.fileSize);this._statusEl.dataset.l10nArgs=JSON.stringify({size:fileSizeData.size,sizeUnit:fileSizeData.localizedUnit});this._progressEl.classList.add('hide');this._updateList(this.IN_LIST_INSTALLED);break;case item.STATE_INSTALLABLE:this.container.dataset.enabledAction='download';this._statusEl.dataset.l10nId='installableStatus';fileSizeData=this._getHumanFileSize(item.fileSize);this._statusEl.dataset.l10nArgs=JSON.stringify({size:fileSizeData.size,sizeUnit:fileSizeData.localizedUnit});this._progressEl.classList.add('hide');this._updateList(this.IN_LIST_INSTALLABLE);break;case item.STATE_INSTALLING_CANCELLABLE:this.container.dataset.enabledAction='cancel-download';this._statusEl.dataset.l10nId='downloadingStatus';loadedSizeData=this._getHumanFileSize(item.downloadLoadedSize);totalSizeData=this._getHumanFileSize(item.downloadTotalSize);this._statusEl.dataset.l10nArgs=JSON.stringify({loadedSize:loadedSizeData.size,loadedSizeUnit:loadedSizeData.localizedUnit,totalSize:totalSizeData.size,totalSizeUnit:totalSizeData.localizedUnit});this._progressEl.classList.remove('hide');this._progressEl.value=item.downloadLoadedSize;this._progressEl.max=item.downloadTotalSize;this._updateList(this.IN_LIST_INSTALLABLE);break;case item.STATE_INSTALLING:this.container.dataset.enabledAction='none';this._statusEl.dataset.l10nId='downloadingStatus';fileSizeData=this._getHumanFileSize(item.fileSize);this._statusEl.dataset.l10nArgs=JSON.stringify({loadedSize:fileSizeData.size,loadedSizeUnit:fileSizeData.localizedUnit,totalSize:fileSizeData.size,totalSizeUnit:fileSizeData.localizedUnit});this._progressEl.classList.remove('hide');this._progressEl.value=this._progressEl.max=item.fileSize;this._updateList(this.IN_LIST_INSTALLABLE);break;case item.STATE_INSTALLED:this.container.dataset.enabledAction='remove';this._statusEl.dataset.l10nId='installedStatus';fileSizeData=this._getHumanFileSize(item.fileSize);this._statusEl.dataset.l10nArgs=JSON.stringify({size:fileSizeData.size,sizeUnit:fileSizeData.localizedUnit});this._progressEl.classList.add('hide');this._updateList(this.IN_LIST_INSTALLED);break;case item.STATE_REMOVING:this.container.dataset.enabledAction='none';this._statusEl.dataset.l10nId='removingStatus';delete this._statusEl.dataset.l10nArgs;this._progressEl.classList.add('hide');this._updateList(this.IN_LIST_INSTALLED);break;}};LayoutItemView.prototype._showEnableDialog=function(){this.list.confirmEnable(this._model.name).then(function(confirmed){if(confirmed){return this.list.enableLayout(this._model.id);}}.bind(this)).catch(function(e){e&&console.error(e);});};LayoutItemView.prototype._showError=function(errorInfo){switch(errorInfo.error){case errorInfo.ERROR_DOWNLOADERROR:this.list.showDownloadErrorToast();break;case errorInfo.ERROR_INSTALLERROR:console.error('LayoutItemView: layout installation error.');break;case errorInfo.ERROR_REMOVEERROR:console.error('LayoutItemView: layout removal error.');break;default:console.error('LayoutItemView: undefined onerror call,',errorInfo);break;}};LayoutItemView.prototype.handleEvent=function(evt){var el=evt.target;var p;switch(el.dataset.action){case'download':p=this.list.confirmDownload().then(function(confirmed){if(confirmed){return this._model.install();}}.bind(this));break;case'cancelDownload':p=this._model.cancelInstall();break;case'remove':p=this.list.confirmRemoval(this._model.name).then(function(confirmed){if(!confirmed){return;}
 return this.list.disableLayout(this._model.id).then(function(){return this._model.remove();}.bind(this));}.bind(this));break;}

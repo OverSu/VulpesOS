@@ -1,16 +1,41 @@
 // Shared editing operations for the desktop actor and Android content bridge.
+// DOM Range.toString() omits BRs. The keyboard needs one offset per line break.
+function editableSegments(root) {
+  const walker = root.ownerDocument.createTreeWalker(root, 5); // elements and text
+  const parts = [];
+  let node;
+  while ((node = walker.nextNode())) {
+    if (node.nodeType === 3) parts.push({node, text:node.data});
+    else if (node.localName === 'br' && node.getAttribute('type') !== '_moz')
+      parts.push({node, text:'\n'});
+  }
+  return parts;
+}
+function editableText(root) {
+  return editableSegments(root).map(part => part.text).join('');
+}
+function editablePoint(root, index) {
+  for (const {node, text} of editableSegments(root)) {
+    if (index <= text.length) {
+      if (node.nodeType === 3) return [node, index];
+      return [node.parentNode, Array.prototype.indexOf.call(node.parentNode.childNodes, node) + index];
+    }
+    index -= text.length;
+  }
+  return [root, root.childNodes.length];
+}
 export class InputEditor {
   constructor(win) { this.contentWindow=win; this.document=win.document; this.editing=false; }
   focus(element) { this.inputElement=element; }
   state() {
     const e=this.inputElement;
-    const text=e.isContentEditable ? e.textContent : e.value;
+    const text=e.isContentEditable ? editableText(e) : e.value;
     const selection=this.contentWindow.getSelection();
     let start=e.selectionStart ?? text.length, end=e.selectionEnd ?? start;
     if(e.isContentEditable && selection.rangeCount && e.contains(selection.anchorNode)) {
       const range=this.document.createRange();range.selectNodeContents(e);
-      range.setEnd(selection.anchorNode,selection.anchorOffset);start=range.toString().length;
-      range.setEnd(selection.focusNode,selection.focusOffset);end=range.toString().length;
+      range.setEnd(selection.anchorNode,selection.anchorOffset);start=editableText(range.cloneContents()).length;
+      range.setEnd(selection.focusNode,selection.focusOffset);end=editableText(range.cloneContents()).length;
       [start,end]=[Math.min(start,end),Math.max(start,end)];
     }
     return {type:e.isContentEditable?'contenteditable':e.localName,inputType:e.type || (e.classList.contains('recipient')?'tel':'text'),
@@ -49,13 +74,10 @@ export class InputEditor {
       const state=this.state();
       const start=p.operation==='selection'?p.start:state.selectionStart+(p.offset||0);
       const length=p.length||0;
-      if(!Number.isInteger(start)||!Number.isInteger(length)||start<0||length<0||start+length>(e.value ?? e.textContent).length) throw Error('INVALID_VALUE');
+      if(!Number.isInteger(start)||!Number.isInteger(length)||start<0||length<0||start+length>(e.isContentEditable ? state.text.length : e.value.length)) throw Error('INVALID_VALUE');
       if(e.isContentEditable) {
-        const walker=this.document.createTreeWalker(e,win.NodeFilter.SHOW_TEXT);
-        const points=[];let offset=0,node;
-        while((node=walker.nextNode())) {points.push({node,start:offset,end:offset+node.length});offset+=node.length;}
-        const point=index=>{const part=points.find(p=>index<=p.end);return part?[part.node,index-part.start]:[e,0];};
-        const range=this.document.createRange();range.setStart(...point(start));range.setEnd(...point(start+length));
+        const range=this.document.createRange();
+        range.setStart(...editablePoint(e,start));range.setEnd(...editablePoint(e,start+length));
         win.getSelection().removeAllRanges();win.getSelection().addRange(range);
       } else e.setSelectionRange(start,start+length);
       if(p.operation==='replace') {

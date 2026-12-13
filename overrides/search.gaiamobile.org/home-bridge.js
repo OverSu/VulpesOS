@@ -23,3 +23,20 @@ addEventListener('message', event => {
   if(!['http:','https:'].includes(url.protocol)) return;
   new MozActivity({name:'view',data:{type:'url',url:url.href}});
 });
+
+// Keep history and the welcome page in a single vertical scroll area.
+const welcome = document.getElementById('vulpes-local-home');
+let sizeObserver;
+function sizeWelcome() {
+  sizeObserver?.disconnect();
+  const body = welcome.contentDocument?.body;
+  if (!body) return;
+  body.classList.add('embedded');
+  sizeObserver = new ResizeObserver(() => {
+    const height = Math.ceil(body.getBoundingClientRect().height);
+    if (height > 0) welcome.style.height = height + 'px';
+  });
+  sizeObserver.observe(body);
+}
+welcome.addEventListener('load', sizeWelcome);
+sizeWelcome();

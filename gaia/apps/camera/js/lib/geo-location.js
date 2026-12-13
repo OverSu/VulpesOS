@@ -32,7 +32,7 @@ function GeoLocation() {
  * @public
  */
 GeoLocation.prototype.watch = function() {
-  if (!this.watcher) {
+  if (navigator.geolocation && this.watcher === null) {
     this.watcher = navigator.geolocation.watchPosition(this.setPosition);
     debug('started watching');
   }
@@ -45,7 +45,9 @@ GeoLocation.prototype.watch = function() {
  * @public
  */
 GeoLocation.prototype.stopWatching = function() {
-  navigator.geolocation.clearWatch(this.watcher);
+  if (this.watcher !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(this.watcher);
+  }
   this.watcher = null;
   debug('stopped watching');
 };

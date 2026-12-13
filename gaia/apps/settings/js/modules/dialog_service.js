@@ -151,6 +151,7 @@ define(function(require) {
         message: message,
         title: options.title,
         defaultValue: options.defaultValue,
+        focusInputOnOpen: options.focusInputOnOpen,
         submitButton: options.submitButton,
         cancelButton: options.cancelButton
       });
@@ -200,6 +201,12 @@ define(function(require) {
             Promise.resolve(opening).then(function() {
               return DialogManager.close(dialog, type, options);
             }).then(function(result) {
+              if (options.type === 'prompt' && options.focusInputOnOpen) {
+                var input = dialog.getInput();
+                input.ontouchend = null;
+                input.form.onsubmit = null;
+                input.form.onreset = null;
+              }
               self._navigating = false;
               defer.resolve({type: type, value: result});
               self._execPendingRequest();
@@ -231,6 +238,27 @@ define(function(require) {
           }
           this._navigating = true;
           opening = DialogManager.open(dialog, options);
+          if (options.type === 'prompt' && options.focusInputOnOpen) {
+            opening = opening.then(function() {
+              if (closing) return;
+              var input = dialog.getInput();
+              input.form.onsubmit = function(event) {
+                event.preventDefault();
+                close('submit');
+              };
+              input.form.onreset = function(event) {
+                event.preventDefault();
+                close('cancel');
+              };
+              input.focus();
+              // Opening the IME recentres the dialog during the tap. Keep
+              // Gecko from sending its compatibility click to the backdrop.
+              input.ontouchend = function(event) {
+                if (event.cancelable) event.preventDefault();
+                input.focus();
+              };
+            });
+          }
           opening.catch(function(error) {
             // A missing host API must not lock every later Settings dialog.
             dialogDOM.classList.remove('current');

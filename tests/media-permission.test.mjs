@@ -35,3 +35,12 @@ test('leaving the system document cancels the pending request', async () => {
   win.dispatchEvent(new Event('pagehide'));
   assert.deepEqual(await pending,{allowed:false,remember:false});
 });
+
+test('the Settings location prompt asks for location', async () => {
+  const win = windowMock();
+  win.addEventListener('mozChromeEvent', ({detail}) => {
+    assert.deepEqual(detail.permissions, {geolocation:[]});
+    win.dispatchEvent(new CustomEvent('mozContentEvent',{detail:{id:detail.id,type:'permission-deny'}}));
+  });
+  assert.equal((await requestMediaPermission(win,{...request,kind:'geolocation'})).allowed,false);
+});

@@ -91,7 +91,7 @@ self.fb = fb;
   }
 
   function setIndex(obj) {
-    index = (obj || createIndex());
+    index = obj && obj.byTel && Array.isArray(obj.treeTel) ? obj : createIndex();
   }
 
   function successGet(outReq, data) {

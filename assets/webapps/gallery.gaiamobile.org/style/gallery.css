@@ -920,3 +920,7 @@ html[dir="rtl"] .sliderlabel {
 #slider3 {
   -moz-margin-start: calc(3.9rem + (100% - 2 * 3.9rem));
 }
+
+#frames {
+  touch-action: none;
+}

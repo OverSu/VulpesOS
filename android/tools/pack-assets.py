@@ -117,6 +117,7 @@ if "--bridge-only" not in sys.argv or not (OUT / "gaia.zip").exists():
                 .read_text()
             )
             put("_vulpes/" + name, translate(text).encode())
+        put("_vulpes/package-visibility.js", (ROOT / "host/package-visibility.js").read_bytes())
         put("_vulpes/settings-codec.js", (ROOT / "host/settings-codec.js").read_bytes())
         put("_vulpes/android-ui.js", (ROOT / "android/ui/android-ui.js").read_bytes())
         put(

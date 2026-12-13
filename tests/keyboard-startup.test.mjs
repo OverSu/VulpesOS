@@ -7,9 +7,10 @@ const source=readFileSync(new URL('../host/gaia-input.js',import.meta.url),'utf8
 function keyboard() {
   const listeners=new Map();let reply;
   const parent={postMessage(){}};
-  const context={VulpesNativeInput:true,location:{hostname:'keyboard.localhost'},
-    VulpesCompat:{call:()=>new Promise(resolve=>reply=resolve)},
-    navigator:{},document:{readyState:'loading'},parent,console,Event,EventTarget,
+  const context={VulpesNativeInput:true,location:{hostname:'keyboard.localhost',origin:'http://keyboard.localhost:8765',pathname:'/index.html',hash:'#en',replace(hash){this.hash=hash;}},
+    VulpesCompat:{call:method=>method==='settings.get'?Promise.resolve({value:null}):new Promise(resolve=>reply=resolve)},
+    fetch:async()=>({ok:true,json:async()=>[{id:'en',preloaded:true}]}),
+    navigator:{mozSettings:{addObserver(){}}},document:{readyState:'loading'},parent,console,Event,EventTarget,
     CustomEvent:class extends Event {constructor(name,options){super(name);this.detail=options.detail;}},
     addEventListener(name,fn){listeners.set(name,fn);},dispatchEvent(){}};
   context.window=context;

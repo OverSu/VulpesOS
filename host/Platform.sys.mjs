@@ -89,11 +89,17 @@ export class Platform {
         setTimeout(poll, Services.env.get('VULPES_DEVICE') === 'beatles' ? 1000 : 500);
       };
       poll();
+      let simRevision = null;
       const inbox = async()=>{
         try { await this.runtime.messages.refreshOutgoing(); }
         catch(error) {console.error('SMS outgoing:',error.message);}
         try {
-          const rows=await tundraRadio('incomingMessages');
+          const result = await tundraRadio('incomingMessages', Services.env.get('VULPES_DEVICE') === 'sargo' ? {includeSimRevision:true} : {});
+          const rows = Array.isArray(result) ? result : result.messages;
+          if (result.simRevision && result.simRevision !== simRevision) {
+            simRevision = result.simRevision;
+            for (const app of ['system','settings']) this.runtime.broadcast('sim-change',{},app);
+          }
           const app=this.runtime.apps.find(a=>a.id==='sms');
           for (const row of rows) {
             const message=await this.runtime.messages.receive(row);
@@ -217,6 +223,151 @@ export class Platform {
   }
   async request(actor, app, operation, params) {
     authorizePlatform(app, operation, params);
+    if (operation === 'fingerprint') {
+      if (Services.env.get('VULPES_TUNDRA') !== '1' || Services.env.get('VULPES_DEVICE') !== 'sargo')
+        throw Error('NOT_SUPPORTED');
+      if (['start','configure','delete'].includes(params.action) && !actor.browsingContext.isActive) throw Error('NOT_ACTIVE');
+      if (params.action === 'configure' && params.enabled === true) {
+        const settings = this.runtime.values;
+        if (settings['lockscreen.passcode-lock.enabled'] !== true ||
+            !Object.keys(settings['lockscreen.passcode-lock.digest.value'] || {}).length ||
+            !Object.keys(settings['lockscreen.passcode-lock.digest.salt'] || {}).length) {
+          throw Error('PASSCODE_REQUIRED');
+        }
+      }
+      const {exchange} = ChromeUtils.importESModule('resource://vulpes/host/UnixControl.sys.mjs');
+      const reply = await exchange('/run/tundra-fingerprint/control.sock', params, 4096, params.wait === true ? 25000 : 5000);
+      if (reply.error) throw Error(reply.error);
+      return reply;
+    }
+    if (operation === 'localPosition') {
+      this.locationRequests ||= new WeakMap();
+      this.locationRequests.get(actor)?.();
+      if (params.action === 'cancel') return null;
+      const global = actor.manager;
+      const ctx = actor.browsingContext;
+      const allowed = () => ctx.currentWindowGlobal === global && global.documentPrincipal.origin === app.origin &&
+        ctx.top.currentWindowGlobal?.documentURI.host === 'system.localhost' &&
+        this.runtime.values['geolocation.enabled'] !== false && Services.prefs.getBoolPref('geo.enabled',true) &&
+        Services.perms.testExactPermissionFromPrincipal(global.documentPrincipal,'geo') === Ci.nsIPermissionManager.ALLOW_ACTION;
+      if (!allowed()) return {state:'denied'};
+      const win = ctx.top.embedderElement.ownerDocument.defaultView;
+      if (Services.env.get('VULPES_TUNDRA') === '1' && Services.env.get('VULPES_DEVICE') === 'sargo') {
+        const {Subprocess} = ChromeUtils.importESModule('resource://gre/modules/Subprocess.sys.mjs');
+        let child, cancelled = false;
+        const cancel = ()=>{cancelled = true; child?.kill();};
+        this.locationRequests.set(actor,cancel);
+        const timer = win.setTimeout(cancel,140000);
+        try {
+          const args = ['/etc/tundra/sargo-position.py'];
+          if (params.allowApproximate === true) args.push('--allow-approximate');
+          child = await Subprocess.call({command:'/usr/bin/python3',arguments:args});
+          if (cancelled) {child.kill();return {state:'cancelled'};}
+          let output = '';
+          for (;;) {
+            const chunk = await child.stdout.readString();
+            if (!chunk) break;
+            output += chunk;
+            if (output.length > 1024) {child.kill();return {state:'unavailable'};}
+          }
+          if (cancelled) return {state:'cancelled'};
+          if ((await child.wait()).exitCode) return {state:'unavailable'};
+          if (!allowed()) return {state:'denied'};
+          const position = JSON.parse(output);
+          if (position.state === 'ok' && [position.latitude,position.longitude,position.accuracy].every(Number.isFinite) &&
+              Math.abs(position.latitude)<=90 && Math.abs(position.longitude)<=180 && position.accuracy>=0) return position;
+          return {state:['timeout','providerDenied'].includes(position.state) ? position.state : 'unavailable'};
+        } catch {return {state:'unavailable'};}
+        finally {
+          win.clearTimeout(timer);
+          if (this.locationRequests.get(actor) === cancel) this.locationRequests.delete(actor);
+        }
+      }
+      const geo = win.navigator.geolocation;
+      if (!geo) return {state:'unavailable'};
+      return new Promise(resolve=>{
+        let watch, timer, finished = false;
+        const finish = result=>{
+          if (finished) return;
+          finished = true;
+          if (watch !== undefined) geo.clearWatch(watch);
+          win.clearTimeout(timer);
+          this.locationRequests.delete(actor);
+          resolve(result);
+        };
+        this.locationRequests.set(actor,()=>finish({state:'cancelled'}));
+        timer = win.setTimeout(()=>finish({state:'timeout'}),30000);
+        try {
+          watch = geo.watchPosition(position=>{
+            if (!allowed()) return finish({state:'denied'});
+            const {latitude,longitude,accuracy} = position.coords;
+            finish({state:'ok',latitude,longitude,accuracy});
+          },error=>finish({state:error.code === 3 ? 'timeout' : error.code === 1 ? 'providerDenied' : 'unavailable'}),
+          {enableHighAccuracy:true, maximumAge:0, timeout:30000});
+        } catch { finish({state:'unavailable'}); }
+      });
+    }
+    if (operation === 'locationPermission') {
+      const current = actor.manager;
+      const principal = current.documentPrincipal;
+      const top = actor.browsingContext.top.currentWindowGlobal;
+      if (principal.origin !== app.origin || top.documentURI.host !== 'system.localhost' ||
+          !Services.prefs.getBoolPref('geo.enabled',true)) return false;
+      const perms = Ci.nsIPermissionManager;
+      const existing = Services.perms.testExactPermissionFromPrincipal(principal,'geo');
+      if (existing !== perms.UNKNOWN_ACTION && existing !== perms.PROMPT_ACTION) return existing === perms.ALLOW_ACTION;
+      const answer = await top.getActor('Vulpes').sendQuery('Vulpes:MediaPermission',{
+        id:Services.uuid.generateUUID().toString(),origin:app.origin,manifestURL:app.manifestURL,kind:'geolocation',
+      });
+      if (actor.browsingContext.currentWindowGlobal !== current) return false;
+      if (answer.allowed || answer.remember) Services.perms.addFromPrincipal(principal,'geo',
+        answer.allowed ? perms.ALLOW_ACTION : perms.DENY_ACTION,answer.remember ? perms.EXPIRE_NEVER : perms.EXPIRE_SESSION);
+      return answer.allowed;
+    }
+    if (operation === 'firefoxAccount') {
+      const {getFxAccountsSingleton} = ChromeUtils.importESModule('resource://gre/modules/FxAccounts.sys.mjs');
+      const accounts = getFxAccountsSingleton();
+      const user = await accounts.getSignedInUser();
+      const engines = ['bookmarks','history','passwords'];
+      if (params.action === 'status') return {
+        email:user?.email || '', verified:!!user?.verified,
+        lastSync:user ? Services.prefs.getStringPref('services.sync.lastSync','') : '',
+        engines:Object.fromEntries(engines.map(name=>[name,Services.prefs.getBoolPref('services.sync.engine.'+name,true)])),
+      };
+      if (params.action === 'engine' && user?.verified && engines.includes(params.name) && typeof params.enabled === 'boolean') {
+        Services.prefs.setBoolPref('services.sync.engine.'+params.name,params.enabled);
+        return null;
+      }
+      if (params.action === 'login') {
+        const {FxAccountsConfig} = ChromeUtils.importESModule('resource://gre/modules/FxAccountsConfig.sys.mjs');
+        const {EnsureFxAccountsWebChannel} = ChromeUtils.importESModule('resource://gre/modules/FxAccountsWebChannel.sys.mjs');
+        await FxAccountsConfig.ensureConfigured();
+        EnsureFxAccountsWebChannel();
+        return FxAccountsConfig.promiseConnectAccountURI('sync','vulpes-settings');
+      }
+      if (params.action === 'sync' && user?.verified) {
+        const service = Cc['@mozilla.org/weave/service;1'].getService(Ci.nsISupports).wrappedJSObject;
+        await service.whenLoaded();
+        const weave = service.Weave;
+        const selected = weave.Service.engineManager.getEnabled().map(engine=>engine.name).filter(name=>engines.includes(name));
+        if (!selected.length) return {state:'empty'};
+        if (weave.Service.locked || this.syncPending) return {state:'busy'};
+        const completed = new Set();
+        const observer = (_subject,_topic,name)=>completed.add(name);
+        this.syncPending = true;
+        Services.obs.addObserver(observer,'weave:engine:sync:finish');
+        try {
+          await weave.Service.sync({engines:selected,why:'user'});
+          const missing = selected.filter(name=>!completed.has(name) || weave.Status.engines[name]?.startsWith('error.'));
+          return {state:missing.length ? (missing.length === selected.length ? 'failed' : 'partial') : 'done',missing};
+        } finally {
+          Services.obs.removeObserver(observer,'weave:engine:sync:finish');
+          this.syncPending = false;
+        }
+      }
+      if (params.action === 'logout') { await accounts.signOut(); return null; }
+      throw Error('NOT_SUPPORTED');
+    }
     if (operation === 'notificationEvent') return this.gaiaNotificationEvent(params);
     if (operation === 'callScreenClosed') {
       this.runtime.broadcast('callscreen-closed', {}, 'system');
@@ -226,10 +377,36 @@ export class Platform {
       if (operation === 'contact') return this.deviceContact(app, params);
       if (operation === 'capabilities') return tundraCapabilities(this.runtime.release);
       if (operation === 'cameraPreview') return this.nativeCamera.request(actor, params);
-      if (operation === 'snapshot') return tundraSnapshot();
+      if (operation === 'snapshot') {
+        const snapshot = await tundraSnapshot();
+        if (app.id === 'system' && params.light === true) {
+          await IOUtils.writeUTF8('/run/user/32011/vulpes-light-request', '1');
+          try { snapshot.lux = Number(await IOUtils.readUTF8('/run/tundra/display-lux')); } catch {}
+        }
+        return snapshot;
+      }
       if (operation === 'power') return tundraHardware({operation:'power', action:params.action});
       if (operation === 'wifi') return tundraWifi(params);
       if (operation === 'deviceSettings') return tundraRadio('deviceSettings', params);
+      if (operation === 'mobileUsage') {
+        const paths = (await IOUtils.getChildren('/sys/class/net')).filter(path=>/\/rmnet_data\d+$/.test(path));
+        if (!paths.length) throw Error('NOT_SUPPORTED');
+        let total = 0;
+        for (const path of paths) {
+          for (const counter of ['rx_bytes','tx_bytes']) {
+            const value = (await IOUtils.readUTF8(path + '/statistics/' + counter)).trim();
+            if (!/^\d+$/.test(value)) throw Error('COUNTER_UNAVAILABLE');
+            total += Number(value);
+          }
+        }
+        return total;
+      }
+      if (operation === 'carrierStatus') {
+        const sim = await tundraRadio('mobileSettings', {action:'sim'});
+        if (sim.present === false) return {present:false, operator:''};
+        const network = await tundraRadio('mobileSettings', {action:'network'}).catch(() => ({}));
+        return {present:sim.present, operator:['registered','roaming'].includes(network.status) ? network.operator || '' : ''};
+      }
       if (operation === 'carrierName') {
         const network = await tundraRadio('mobileSettings', {action:'network'});
         return ['registered', 'roaming'].includes(network.status) ? network.operator || '' : '';
@@ -456,7 +633,14 @@ export class Platform {
     if (p.type === 'desktop-notification-show') return null;
     if (p.type === 'desktop-notification-click') {
       const app = this.runtime.apps.find(app=>app.id===row.owner);
-      if (app) {
+      if (row.owner === 'system' && row.tag === 'vulpes-ota') {
+        const settings = this.runtime.apps.find(candidate => candidate.id === 'settings');
+        if (settings) {
+          this.runtime.otaPanelRequested = true;
+          this.runtime.broadcast('launch',{...notificationLaunch(settings),timestamp:Date.now()},'system');
+          this.runtime.broadcast('ota-panel',{},'settings');
+        }
+      } else if (app) {
         this.runtime.broadcast('launch',{...notificationLaunch(app),timestamp:Date.now()},'system');
         this.runtime.broadcast('notification-click',row,app.id);
       }

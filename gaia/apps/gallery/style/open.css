@@ -68,3 +68,7 @@ body {
   /* file name is not directional and stays LTR */
   direction: ltr;
 }
+
+#frame {
+  touch-action: none;
+}

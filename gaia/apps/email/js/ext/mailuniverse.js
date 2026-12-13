@@ -828,7 +828,7 @@ MailUniverse.prototype = {
 
   tryToCreateAccount: function mu_tryToCreateAccount(userDetails, domainInfo,
                                                      callback) {
-    if (!this.online) {
+    if (!this.online && !domainInfo) {
       callback('offline');
       return;
     }
@@ -844,7 +844,10 @@ MailUniverse.prototype = {
 
     if (domainInfo) {
       $acctcommon.tryToManuallyCreateAccount(this, userDetails, domainInfo,
-                                             callback);
+        (...result) => {
+          if (!result[0] && !this.online) this._onConnectionChange(true);
+          callback(...result);
+        });
     }
     else {
       // XXX: store configurator on this object so we can abort the connections

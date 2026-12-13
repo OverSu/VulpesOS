@@ -42,7 +42,7 @@ define('activesync/folder', [
     var $wbxml, parseAddresses, $mailchew;
     function lazyConnection(cbIndex, fn, failString) {
         return function lazyRun() {
-            var args = Array.slice(arguments), errback = args[cbIndex], self = this;
+            var args = Array.prototype.slice.call(arguments), errback = args[cbIndex], self = this;
             require([
                 'wbxml',
                 'addressparser',
@@ -1019,7 +1019,7 @@ define('activesync/jobs', [
     var $wbxml;
     function lazyConnection(cbIndex, fn, failString) {
         return function lazyRun() {
-            var args = Array.slice(arguments), errback = args[cbIndex], self = this;
+            var args = Array.prototype.slice.call(arguments), errback = args[cbIndex], self = this;
             require(['wbxml'], function (wbxml) {
                 if (!$wbxml) {
                     $wbxml = wbxml;
@@ -1304,7 +1304,7 @@ define('activesync/account', [
     };
     function lazyConnection(cbIndex, fn, failString) {
         return function lazyRun() {
-            var args = Array.slice(arguments), errback = args[cbIndex], self = this;
+            var args = Array.prototype.slice.call(arguments), errback = args[cbIndex], self = this;
             this.withConnection(errback, function () {
                 fn.apply(self, args);
             }, failString);

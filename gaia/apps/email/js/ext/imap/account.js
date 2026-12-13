@@ -65,7 +65,7 @@ function ImapAccount(universe, compositeAccount, accountId, credentials,
                                        accountType: 'imap' });
 
   CompositeIncomingAccount.apply(
-      this, [$imapfolder.ImapFolderSyncer].concat(Array.slice(arguments)));
+      this, [$imapfolder.ImapFolderSyncer].concat(Array.prototype.slice.call(arguments)));
 
   /**
    * The maximum number of connections we are allowed to have alive at once.  We

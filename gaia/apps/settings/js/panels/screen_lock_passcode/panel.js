@@ -66,6 +66,8 @@ define(function(require) {
       },
 
       _bindEvents: function() {
+        this._elements.passcodeContainer.prepend(this._elements.passcodeInput);
+        this._elements.passcodeInput.setAttribute("aria-labelledby","passcode-pseudo-input");
         this._elements.passcodeInput.type = 'password';
         this._elements.passcodeInput.inputMode = 'numeric';
         this._elements.passcodeInput.maxLength = 8;
@@ -212,10 +214,10 @@ define(function(require) {
           // We keep this onSubmit function for the scenario when users did
           // type the password correctly and click "Submit" button to `submit`
           // this dialog.
-          return mozSettings.createLock().set({
-            'lockscreen.passcode-lock.enabled': true
-          }).then(() => {
-            return PasscodeHelper.set(originalPasscode);
+          return PasscodeHelper.set(originalPasscode).then(() => {
+            return mozSettings.createLock().set({
+              'lockscreen.passcode-lock.enabled': true
+            });
           });
         }
       },

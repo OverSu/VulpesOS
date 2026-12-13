@@ -78,6 +78,12 @@ def request(value):
                     state = props.get('State',{}).get('data','unknown')
                 except RuntimeError: state = 'unknown'
             return {'state':state if state in ('pending','sent','failed') else 'unknown'}
+        if operation == 'incomingMessages' and value.get('includeSimRevision') is True:
+            try:
+                revision = str(Path('/var/lib/tundra/sms/sim-change').stat().st_mtime_ns)
+            except FileNotFoundError:
+                revision = None
+            return {'messages': inbox.pending(), 'simRevision': revision}
         return inbox.pending() if operation == 'incomingMessages' else inbox.acknowledge(value.get('ids'))
     if operation == 'calls':
         data = bus('org.ofono', MODEM, 'org.ofono.VoiceCallManager', 'GetCalls')

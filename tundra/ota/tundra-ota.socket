@@ -1,0 +1,7 @@
+[Unit]
+Description=Vulpes update requests
+
+[Socket]
+ListenStream=/run/tundra-ota.sock
+SocketUser=32011
+SocketMode=0600

@@ -2041,7 +2041,7 @@ define('cards', [
             var cardDef = this._cardDefs[type];
             args = args || {};
             if (!cardDef) {
-                var cbArgs = Array.slice(arguments);
+                var cbArgs = Array.prototype.slice.call(arguments);
                 this._pendingPush = [type];
                 if (showMethod !== 'none') {
                     this.eatEventsUntilNextCard();
@@ -2103,7 +2103,7 @@ define('cards', [
                 this.tellCard(query, args);
                 return false;
             } else {
-                this.pushCard.apply(this, Array.slice(arguments));
+                this.pushCard.apply(this, Array.prototype.slice.call(arguments));
                 return true;
             }
         },
@@ -2484,7 +2484,7 @@ define('header_cursor', [
     var array = require('array'), evt = require('evt');
     function makeListener(type, obj) {
         return function () {
-            var args = Array.slice(arguments);
+            var args = Array.prototype.slice.call(arguments);
             this.emit.apply(this, ['messages_' + type].concat(args));
         }.bind(obj);
     }

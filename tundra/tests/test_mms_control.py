@@ -12,6 +12,15 @@ class MMS(unittest.TestCase):
   with self.assertRaises(ValueError):m.validate_send(value)
   value['parts'][0]['id']='text.txt';value['parts'][0]['data']=base64.b64encode(b'x'*(m.LIMIT+1)).decode()
   with self.assertRaises(ValueError):m.validate_send(value)
+ def test_gaia_attachment_filename(self):
+  part={'id':'photo#(1).jpg','type':'image/jpeg','data':'AA=='}
+  self.assertEqual(m.validate_send({'recipients':['5550199'],'parts':[part]})['parts'],[part])
+ def test_legacy_orange_context_only(self):
+  p={'Name':'Orange MMS','AccessPointName':'orange-acte','Username':'orange','Password':'orange',
+     'MessageCenter':'http://mms.orange.fr','MessageProxy':'192.168.10.200:8080','Protocol':'ip','AuthenticationMethod':'any'}
+  self.assertEqual(m.orange_profile_changes(p,'20801'),{'AuthenticationMethod':'pap','AccessPointName':'orange.acte'})
+  self.assertFalse(m.orange_profile_changes(p,'20802'))
+  self.assertFalse(m.orange_profile_changes(dict(p,MessageProxy='custom:8080'),'20801'))
  def test_queue_acceptance_is_not_delivery(self):
   with patch.object(m,'codec',return_value={'data':'AA==','transaction':'t'}):
    r=m.request({'version':1,'operation':'send','recipients':['+15550199'],'parts':[{'id':'text.txt','type':'text/plain','data':'AA=='}]})

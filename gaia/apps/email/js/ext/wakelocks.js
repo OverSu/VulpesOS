@@ -126,7 +126,7 @@ define(function(require) {
     },
 
     _debug: function() {
-      var args = Array.slice(arguments);
+      var args = Array.prototype.slice.call(arguments);
       console.log.apply(console, ['SmartWakeLock:'].concat(args));
     }
   };

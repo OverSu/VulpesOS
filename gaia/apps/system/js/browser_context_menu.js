@@ -6,7 +6,6 @@
 
   var _ = navigator.mozL10n.get;
   const PINNING_PREF = 'dev.gaia.pinning_the_web';
-  const SITE_ICON_SIZE = 72;
 
   /**
    * The ContextMenu of the AppWindow.
@@ -125,7 +124,7 @@
     _getPinningEnabled: function(callback) {
       var req = navigator.mozSettings.createLock().get(PINNING_PREF);
       req.onsuccess = () => {
-        callback(req.result[PINNING_PREF]);
+        callback(req.result[PINNING_PREF] !== false);
       };
 
       req.onerror = () => {
@@ -219,27 +218,13 @@
         url: url,
         iconable: false,
         title: this.app.title,
-        meta: this.app.meta,
+        meta: Object.assign({}, this.app.meta),
         app: this.app
       };
 
-      this.app.getSiteIconUrl(SITE_ICON_SIZE)
-      .then(iconObject => {
-        if (iconObject) {
-          data.icon = iconObject.blob;
-        }
-        this.app.getScreenshot(() => {
-          data.meta.screenshot = this.app._screenshotBlob;
-          this.publish('pin-page-dialog-requestopen', data);
-        });
-      })
-      .catch((err) => {
-        this.app.debug('bookmarkUrl, error from getSiteIcon: %s', err);
-        this.app.getScreenshot(() => {
-          data.meta.screenshot = this.app._screenshotBlob;
-          this.publish('pin-page-dialog-requestopen', data);
-        });
-      });
+      // Pinning works offline, including while a native web view is loading.
+      data.meta.screenshot = this.app.getCachedScreenshotBlob();
+      this.publish('pin-page-dialog-requestopen', data);
     },
 
     newWindow: function(manifest, isPrivate) {

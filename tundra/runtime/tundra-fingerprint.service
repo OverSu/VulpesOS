@@ -1,0 +1,11 @@
+[Unit]
+Description=Tundra Sargo fingerprint enrollment
+After=tundra-hal.service
+ConditionPathExists=/etc/tundra/fingerprint/wait_for_keymaster
+
+[Service]
+ExecStart=/usr/bin/python3 /etc/tundra/fingerprint/fingerprint-control.py
+Restart=on-failure
+
+[Install]
+WantedBy=tundra.target

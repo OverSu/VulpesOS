@@ -560,4 +560,22 @@ var Widget = (function() {
 
 }());
 
-Widget.init();
+if (window.VulpesPlatform === 'tundra' && window.VulpesNativeTelephony && !window.VulpesNativeRadioStatus) {
+  async function refreshUsage() {
+    const view = document.querySelector('#cost-control');
+    view.hidden = false;
+    view.classList.add('full');
+    for (const id of ['right-panel','datausage-limit-view']) document.getElementById(id).hidden = true;
+    const label = document.querySelector('#datausage-view .meta');
+    const fr = navigator.language.startsWith('fr');
+    label.textContent = fr ? 'Données mobiles depuis le démarrage' : 'Mobile data since startup';
+    const value = document.getElementById('mobile-usage-value');
+    try {
+      const bytes = await VulpesCompat.call('platform.mobileUsage',{});
+      value.textContent = new Intl.NumberFormat(navigator.language,{style:'unit',unit:'megabyte',maximumFractionDigits:1}).format(bytes / 1000000);
+    } catch { value.textContent = '—'; }
+  }
+  refreshUsage();
+  addEventListener('message',e=>{if(e.source===parent && e.origin==='http://system.localhost:'+location.port && e.data==='refresh-usage')refreshUsage();});
+  document.querySelector('#cost-control').onclick = ()=>VulpesCompat.call('apps.launch',{manifestURL:location.origin+'/manifest.webapp'});
+} else Widget.init();

@@ -81,7 +81,7 @@ def selected_files():
                 ROOT.parent/'tools/project.py',
                 ROOT.parent/'tools/serve-gaia.py',
                 ROOT.parent/'release.json', ROOT.parent/'tests/ProbeChild.sys.mjs',
-                ROOT/'droidian/probe.sys.mjs', ROOT/'droidian/session.py']
+                ROOT/'droidian/probe.sys.mjs', ROOT/'droidian/rotation.py', ROOT/'droidian/session.py']
 
 
 def build_payload():
@@ -97,7 +97,7 @@ def build_payload():
             if not path.is_file():
                 continue
             relative = str(path.relative_to(ROOT.parent))
-            target = 'trial/' + path.name if path in (ROOT/'droidian/probe.sys.mjs', ROOT/'droidian/session.py') else relative
+            target = 'trial/' + path.name if path in (ROOT/'droidian/probe.sys.mjs', ROOT/'droidian/rotation.py', ROOT/'droidian/session.py') else relative
             if path.suffix.lower() == '.md':
                 if path.stem.lower() not in ('license', 'copying', 'notice'):
                     continue

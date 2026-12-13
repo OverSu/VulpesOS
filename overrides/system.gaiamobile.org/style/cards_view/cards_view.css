@@ -119,19 +119,13 @@ html[dir="rtl"] #cards-view .no-recent-apps { right: 3rem; }
 /* Screenshots */
 
 #cards-view .screenshotView {
-  background-size: cover;
+  background-size: contain;
+  background-position: center;
   background-repeat: no-repeat;
   width: 100%;
   height: 100%;
   position: relative;
 }
-html[dir="ltr"] #cards-view .screenshotView {
-  background-position: left top;
-}
-html[dir="rtl"] #cards-view .screenshotView {
-  background-position: right top;
-}
-
 #cards-view .screenshotView.rotate-90 {
   transform: rotate(90deg);
 }
@@ -422,6 +416,11 @@ html[dir="rtl"] #cards-view .card.show-subtitle[data-ssl="broken"] p.subtitle {
 
 
 
+
+/* The host reserves the navigation strip while Gaia opens the cards. */
+#screen:not(.cards-view) #task-manager-buttons {
+  visibility: hidden;
+}
 
 #task-manager-buttons {
   position: absolute;

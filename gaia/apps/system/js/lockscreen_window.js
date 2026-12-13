@@ -204,8 +204,9 @@
 
       this.width = width;
       this.height = height;
-      this.element.style.width = this.width + 'px';
-      this.element.style.height = this.height + 'px';
+      this.element.style.width = '100vw';
+      this.element.style.height = this.configs.inputWindow.resizeMode ?
+        height + 'px' : '100vh';
 
       this.browser.element.style.width = '';
       this.browser.element.style.height = '';
@@ -261,29 +262,11 @@
 
   LockScreenWindow.prototype.lockOrientation =
     function() {
-      // XXX: When we turn the screen on, try to lock the orientation
-      // until it works. It may fail at the moment the screenchange
-      // event has been fired, so we may need to try it several times.
-      var tryLockOrientation = () => {
-        // Allow the lock screen to follow the physical display orientation.
-        if (screen.mozLockOrientation('any')) {
-          if (!this.orientationLockID) {
-            throw new Error('No orientation ID. This function should only' +
-                'be invoked as a interval callback');
-          }
-          window.clearInterval(this.orientationLockID);
-          this.orientationLockID = null;
-        }
-      };
-      if (Service.query('isOnRealDevice')) {
-        if (this.orientationLockID) {
-          // The previous one still present and was not cleared,
-          // so do nothing.
-          return;
-        }
-        this.orientationLockID =
-          window.setInterval(tryLockOrientation, 4);
-        // 4ms is the minimum interval according to W3C#setTimeout standard.
+      // Release the foreground app's lock and follow the physical display.
+      if (typeof screen.mozUnlockOrientation === 'function') {
+        screen.mozUnlockOrientation();
+      } else if (screen.orientation && screen.orientation.unlock) {
+        screen.orientation.unlock();
       }
     };
 

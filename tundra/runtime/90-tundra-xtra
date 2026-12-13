@@ -1,0 +1,6 @@
+#!/bin/sh
+case "$2" in
+    up|down|dhcp4-change|connectivity-change|dns-change)
+        /usr/bin/systemctl --no-block start tundra-xtra-network.service
+        ;;
+esac

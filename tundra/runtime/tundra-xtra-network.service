@@ -1,0 +1,9 @@
+[Unit]
+Description=Update network assistance for Sargo GNSS
+After=NetworkManager.service
+ConditionPathExists=/dev/socket/location/xtra/socket_xtra
+
+[Service]
+Type=oneshot
+TimeoutStartSec=45
+ExecStart=/usr/bin/python3 /etc/tundra/sargo-xtra-network.py

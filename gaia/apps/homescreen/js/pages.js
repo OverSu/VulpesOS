@@ -113,7 +113,7 @@
 
   Pages.prototype = {
     updatePinnedPage: function(card, page) {
-      card.title = page.title;
+      card.title = page.title && page.title !== 'about:blank' ? page.title : page.url;
       card.dataset.id = page.url;
       card.style.order = -Math.round(page.pinTime / 1000);
       page.meta = page.meta || {};
@@ -154,15 +154,7 @@
     },
 
     launchCard: function(card) {
-      var features = {
-        name: card.title,
-        icon: card.icon,
-        remote: true
-      };
-
-      window.open(card.dataset.id, '_blank', Object.keys(features).map(
-        key => encodeURIComponent(key) + '=' + encodeURIComponent(features[key])
-      ).join(','));
+      new MozActivity({name: 'view', data: {type: 'url', url: card.dataset.id}});
     },
 
     enterEditMode: function(card) {

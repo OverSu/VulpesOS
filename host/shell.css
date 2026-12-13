@@ -1,6 +1,6 @@
 :root { background-color: #f4f4f4; }
 :root[dark-surface] { background-color: #18232e; }
-[boot-splash] #home-bar, [lock-surface] #home-bar, [tray-over-home] #home-bar, [keypad] #home-bar, [power-splash] #home-bar { display: none; }
+[boot-splash] #home-bar, [lock-surface] #home-bar, [keypad] #home-bar, [power-splash] #home-bar { display: none; }
 :root[boot-splash] { background-color: #071d35; }
 [awaiting-gaia] #system { opacity: 0; }
 #home-bar {
@@ -25,10 +25,10 @@
   left: 0;
   z-index: 10;
 }
-[home-active]:not([recents], [lock-surface]) #home-bar {
+[home-active]:not([recents], [lock-surface], [keyboard-visible], [tray-open]) #home-bar {
   background: linear-gradient(to top, rgba(0, 0, 0, 0.8), transparent);
 }
-[home-active][home-at-bottom]:not([recents]) #home-bar {
+[home-active][home-at-bottom]:not([recents], [keyboard-visible], [tray-open]) #home-bar {
   background: transparent;
 }
 #home {
@@ -49,26 +49,12 @@
   width: 20px;
   height: 20px;
   border: 2px solid currentColor;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 48%), inset 0 0 0 1px rgb(0 0 0 / 35%);
   border-radius: 50%;
 }
-:root:is([data-nav-app="communications"], [data-nav-app="sms"], [data-nav-app="calendar"]) {
-  --nav-background: #fff;
-  --nav-ring: #657073;
+/* The wallpaper can contain any colour. App surfaces already supply contrast. */
+:root:is([home-active], [recents]):not([keyboard-visible], [tray-open]) #home::before {
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 48%), inset 0 0 0 1px rgb(0 0 0 / 35%);
 }
-:root:is([data-nav-app="settings"], [data-nav-app="email"], [data-nav-app="search"], [data-nav-app="marketplace"], [data-nav-app="camera"]) {
-  --nav-ring: #657073;
-}
-:root[data-nav-app="fm"] { --nav-background: #2f3337; }
-:root:is([data-nav-app="power-menu"], [data-nav-app="costcontrol"]) { --nav-background: #4d4d4d; }
-:root[data-nav-app="gallery"] { --nav-background: #040505; }
-:root:is([data-nav-app="clock"], [data-nav-app="music"], [data-nav-app="video"]) { --nav-background: #2d2d2d; }
-:root[dark-surface]:is([data-nav-app="settings"], [data-nav-app="email"]) { --nav-ring: #b8c8d8; }
-:root:is([data-nav-app="communications"], [data-nav-app="sms"], [data-nav-app="calendar"],
-         [data-nav-app="settings"], [data-nav-app="email"], [data-nav-app="search"],
-         [data-nav-app="camera"], [data-nav-app="gallery"], [data-nav-app="music"],
-         [data-nav-app="video"], [data-nav-app="clock"], [data-nav-app="fm"],
-         [data-nav-app="costcontrol"], [data-nav-app="power-menu"], [data-nav-app="marketplace"]) #home::before { box-shadow: none; }
 #home:active::before {
   opacity: 0.6;
 }
@@ -79,8 +65,41 @@
 
 @media (orientation: landscape) {
   #home-bar { left:auto; right:0; top:0; bottom:0; width:44px; height:100%; }
-  [home-active]:not([recents], [lock-surface]) #home-bar {
+  [home-active]:not([recents], [lock-surface], [keyboard-visible], [tray-open]) #home-bar {
     background:linear-gradient(to left, rgba(0,0,0,0.8), transparent);
   }
-  [home-active][home-at-bottom]:not([recents]) #home-bar { background:transparent; }
+  [home-active][home-at-bottom]:not([recents], [keyboard-visible], [tray-open]) #home-bar { background:transparent; }
 }
+
+:root[keyboard-visible] #home-bar {
+  background: #525c5e;
+  color: #fff;
+}
+
+/* Continue the Gaia task manager background behind its separate Home strip. */
+:root[recents] { background-color: #333; }
+
+#hide-keyboard {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  place-items: center;
+}
+[keyboard-visible] #hide-keyboard { display: grid; }
+#hide-keyboard::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+:root[tray-open] #home-bar { background: #333333; color: #ffffff; }

@@ -37,7 +37,7 @@ function Pop3Account(universe, compositeAccount, accountId, credentials,
                                        accountType: 'pop3' });
 
   CompositeIncomingAccount.apply(
-      this, [pop3sync.Pop3FolderSyncer].concat(Array.slice(arguments)));
+      this, [pop3sync.Pop3FolderSyncer].concat(Array.prototype.slice.call(arguments)));
 
   // Set up connection information. We can't make much use of
   // connection pooling since the POP3 protocol only allows one client

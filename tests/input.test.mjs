@@ -68,3 +68,16 @@ test('an external input uses its visible owner, without gaining keyboard permiss
  assert.equal(input.focus,null);
  input.changed(web,{text:'hidden'});assert.equal(input.focus,null);
 });
+
+test('only the previous keyboard owner releases its caret', () => {
+  const {input, field} = setup();
+  const released = [];
+  field.releaseCaret = () => released.push('sms');
+  const email = {app:{id:'email'}, releaseCaret:() => released.push('email')};
+  input.changed(field, {text:''});
+  input.changed(field, {text:'a'});
+  input.changed(email, {text:''});
+  input.cleanup(field);
+  input.hide();
+  assert.deepEqual(released, ['sms', 'email']);
+});

@@ -67,6 +67,10 @@
   background-color: var(--vulpes-surface) !important;
   color: var(--vulpes-text) !important;
 }
+/* Keep the insertion point distinct from the text on Gaia's light surfaces. */
+:root:not([data-vulpes-theme="dark"]) :is(input, textarea, [contenteditable="true"]):focus {
+  caret-color: #0074a8;
+}
 :root[data-vulpes-theme="dark"] :is(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), textarea, select, [contenteditable="true"]) {
   background-color: var(--vulpes-raised) !important;
   color: var(--vulpes-text) !important;
@@ -176,11 +180,17 @@ html[data-vulpes-app="homescreen"] body.edit-mode gaia-grid#icons {
 
 /* shell.css overlays the 44px Home button on the active homescreen. */
 @media (orientation: portrait) {
+  html[data-vulpes-home-overlay] #screen:has(#homescreen.active):not(.locked) #utility-tray {
+    --software-buttons-height-adjustment: 44px;
+  }
   html[data-vulpes-home-overlay][data-vulpes-app="homescreen"] .edit-mode #bottombar {
     bottom: 44px;
   }
 }
 @media (orientation: landscape) {
+  html[data-vulpes-home-overlay] #screen:has(#homescreen.active):not(.locked) #utility-tray {
+    --software-buttons-width-adjustment: 44px;
+  }
   html[data-vulpes-home-overlay][data-vulpes-app="homescreen"] .edit-mode #bottombar {
     right: 44px;
   }
@@ -330,12 +340,13 @@ html[data-vulpes-layout="compact"][data-vulpes-app="homescreen"] gaia-app-icon[d
   height: auto; font-size: 1.4rem; line-height: 1.5;
 }
 
-#sleep-menu-container gaia-buttons {
+#sleep-menu-container gaia-buttons:not(.inline) {
+  padding-inline: 1.5rem;
   display: flex;
   justify-content: center;
 }
 #sleep-menu-container gaia-buttons > button {
-  margin-inline: auto;
+  margin-inline: 0;
   text-align: center;
 }
 
@@ -343,4 +354,162 @@ html[data-vulpes-layout="compact"][data-vulpes-app="homescreen"] gaia-app-icon[d
 html[data-vulpes-home-overlay][data-vulpes-layout="standard"][data-vulpes-app="homescreen"] body:not(.edit-mode) #apps {
   overflow: visible;
   padding-bottom: 0;
+}
+
+/* Keep the numeric editor over the visible Gaia dots for touch and IME. */
+#screenLock-passcode .passcode-container > input.passcode-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  z-index: 1;
+}
+
+/* Extend the app header through the status bar at its declared colour. */
+#screen .appWindow[data-vulpes-theme-color]:not(.browser):not(.homescreen) > .chrome {
+  background-image: none;
+}
+
+/* An active Gaia section can override its application's navigation surface. */
+:root:is([data-vulpes-app="communications"], [data-vulpes-app="sms"], [data-vulpes-app="calendar"]) {
+  --vulpes-navigation-background: #fff;
+}
+:root:is([data-vulpes-app="settings"], [data-vulpes-app="email"], [data-vulpes-app="search"], [data-vulpes-app="marketplace"]) {
+  --vulpes-navigation-background: transparent;
+}
+:root[data-vulpes-app="fm"] { --vulpes-navigation-background: #2f3337; }
+:root[data-vulpes-app="costcontrol"] { --vulpes-navigation-background: #4d4d4d; }
+:root[data-vulpes-app="gallery"] { --vulpes-navigation-background: #040505; }
+:root:is([data-vulpes-app="camera"], [data-vulpes-app="clock"]) { --vulpes-navigation-background: #000; }
+:root:is([data-vulpes-app="music"], [data-vulpes-app="video"]) { --vulpes-navigation-background: #2d2d2d; }
+:root[data-vulpes-theme="dark"]:is([data-vulpes-app="communications"], [data-vulpes-app="sms"], [data-vulpes-app="calendar"]) {
+  --vulpes-navigation-background: var(--vulpes-surface);
+}
+
+/* Gaia positions icons from measured cells; share the column count with its pager. */
+@media (orientation: landscape) {
+  html[data-vulpes-app="homescreen"][data-vulpes-layout="standard"] #apps-panel > .scrollable {
+    container-type: size;
+    container-name: home-grid;
+    padding-top: 4px;
+  }
+  @container home-grid (min-width: 1px) {
+    #apps {
+      --home-columns: 3;
+      --home-cell: round(down, calc((100cqw - 1.2rem) / var(--home-columns)), 1px);
+      --home-row: min(132px, round(down, 50cqh, 1px));
+      --home-icon: min(var(--home-cell), 96px, calc(var(--home-row) - 32px));
+      width: 100%;
+      box-sizing: border-box;
+    }
+    html[data-vulpes-layout="standard"] #apps > .gaia-container-child > .icon-container {
+      width: var(--home-cell);
+      height: var(--home-row);
+    }
+    html[data-vulpes-layout="standard"] #apps > .gaia-container-child > .icon-container > gaia-app-icon {
+      width: var(--home-icon);
+      left: calc((var(--home-cell) - var(--home-icon)) / 2);
+      transform: none;
+      font-size: 1.4rem;
+      --vulpes-label-width: calc(var(--home-cell) - 8px);
+      --vulpes-label-offset: calc((var(--home-icon) - 1.6rem - var(--vulpes-label-width)) / 2);
+    }
+  }
+  @container home-grid (min-width: 500px) { #apps { --home-columns: 4; } }
+  @container home-grid (min-width: 640px) { #apps { --home-columns: 5; } }
+  @container home-grid (min-width: 800px) { #apps { --home-columns: 6; } }
+  @container home-grid (min-width: 960px) { #apps { --home-columns: 8; } }
+}
+
+/* Use the Settings description colours for short and multiline OTA results. */
+:root[data-vulpes-app="settings"] #about .update-status.visible {
+  height: auto;
+  background: transparent;
+}
+:root[data-vulpes-app="settings"] #about .update-status.visible > p {
+  color: var(--vulpes-text, #505859);
+  white-space: normal;
+  overflow: visible;
+}
+:root[data-vulpes-app="settings"] #about .system-update-status {
+  color: inherit;
+}
+
+:root[data-vulpes-app="settings"] #fxsync :is(.explanation, .fxsync-warning, .fxsync-user) {
+  color: var(--vulpes-text, #505859) !important;
+  background-color: transparent;
+}
+
+:root[data-vulpes-app="settings"] #fxsync :is([role="status"], .fxsync-last-sync) {
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root[data-vulpes-app="settings"] #fxsync p.explanation[role="status"] {
+  padding: 0.5rem 3rem;
+  font-size: 1.4rem;
+}
+:root[data-vulpes-app="settings"] #fxsync p.explanation[role="status"]:empty {
+  padding: 0;
+  margin: 0;
+}
+
+#vulpes-lock-fingerprint,
+#lockscreen-panel-main[data-fingerprint-lock] :is(#lockscreen-area,
+  #lockscreen-alt-camera, #lockscreen-area-camera, #lockscreen-area-unlock) {
+  display: none;
+}
+#lockscreen-panel-main[data-fingerprint-lock] #lockscreen-canvas {
+  visibility: hidden;
+}
+#lockscreen-panel-main[data-fingerprint-lock] #vulpes-lock-fingerprint {
+  position: absolute;
+  top: 40px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 60px;
+  height: 60px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: white;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+#vulpes-lock-fingerprint img {
+  width: 42px;
+  height: 42px;
+  pointer-events: none;
+}
+
+#vulpes-lock-use-code { display: none; }
+#lockscreen-panel-main[data-fingerprint-lock] #vulpes-lock-use-code:not([hidden]) {
+  display: block;
+  position: absolute;
+  bottom: calc(100% - 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: .6rem 1.2rem;
+  height: auto;
+  width: max-content;
+  border: 0;
+  color: white;
+  background: transparent;
+  font: inherit;
+  font-size: 1.4rem;
+  font-weight: 300;
+  pointer-events: auto;
+}
+
+@media (min-width: 768px) {
+  #lockscreen-panel-main[data-fingerprint-lock] #vulpes-lock-use-code:not([hidden]) {
+    font-size: 2.4rem;
+  }
 }

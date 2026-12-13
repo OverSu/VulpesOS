@@ -12,7 +12,7 @@ define(function(require) {
 
   function makeListener(type, obj) {
     return function() {
-      var args = Array.slice(arguments);
+      var args = Array.prototype.slice.call(arguments);
       this.emit.apply(this, ['messages_' + type].concat(args));
     }.bind(obj);
   }

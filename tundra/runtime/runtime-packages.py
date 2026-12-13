@@ -12,6 +12,8 @@ import tempfile
 import urllib.request
 
 PACKAGES = (
+    ('wlr-randr_0.4.1-1_arm64.deb', 'w/wlr-randr',
+     'bd4897375cc9dd3c45855fb47390a64341dbef2c573fc7ebd4e77b04297b6c68'),
     ('pulseaudio-module-bluetooth_14.2-2+droidian4+git20250504201345.dc4fdb8.next.production_arm64.deb',
      'https://production.repo.droidian.org/pool/main/p/pulseaudio',
      'f0a6fa15835f1e22a5708dc46356bd30bb492d57655f769aaf4df78b6838f4f3'),

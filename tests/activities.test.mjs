@@ -152,3 +152,10 @@ assert.equal(new URL(launches.at(-1)[1]).hash,'#record');
 broker.subscribe({app:camera});
 await openedCamera;
 assert.deepEqual(events.at(-1)[2].source,recording);
+
+const imageSource={name:'open',data:{type:'image/jpeg',blob:{__vulpesBlobV1:true,type:'image/jpeg',base64:'/9j/2Q=='},allowSave:true,filename:'sms-attachments/photo.jpg'}};
+const galleryViewer={id:'gallery',origin:'http://gallery.localhost',manifest:{activities:{open:{href:'/open.html',filters:{type:['image/jpeg']},returnValue:true}}}};
+const viewerBroker=new Activities({identity:p=>p.app,apps:()=>[sms,galleryViewer],launch:()=>{},notify:()=>{},uuid:()=>'image'});
+assert.equal(isGaiaActivity(imageSource),true);
+assert.equal(viewerBroker.route(imageSource,sms).url.pathname,'/open.html');
+assert.equal(isGaiaActivity({name:'open',data:{type:'image/jpeg'}}),false);

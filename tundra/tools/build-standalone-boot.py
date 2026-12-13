@@ -31,6 +31,18 @@ def storage_scripts(init, native, volume, trial):
                             b': "${SYSTEM_IMAGE:?A bundled system image is required}"\nLOWER=/run/tundra-system')
     native = native.replace(b'/installed', b'/volume')
     native = native.replace(b'/reference/volume', b'/reference/tundra-volume')
+    mount_volume = b'mount --move /volume /newroot/reference/tundra-volume'
+    native = native.replace(mount_volume, mount_volume + b"""
+# A RAM trial loses its overlay on reboot. Keep its RTC checkpoint on the
+# Vulpes volume, separate from the installed system and its user data.
+if [ -z "${STATE_IMAGE:-}" ]; then
+    clock=/newroot/reference/tundra-volume/tundra/trial-clock
+    if mkdir -p "$clock" && mkdir -p /newroot/var/lib/tundra/clock; then
+        mount --bind "$clock" /newroot/var/lib/tundra/clock || echo "Trial clock is volatile" >&2
+    fi
+fi
+
+""")
     if volume.get('hardwareImages'):
         lines = ['mkdir -p /newroot/reference']
         for name in ('vendor.img', 'modem.img'):
@@ -65,6 +77,7 @@ def main():
     parser.add_argument('--boot-control', type=Path, help='Pinned ARM64 qbootctl binary')
     parser.add_argument('--no-maintenance', action='store_true', help='Exclude private USB SSH credentials and server')
     parser.add_argument('--local-debugger', action='store_true', help='Private RAM tests: loopback Marionette, never a public image')
+    parser.add_argument('--ota-policy', type=Path, help='Embed a signed-feed public key and release sequence')
     args = parser.parse_args(); os.umask(0o077)
     if args.local_debugger and args.no_maintenance: parser.error('Local debugger requires a private maintenance image')
     volume = checked_volume(args.volume)
@@ -113,6 +126,15 @@ ln -sf ../tundra-boot-success.service /newroot/etc/systemd/system/tundra.target.
             files.pop(name,None)
     files['init']['data']=init; files['native-root.sh']['data']=native
     files['standalone-mount.sh']={'mode':stat.S_IFREG|0o755,'data':mount}
+    if args.ota_policy:
+        from importlib.util import module_from_spec, spec_from_file_location
+        spec = spec_from_file_location('ota_package', ROOT/'ota/package.py')
+        package = module_from_spec(spec)
+        spec.loader.exec_module(package)
+        policy = json.loads(args.ota_policy.read_text())
+        if policy['installed'] != bool(args.no_maintenance and not args.container_trial and args.boot_control):
+            parser.error('OTA installation requires a public persistent image with boot control')
+        package.add_client(files, policy)
     files['volume']={'mode':stat.S_IFDIR|0o755,'data':b''}
     entries=[]
     for name, item in sorted(files.items()):

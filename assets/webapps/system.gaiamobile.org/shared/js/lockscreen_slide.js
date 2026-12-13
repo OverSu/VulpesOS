@@ -270,6 +270,10 @@
   LockScreenSlidePrototype.handleEvent =
     function(evt) {
       switch (evt.type) {
+        case 'resize':
+          this._resizeCanvas();
+          break;
+
         case 'screenchange':
           // Don't lock if screen is turned off by promixity sensor.
           if (evt.detail.screenOffBy == 'proximity') {
@@ -289,9 +293,11 @@
           if (evt.target !== this.area || evt.touches.length > 1) {
             return;
           }
+          this._resizeCanvas();
           this.states.touch.id = evt.touches[0].identifier;
-          this._onSlideBegin(this._dpx(evt.touches[0].pageX));
+          this._onSlideBegin(this._touchX(evt.touches[0]));
           window.addEventListener('touchend', this);
+          window.addEventListener('touchcancel', this);
           window.addEventListener('touchmove', this);
           break;
 
@@ -299,16 +305,17 @@
           // In order to prevent pocket unlocks we reset the slide progress and
           // end the gesture detection if a new touch point appears on screen.
           if (evt.touches.length > 1) {
+            this.states.slideReachEnd = false;
             this._endGesture();
             return;
           }
           // Records touch states.
           this._onTouchMove(
-            this._dpx(evt.touches[0].pageX),
+            this._touchX(evt.touches[0]),
             this._dpx(evt.touches[0].pageY)
           );
           if (this.states.sliding) {
-            this._onSliding(this._dpx(evt.touches[0].pageX));
+            this._onSliding(this._touchX(evt.touches[0]));
           }
           break;
 
@@ -317,6 +324,18 @@
             return;
           }
 
+          // The release can reach the icon after the last touchmove.
+          if (this.states.sliding) {
+            var last = evt.changedTouches[0];
+            var x = this._touchX(last);
+            this._onTouchMove(x, this._dpx(last.pageY));
+            this._onSliding(x);
+          }
+          this._endGesture();
+          break;
+
+        case 'touchcancel':
+          this.states.slideReachEnd = false;
           this._endGesture();
           break;
 
@@ -351,10 +370,7 @@
       this.areas.left.addEventListener('click', this);
       this.areas.right.addEventListener('click', this);
 
-      // Capture the first overlay change and do the delayed initialization.
-      this.layout = (ScreenLayout && ScreenLayout.getCurrentLayout &&
-                     ScreenLayout.getCurrentLayout()) ?
-                      ScreenLayout.getCurrentLayout() : 'tiny';
+      window.addEventListener('resize', this);
 
       var center = this.center;
       this.arrows.left = new Image();
@@ -396,21 +412,6 @@
           this.arrows.right.height);
       }).bind(this);
 
-      this.width = this._dpx(window.innerWidth);
-      this.height = this._dpx(80);
-
-      this.canvas.width = this.width;
-      this.canvas.height = this.height;
-
-      // Shrink the canvas back to keep the density.
-      this.canvas.style.width = window.innerWidth + 'px';
-      this.canvas.style.height = 80 + 'px';
-
-      this.center.x =
-        this.canvas.offsetLeft + this.canvas.width >> 1;
-      this.center.y =
-        this.canvas.offsetTop + this.canvas.height >> 1;
-
       this.handle.radius =
         this._dpx(this.handle.radius);
 
@@ -430,14 +431,32 @@
 
       this.iconBG.radius = this._dpx(this.iconBG.radius);
 
-      this.canvas.getContext('2d').save();
+      this._resizeCanvas();
+    };
 
-      // Need to move the context toward right, to compensate the circle which
-      // would be draw at the center, and make it align too left.
-      this.canvas.getContext('2d', this.handle.radius << 1, 0);
+  LockScreenSlidePrototype._touchX = function(touch) {
+    return this._dpx(touch.clientX - this.canvas.getBoundingClientRect().left);
+  };
 
-      // We don't reset the arrows because it need to be draw while image
-      // got loaded, which is a asynchronous process.
+  LockScreenSlidePrototype._resizeCanvas = function() {
+      var width = this.canvas.parentNode.clientWidth || window.innerWidth;
+      var layout = ScreenLayout && ScreenLayout.getCurrentLayout ?
+        ScreenLayout.getCurrentLayout() : 'tiny';
+      var pixels = this._dpx(width);
+      if (this.width === pixels && this.layout === layout) {
+        return;
+      }
+
+      if (this.states.sliding) {
+        this.handleEvent({type: 'touchcancel'});
+      }
+      this.layout = layout;
+      this.width = this.canvas.width = pixels;
+      this.height = this.canvas.height = this._dpx(80);
+      this.canvas.style.width = width + 'px';
+      this.canvas.style.height = '80px';
+      this.center.x = this.width >> 1;
+      this.center.y = this.height >> 1;
 
       var trackLength = 'tiny' === this.layout ?
         this.track.length.tiny : this.track.length.large;
@@ -467,6 +486,11 @@
       // Draw the handle.
       this._resetHandle();
       this._resetTouchStates();
+      [this.arrows.left, this.arrows.right].forEach(function(arrow) {
+        if (arrow.complete && arrow.naturalWidth) {
+          arrow.onload();
+        }
+      });
     };
 
   /**
@@ -581,6 +605,7 @@
     function lss_endGesture() {
       window.removeEventListener('touchmove', this);
       window.removeEventListener('touchend', this);
+      window.removeEventListener('touchcancel', this);
 
       this.states.sliding = false;
       this._onSlideEnd();
@@ -594,6 +619,8 @@
       if (this._stopped) { return; }
       window.removeEventListener('touchmove', this);
       window.removeEventListener('touchend', this);
+      window.removeEventListener('touchcancel', this);
+      window.removeEventListener('resize', this);
       this.area.removeEventListener('touchstart', this);
       this._stopped = true;
     };
@@ -603,7 +630,10 @@
       if (!this._stopped) { return; }
       window.addEventListener('touchmove', this);
       window.addEventListener('touchend', this);
+      window.addEventListener('touchcancel', this);
       this.area.addEventListener('touchstart', this);
+      window.addEventListener('resize', this);
+      this._resizeCanvas();
       this._stopped = false;
     };
 

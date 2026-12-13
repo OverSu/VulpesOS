@@ -35,7 +35,13 @@
     form.setAttribute('aria-labelledby', 'vulpes-select-title');
     const fr = (document.documentElement.lang || navigator.language).startsWith('fr');
     form.querySelector('[data-action="cancel"]').textContent = fr ? 'Annuler' : 'Cancel';
-    form.querySelector('h1').textContent = document.getElementById(select.getAttribute('aria-labelledby'))?.textContent || select.closest('li')?.querySelector('span[data-l10n-id],label,p')?.textContent || (fr ? 'Choisir une option' : 'Choose an option');
+    const labelledBy = (select.getAttribute('aria-labelledby') || '').split(/\s+/)
+      .map(id => document.getElementById(id)?.textContent.trim()).filter(Boolean).join(' ');
+    const label = select.labels?.[0]?.cloneNode(true);
+    label?.querySelectorAll('select, .vulpes-select-label, [aria-hidden="true"]').forEach(node => node.remove());
+    form.querySelector('h1').textContent = labelledBy || select.getAttribute('aria-label') ||
+      label?.textContent.trim() || select.closest('li')?.querySelector('span[data-l10n-id],p')?.textContent ||
+      (fr ? 'Choisir une option' : 'Choose an option');
     const chosen = new Set([...select.options].flatMap((o,i) => o.selected ? [i] : []));
     const list = form.querySelector('ol');
     if (select.multiple) list.setAttribute('aria-multiselectable', 'true');

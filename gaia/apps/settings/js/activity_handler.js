@@ -164,9 +164,15 @@
       if (!this._readyPromise) {
         this._readyPromise = new Promise((resolve) => {
           navigator.mozSetMessageHandler('activity', (activity) => {
+            var alreadyStarted = !!this._currentActivity;
             this._currentActivity = activity;
             this._handleActivity(this._currentActivity.source);
             this._registerListener();
+            if (alreadyStarted) {
+              require(['modules/settings_service'], service => {
+                service.navigate(this.targetPanelId, this.targetPanelOptions || {});
+              });
+            }
             resolve();
           });
         });

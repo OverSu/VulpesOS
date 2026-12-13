@@ -180,6 +180,7 @@ function connectNative() {
       activeWebView = null;
       notify(peer, 'view', {contextId, type:'close', detail:{}});
     }
+    if (message.type === 'hide-keyboard') input.hide();
     if (['home', 'holdhome'].includes(message.type)) broadcast(message.type, {}, 'system');
     if (message.type === 'android-screen-off') {
       pendingScreenLock = true;
@@ -420,13 +421,13 @@ async function handle(peer, request) {
     }
     if (params.name !== 'view' || params.data?.type !== 'url')
       throw Error('ACTIVITY_NOT_SUPPORTED');
-    return openWeb(params.data.url);
+    return openWeb(params.data.url, params.data.isPrivate);
   }
   if (method === 'views.request') {
     if (!app.manifest.permissions?.browser && !app.manifest.permissions?.['embed-apps'])
       throw Error('PERMISSION_DENIED');
     if (params.operation === 'open') {
-      await openWeb(params.url);
+      await openWeb(params.url, params.isPrivate);
       activeWebView = {peer, contextId:params.contextId};
       notify(peer, 'view', {
         contextId: params.contextId,
@@ -449,7 +450,12 @@ async function handle(peer, request) {
   }
   if (method === 'desktop.navigation') {
     if (app.id !== 'system' || typeof params?.home !== 'boolean') throw Error('PERMISSION_DENIED');
-    return browser.runtime.sendNativeMessage('vulpes', { type: 'navigation', home: params.home, trayOverHome: params.trayOverHome === true });
+    const background = params.background === 'transparent' || /^#[0-9a-f]{6}$/i.test(params.background) ? params.background : '#000000';
+    const ring = /^#[0-9a-f]{6}$/i.test(params.ring) ? params.ring : '#ffffff';
+    return browser.runtime.sendNativeMessage('vulpes', { type:'navigation', home:params.home && !params.recents,
+      background, ring, dark:params.dark === true, recents:params.recents === true,
+      hidden:!!(params.lockscreen || params.powerSplash || params.bootSplash),
+      keyboardVisible:params.keyboardVisible === true, trayOpen:params.trayOpen === true });
   }
   if (method === 'desktop.screen') {
     if (!app.manifest.permissions?.power) throw Error('PERMISSION_DENIED');
@@ -460,11 +466,11 @@ async function handle(peer, request) {
   if (method === 'media.request') return media(app, params);
   throw Error('METHOD_NOT_SUPPORTED');
 }
-async function openWeb(url) {
+async function openWeb(url, isPrivate) {
   const parsed = new URL(url);
   if (!['http:', 'https:'].includes(parsed.protocol) || parsed.hostname.endsWith('.localhost'))
     throw Error('URL_SCHEME_DENIED');
-  return browser.runtime.sendNativeMessage('vulpes', { type: 'open', url: parsed.href });
+  return browser.runtime.sendNativeMessage('vulpes', { type: 'open', url: parsed.href, isPrivate: isPrivate === true });
 }
 async function media(app, p) {
   const access = app.manifest.permissions?.['device-storage:' + p.type]?.access || '';

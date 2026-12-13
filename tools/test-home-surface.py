@@ -12,7 +12,10 @@ probe=importlib.util.module_from_spec(spec);spec.loader.exec_module(probe)
 with Client(2857) as c:
     probe.register(c)
     probe.evaluate(c,'system',"ScreenManager.turnScreenOn(true);if(Service.query('locked'))await Service.request('unlock',{forcibly:true});return true;")
-    hit_area=c.execute("const d=Services.wm.getMostRecentWindow('vulpes:host').document,b=d.getElementById('home'),r=b.getBoundingClientRect(),y=r.y+r.height/2;return [d.elementFromPoint(r.x+r.width/2,y)===b,d.elementFromPoint(2,y)===b,r.width];")
+    for _ in range(50):
+        hit_area=c.execute("const d=Services.wm.getMostRecentWindow('vulpes:host').document,b=d.getElementById('home'),r=b.getBoundingClientRect(),y=r.y+r.height/2;return [d.elementFromPoint(r.x+r.width/2,y)===b,d.elementFromPoint(2,y)===b,r.width];")
+        if hit_area[0]:break
+        time.sleep(.1)
     assert hit_area == [True,False,44],hit_area
     def state():
         return c.execute("const w=Services.wm.getMostRecentWindow('vulpes:host'),d=w.document,b=d.getElementById('home-bar');return {app:d.documentElement.dataset.navApp,home:d.documentElement.hasAttribute('home-active'),bottom:d.documentElement.hasAttribute('home-at-bottom'),height:w.innerHeight,screen:d.getElementById('screen').clientHeight,bar:b.clientHeight,background:w.getComputedStyle(b).backgroundImage,color:w.getComputedStyle(b).backgroundColor,ring:w.getComputedStyle(d.getElementById('home'),'::before').color};")
@@ -45,13 +48,17 @@ with Client(2857) as c:
         probe.evaluate(c,'system',open_overlay+';return true;')
         if open_overlay.startswith('UtilityTray'):
             for _ in range(50):
-                if c.execute("return Services.wm.getMostRecentWindow('vulpes:host').document.documentElement.hasAttribute('tray-over-home');"):break
+                if c.execute("return Services.wm.getMostRecentWindow('vulpes:host').document.documentElement.hasAttribute('tray-open');"):break
                 time.sleep(.05)
             tray=state()
-            assert tray['home'] and tray['screen']==home['screen'] and tray['bar']==0,tray
+            assert tray['home'] and tray['screen']==home['screen'] and tray['bar']==home['bar'],tray
+            assert tray['color']=='rgb(51, 51, 51)' and tray['ring']=='rgb(255, 255, 255)',tray
         else:
             power = wait(False)
-            footer = probe.evaluate(c,'system',"const b=document.querySelector('#sleep-menu button'),r=b.getBoundingClientRect();return [getComputedStyle(b.closest('gaia-buttons')).backgroundColor,r.bottom,document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b];")['value']
+            for _ in range(50):
+                footer = probe.evaluate(c,'system',"const b=document.querySelector('#sleep-menu button'),r=b.getBoundingClientRect();return [getComputedStyle(b.closest('gaia-buttons')).backgroundColor,r.bottom,document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b];")['value']
+                if footer[1]<=power['screen'] and footer[2]:break
+                time.sleep(.1)
             assert power['color']==footer[0] and power['ring']=='rgb(255, 255, 255)',power
             assert footer[1]<=power['screen'] and footer[2],footer
         probe.evaluate(c,'system',close_overlay+';return true;')
@@ -59,9 +66,9 @@ with Client(2857) as c:
         if open_overlay.startswith('UtilityTray'):
             for _ in range(50):
                 restored=state()
-                if restored['bar']:break
+                if restored['color']==bottom['color']:break
                 time.sleep(.05)
-            assert restored['bar']==home['bar'] and restored['screen']==home['screen'],restored
+            assert restored['bar']==home['bar'] and restored['screen']==home['screen'] and restored['color']==bottom['color'],restored
     result=probe.evaluate(c,'system','await VulpesCompat.call("apps.launch",{manifestURL:"http://settings.localhost:8765/manifest.webapp"});return true;')
     assert result.get('value'),result
     app=wait(False,'settings');assert app['background']=='none' and app['color']=='rgba(0, 0, 0, 0)',app
@@ -77,7 +84,11 @@ with Client(2857) as c:
     else:
         raise AssertionError('Recent apps did not open')
     recent=state()
-    assert recent['screen']==recent['height'] and recent['background']=='none' and recent['color']=='rgba(0, 0, 0, 0)',recent
+    assert recent['screen']==recent['height']-recent['bar'] and recent['background']=='none' and recent['color']=='rgba(0, 0, 0, 0)',recent
+    buttonBottoms=probe.evaluate(c,'system',"""
+      return [...document.querySelectorAll('#task-manager-buttons button')].map(button=>button.getBoundingClientRect().bottom);
+    """)['value']
+    assert len(buttonBottoms)==2 and all(0<bottom<=recent['height']-recent['bar'] for bottom in buttonBottoms),buttonBottoms
     denied=probe.evaluate(c,'settings','try {await VulpesCompat.call("desktop.navigation",{home:true});return false;} catch(e) {return true;}')
     assert denied.get('value'),denied
     deniedScroll=probe.evaluate(c,'settings','try {await VulpesCompat.call("desktop.homeScroll",{bottom:true});return false;} catch(e) {return true;}')
@@ -88,7 +99,9 @@ with Client(2857) as c:
       let frames=0,settled=0;
       function paint(){
         const style=w.getComputedStyle(bar);
-        if(screen.clientHeight!==w.innerHeight || style.backgroundColor!=='rgba(0, 0, 0, 0)')
+        const reserved=root.hasAttribute('recents');
+        const expectedHeight=w.innerHeight-(reserved ? bar.clientHeight : 0);
+        if(screen.clientHeight!==expectedHeight || (reserved && w.getComputedStyle(root).backgroundColor!=='rgb(51, 51, 51)') || style.backgroundColor!=='rgba(0, 0, 0, 0)')
           return done({error:'Exposed navigation strip',height:screen.clientHeight,background:style.backgroundColor});
         if(root.hasAttribute('home-active') && !root.hasAttribute('recents')) settled++;
         if(++frames>400 || settled>=3) return done({frames,settled});

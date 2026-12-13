@@ -111,10 +111,19 @@ final class GaiaServer implements Closeable {
         return;
       }
       if (path.endsWith("/")) path += "index.html";
-      if (InstalledApps.valid(app)) {
+      if (InstalledApps.valid(app) && !path.equals("/_vulpes/package-visibility.js")) {
         byte[] body=installed.read(app,path.substring(1));
         if(body==null){error(out,404);return;}
         String ext=path.substring(path.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
+        if (ext.equals("html") || ext.equals("htm")) {
+          // A byte-preserving view keeps legacy document encodings intact.
+          String html = new String(body, StandardCharsets.ISO_8859_1);
+          java.util.regex.Matcher head = java.util.regex.Pattern.compile("(?i)<head(?:\\s[^>]*)?>").matcher(html);
+          java.util.regex.Matcher doctype = java.util.regex.Pattern.compile("(?i)^\\s*<!doctype[^>]*>").matcher(html);
+          int at = head.find() ? head.end() : doctype.find() ? doctype.end() : 0;
+          body = (html.substring(0, at) + "<script src=\"/_vulpes/package-visibility.js\"></script>" +
+            html.substring(at)).getBytes(StandardCharsets.ISO_8859_1);
+        }
         String mime=MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
         if(ext.equals("js"))mime="text/javascript";
         if(ext.equals("webapp"))mime="application/json";

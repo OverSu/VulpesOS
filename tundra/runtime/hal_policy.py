@@ -22,8 +22,9 @@ NETWORK_SERVICES = frozenset(('irsc_util', 'vendor.per_mgr', 'vendor.rmt_storage
 
 # PulseAudio opens the primary audio HAL through libhybris. A second Android
 # audio service competes for its ACDB calibration buffers on Sargo.
-HARDWARE_SERVICES = frozenset(('vendor.bluetooth-1-0', 'vendor.qcrild', 'netmgrd', 'netd-hal-1-1-stub', 'ipastart_sh', 'vendor.google.radioext@1.0',
-                               'vendor.camera-provider-2-4',
+# Sargo's vendor init starts loc_launcher for the XTRA assistance daemon.
+HARDWARE_SERVICES = frozenset(('gnss_service', 'loc_launcher', 'vendor.bluetooth-1-0', 'vendor.qcrild', 'netmgrd', 'netd-hal-1-1-stub', 'ipastart_sh', 'vendor.google.radioext@1.0',
+                               'vendor.camera-provider-2-4', 'sensors.qti', 'adsprpcd', 'adsprpcd_sensorspd',
                                'camera_service', 'minimedia', 'minisf', 'miniaf'))
 
 def is_init_script(path):

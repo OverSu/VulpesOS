@@ -1,0 +1,14 @@
+<Test>
+  <TestCaseID>Vulpes</TestCaseID>
+  <DecodeSession>
+    <CompressionFormat>VIDEO_CodingAVC</CompressionFormat>
+    <InputFile>test.264</InputFile>
+    <SourceWidth>1280</SourceWidth>
+    <SourceHeight>720</SourceHeight>
+    <PlaybackMode>DYNAMIC_PORT_RECONFIG</PlaybackMode>
+    <MetaMode>0</MetaMode>
+    <OutFile>/data/local/tmp/vp-codec-trial/frames.yuv</OutFile>
+    <SinkType>FILE</SinkType>
+    <nFramesToParse>30</nFramesToParse>
+  </DecodeSession>
+</Test>

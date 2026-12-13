@@ -100,6 +100,14 @@ ln -sf ../tundra-boot-success.service /newroot/etc/systemd/system/tundra.target.
 # Installed lower layers stay reachable for the overlay/loop driver until reboot.
 mkdir -p /newroot/reference/tundra-volume
 mount --move /volume /newroot/reference/tundra-volume
+# A RAM trial loses its overlay on reboot. Keep its RTC checkpoint on the
+# Vulpes volume, separate from the installed system and its user data.
+if [ -z "${STATE_IMAGE:-}" ]; then
+    clock=/newroot/reference/tundra-volume/tundra/trial-clock
+    if mkdir -p "$clock" && mkdir -p /newroot/var/lib/tundra/clock; then
+        mount --bind "$clock" /newroot/var/lib/tundra/clock || echo "Trial clock is volatile" >&2
+    fi
+fi
 # Public boot: no USB maintenance account or shared SSH key.
 for fs in dev proc sys run; do mount --move "/$fs" "/newroot/$fs"; done
 # A static watchdog survives switch_root without needing the old /bin or /proc.

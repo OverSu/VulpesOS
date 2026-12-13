@@ -43,18 +43,8 @@ window.GaiaPinCard = (function(win) {
       this.bgElement.style.backgroundColor = background.themeColor || '#4d4d4d';
       var opacity = background.themeColor ? '0.30' : '0.15';
       var computedStyle = window.getComputedStyle(this.bgElement);
-      var colorCodes;
-
-      try {
-        colorCodes = getColorCodes(computedStyle.backgroundColor);
-      } catch (error) {
-        colorCodes = DEFAULT_COLOR;
-        opacity = 0.15;
-      }
-
-      // Adding opacity to the background color
-      var rgbaColor = colorCodes.slice(1).join(',') + ', ' + opacity;
-      var bgColorRgba = 'rgba(' + rgbaColor + ')';
+      var channels = getColorCodes(computedStyle.backgroundColor);
+      var bgColorRgba = 'rgba(' + channels.join(',') + ', ' + opacity + ')';
       var computedWidth = computedStyle.width;
       var width = computedWidth === 'auto' ? '140px' : computedWidth;
       var shadow = 'inset 0 0 0 ' + width;
@@ -121,7 +111,7 @@ window.GaiaPinCard = (function(win) {
 
   function getColorCodes(color) {
     var colorCodes = /rgb\((\d+), (\d+), (\d+)\)/.exec(color);
-    return colorCodes;
+    return colorCodes ? colorCodes.slice(1) : DEFAULT_COLOR;
   }
 
   function getDescription(meta) {

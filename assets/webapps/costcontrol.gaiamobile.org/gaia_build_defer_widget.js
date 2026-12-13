@@ -35,4 +35,22 @@ if(mode==='updating'){views.balance.classList.add('updating');}}
 window.addEventListener('airplaneModeDisabled',function _onAirplanemodeDisabled(evt){if(evt.detail&&evt.detail.serviceId==='data'){SimManager.requestDataSimIcc(checkSIMStatus);}});function initWidget(){var isWaitingForIcc=false;function waitForIccAndCheckSim(){if(!isWaitingForIcc){var iccManager=window.navigator.mozIccManager;iccManager.addEventListener('iccdetected',function _oniccdetected(){isWaitingForIcc=false;iccManager.removeEventListener('iccdetected',_oniccdetected);if(AirplaneModeHelper.getStatus()==='disabled'){SimManager.requestDataSimIcc(checkSIMStatus);}});isWaitingForIcc=true;}}
 SimManager.requestDataSimIcc(checkSIMStatus,function _errorNoSim(){AirplaneModeHelper.ready(function(){waitForIccAndCheckSim();var errorMessageId=(AirplaneModeHelper.getStatus()==='enabled')?'airplane-mode':'no-sim3';console.warn('Error when trying to get the ICC ID');Widget.showSimError(errorMessageId);});});AirplaneModeHelper.addEventListener('statechange',function _onAirplaneModeChange(state){if(state==='enabled'){Widget.showSimError('airplane-mode');}else if(isWaitingForIcc){var updateTextOnly=true;Widget.showSimError('no-sim3',updateTextOnly);}});}
 return{init:function(){var SCRIPTS_NEEDED=['js/common.js','js/utils/toolkit.js'];if(!window.navigator.mozMobileConnections||!window.navigator.mozIccManager||!window.navigator.mozNetworkStats){LazyLoader.load(SCRIPTS_NEEDED,function _showError(){Widget.showSimError('no-sim3');});}else{SCRIPTS_NEEDED=['js/sim_manager.js','js/common.js','js/utils/toolkit.js','js/utils/debug.js'];LazyLoader.load(SCRIPTS_NEEDED,initWidget);}},showSimError:_showSimError,reset:function(){document.removeEventListener('visibilitychange',_onVisibilityChange);window.removeEventListener('hashchange',_onHashChange);window.removeEventListener('localized',_onLocalize);leftPanel.removeEventListener('click',_openDataUsageTab);if(views.balance){views.balance.removeEventListener('click',_openBalanceTab);}
-if(views.telephony){views.telephony.removeEventListener('click',_openTelephonyTab);}}};}());Widget.init();
+if(views.telephony){views.telephony.removeEventListener('click',_openTelephonyTab);}}};}());if (window.VulpesPlatform === 'tundra' && window.VulpesNativeTelephony && !window.VulpesNativeRadioStatus) {
+  async function refreshUsage() {
+    const view = document.querySelector('#cost-control');
+    view.hidden = false;
+    view.classList.add('full');
+    for (const id of ['right-panel','datausage-limit-view']) document.getElementById(id).hidden = true;
+    const label = document.querySelector('#datausage-view .meta');
+    const fr = navigator.language.startsWith('fr');
+    label.textContent = fr ? 'Données mobiles depuis le démarrage' : 'Mobile data since startup';
+    const value = document.getElementById('mobile-usage-value');
+    try {
+      const bytes = await VulpesCompat.call('platform.mobileUsage',{});
+      value.textContent = new Intl.NumberFormat(navigator.language,{style:'unit',unit:'megabyte',maximumFractionDigits:1}).format(bytes / 1000000);
+    } catch { value.textContent = '—'; }
+  }
+  refreshUsage();
+  addEventListener('message',e=>{if(e.source===parent && e.origin==='http://system.localhost:'+location.port && e.data==='refresh-usage')refreshUsage();});
+  document.querySelector('#cost-control').onclick = ()=>VulpesCompat.call('apps.launch',{manifestURL:location.origin+'/manifest.webapp'});
+} else Widget.init();

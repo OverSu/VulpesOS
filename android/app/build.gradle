@@ -5,7 +5,9 @@ android {
     namespace 'org.vulpes_os.preview'
     compileSdk { version = release(37) { minorApiLevel = 2 } }
     buildToolsVersion '37.0.0'
+    buildFeatures { buildConfig = true }
     defaultConfig {
+        buildConfigField "String", "GECKO_UA_VERSION", "\"${vulpesRelease.geckoview.tokenize('.')[0]}.0\""
         applicationId 'org.vulpes_os.preview'
         minSdk 26
         targetSdk 37

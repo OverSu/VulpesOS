@@ -202,7 +202,7 @@ var cards = {
     args = args || {};
 
     if (!cardDef) {
-      var cbArgs = Array.slice(arguments);
+      var cbArgs = Array.prototype.slice.call(arguments);
       this._pendingPush = [type];
 
       // Only eat clicks if the card will be visibly displayed.
@@ -301,7 +301,7 @@ var cards = {
       this.tellCard(query, args);
       return false;
     } else {
-      this.pushCard.apply(this, Array.slice(arguments));
+      this.pushCard.apply(this, Array.prototype.slice.call(arguments));
       return true;
     }
   },

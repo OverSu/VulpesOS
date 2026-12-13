@@ -551,8 +551,8 @@ var GestureDetector = (function() {
       d.touch2 = t.identifier;
 
       // Get the two Touch objects
-      var t1 = e.touches.identifiedTouch(d.touch1);
-      var t2 = e.touches.identifiedTouch(d.touch2);
+      var t1 = Array.from(e.touches).find(touch => touch.identifier === d.touch1);
+      var t2 = Array.from(e.touches).find(touch => touch.identifier === d.touch2);
 
       // Compute and remember the initial distance and angle
       d.startDistance = d.lastDistance = touchDistance(t1, t2);
@@ -569,8 +569,8 @@ var GestureDetector = (function() {
       }
 
       // Get the two Touch objects
-      var t1 = e.touches.identifiedTouch(d.touch1);
-      var t2 = e.touches.identifiedTouch(d.touch2);
+      var t1 = Array.from(e.touches).find(touch => touch.identifier === d.touch1);
+      var t2 = Array.from(e.touches).find(touch => touch.identifier === d.touch2);
 
       // Compute the new midpoints, distance and direction
       var midpoint = midpoints(e, t1, t2);
@@ -2066,9 +2066,10 @@ MediaFrame.prototype.zoom = function zoom(scale, fixedX, fixedY, time) {
     this._switchToFullSizeImage();
   }
 
-  // Never zoom in farther than the native resolution of the image
-  if (this.fit.scale * scale > 1) {
-    scale = 1 / (this.fit.scale);
+  // Allow small images, including MMS thumbnails, to zoom past native resolution.
+  var maxScale = Math.max(1, this.fit.baseScale * 3);
+  if (this.fit.scale * scale > maxScale) {
+    scale = maxScale / this.fit.scale;
   }
   // And never zoom out to make the image smaller than it would normally be
   else if (this.fit.scale * scale < this.fit.baseScale) {

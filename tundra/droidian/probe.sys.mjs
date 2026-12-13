@@ -219,13 +219,20 @@ export async function run(win) {
         report.capabilities = await evaluate('system', "return await VulpesCompat.call('platform.capabilities', {});");
         report.checks.nativeIdentity = report.capabilities.platform === 'tundra';
         report.checks.batteryRead = report.hardware.available && Number.isFinite(report.hardware.battery?.level);
-        try {
-          report.checks.callScreenReady = await evaluate('system',
-            "return !!navigator.mozTelephony && !!document.querySelector('.callscreenWindow') && Array.isArray(await VulpesCompat.call('platform.calls', {}));");
-        } catch (error) {
-          report.checks.callScreenReady = false;
-          report.callScreenError = String(error);
-        }
+        // oFono can register after Gaia paints the home screen on a cold boot.
+        // Confirm the actual call service before acknowledging the boot slot.
+        const radioDeadline = win.performance.now() + 150000;
+        do {
+          try {
+            report.checks.callScreenReady = await evaluate('system',
+              "return !!navigator.mozTelephony && !!document.querySelector('.callscreenWindow') && Array.isArray(await VulpesCompat.call('platform.calls', {}));");
+            if (report.checks.callScreenReady) { delete report.callScreenError; break; }
+          } catch (error) {
+            report.checks.callScreenReady = false;
+            report.callScreenError = String(error);
+          }
+          await sleep(2500);
+        } while (win.performance.now() < radioDeadline);
         try {
           const { tundraRadio } = ChromeUtils.importESModule('resource://vulpes/host/Tundra.sys.mjs');
           const state = await tundraRadio('status');
@@ -775,6 +782,50 @@ export async function run(win) {
       } catch(error) {smsReport.error=String(error);}
       finally {win.document.getElementById('home')?.click();}
       await IOUtils.writeJSON(`${root}/logs/sms-display.json`,smsReport);
+    }
+    const marker = root + '/logs/test-p27-input-pins';
+    if (await IOUtils.exists(marker)) {
+      await IOUtils.remove(marker);
+      const results = {};
+      const url = 'https://example.org/?vulpes-qualification=' + Date.now();
+      try {
+        await evaluate('system','ScreenManager.turnScreenOn(true);if(Service.query("locked"))await Service.request("unlock",{forcibly:true});return true;');
+        await evaluate('system', 'await VulpesCompat.call("apps.launch",{manifestURL:"http://sms.localhost:8765/manifest.webapp"});return true;');
+        await wait('sms','return !!document.querySelector("#threads-composer-link");');
+        await evaluate('sms','await Navigation.toPanel("thread-list");await Navigation.toPanel("composer");return true;');
+        await tap('sms','#messages-input',12000);
+        const caret = 'const c=document.querySelector("[data-vulpes-caret]");return c&&!c.hidden&&c.getBoundingClientRect().width>0&&{x:c.getBoundingClientRect().x,h:c.getBoundingClientRect().height};';
+        await sleep(600);
+        results.focus=await evaluate('sms',`const e=document.activeElement,s=getSelection(),r=s.rangeCount?s.getRangeAt(0):null;return {id:e.id,editable:e.isContentEditable,doc:document.hasFocus(),field:e.getBoundingClientRect().toJSON(),caret:document.querySelector('[data-vulpes-caret]')?.outerHTML,range:r?.getBoundingClientRect().toJSON(),selection:r?.startContainer.nodeName,visible:e.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})};`);
+        results.before = await evaluate('sms',caret);
+        await tap('keyboard','button[aria-label="a"]',12000);
+        results.after = await evaluate('sms',caret);
+        await evaluate('sms','document.execCommand("undo");return true;');
+      } catch(e) {results.caretError=String(e);}
+      try {
+        win.document.getElementById('home').click();
+        await wait('system', 'return !!document.querySelector(".homescreen.active[transition-state=opened]");',10000);
+        await sleep(900);
+        await evaluate('system','new MozActivity({name:"view",data:{type:"url",url:'+JSON.stringify(url)+'}});return true;');
+        await wait('system','return Service.query("getActiveApp")?.config?.url==='+JSON.stringify(url)+';',12000);
+        await sleep(800);
+        results.toolbar=await evaluate('system',`const c=Service.query('getActiveApp').appChrome; return [c.siteIcon,c.menuButton,c.windowsButton].map(e=>{const r=e.getBoundingClientRect();return {class:e.className,r:r.toJSON(),hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.className}});`);
+        const menu=results.toolbar[1];
+        if(menu.hit==='menu-button') {
+          await tap('system','.appWindow.active .menu-button',8000);
+          await tap('system','[data-id="pin-to-home-screen"]',8000);
+        } else {
+          await tap('system','.appWindow.active .site-icon',8000);
+        }
+        await tap('system','#pin-page-container [data-action="pin-page"]',8000);
+        win.document.getElementById('home').click();
+        results.card = await wait('homescreen','return [...document.querySelectorAll("#pages gaia-pin-card")].some(c=>c.dataset.id==='+JSON.stringify(url)+');',8000);
+      } catch(e) {results.pinError=String(e);}
+      finally {
+        await evaluate('system','await Service.request("Places:setPinned",'+JSON.stringify(url)+',false);return true;').catch(()=>{});
+        win.document.getElementById('home').click();
+      }
+      await IOUtils.writeJSON(root+'/logs/p27-input-pins.json',results);
     }
     const inputMarker = `${root}/logs/test-keyboard`;
     if (await IOUtils.exists(inputMarker)) {

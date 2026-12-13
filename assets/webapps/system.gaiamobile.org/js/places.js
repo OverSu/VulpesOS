@@ -45,7 +45,7 @@
      * @memberof Places.prototype
      * @type {Boolean}
      */
-    writeInProgress: false,
+    pendingWrite: null,
 
     /**
      * A queue of screenshot URLs that we are loading.
@@ -235,24 +235,14 @@
      * @memberof Places.prototype
      */
     editPlace: function(url, fun) {
-      return new Promise(resolve => {
-        this.getStore().then(store => {
-          var rev = store.revisionId;
-          store.get(url).then(place => {
-            place = place || this.defaultPlace(url);
-            fun(place, newPlace => {
-              if (this.writeInProgress || store.revisionId !== rev) {
-                return this.editPlace(url, fun);
-              }
-              this.writeInProgress = true;
-              store.put(newPlace, url).then(() => {
-                this.writeInProgress = false;
-                resolve();
-              });
-            });
-          });
-        });
+      var write = (this.pendingWrite || Promise.resolve()).then(async () => {
+        var store = await this.getStore();
+        var place = await store.get(url) || this.defaultPlace(url);
+        var updated = await new Promise(resolve => fun(place, resolve));
+        if (updated) await store.put(updated, url);
       });
+      this.pendingWrite = write.catch(() => {});
+      return write;
     },
 
     /**
@@ -547,6 +537,7 @@
       this.editPlace(url, (place, cb) => {
         var edits = this._placeChanges[url];
         if (!edits) {
+          cb();
           return;
         }
 

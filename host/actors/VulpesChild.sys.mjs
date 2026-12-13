@@ -1,8 +1,14 @@
 import {InputEditor} from 'resource://vulpes/services/input-editor.mjs';
 import {frameUnobscured} from 'resource://vulpes/services/view-visibility.mjs';
 import {requestMediaPermission} from 'resource://vulpes/services/media-permission.mjs';
+import {installSargoCaret} from './sargo-caret.sys.mjs';
 export class VulpesChild extends JSWindowActorChild {
   handleEvent(event) {
+    // A touch on the welcome search field may be the start of a scroll.
+    // Gecko sends focus/click after a tap, and cancels the pointer on a pan.
+    if (event.type === 'pointerdown' && event.pointerType === 'touch' &&
+        this.document.location.hostname === 'search.localhost' &&
+        this.document.location.pathname === '/home/index.html') return;
     if (event.type === 'vulpes-address-focus' &&
         (this.browsingContext.parent || this.document.location.origin !== 'http://system.localhost:8765' ||
          this.document.hidden || event.target !== this.document.activeElement ||
@@ -20,12 +26,17 @@ export class VulpesChild extends JSWindowActorChild {
           this.sendAsyncMessage('Vulpes:InputFocus',null);
         return;
       }
+      if (event.isTrusted && event.type === 'pointerdown' && !this.document.hasFocus()) {
+        this.sendAsyncMessage('Vulpes:ActivateInput');
+      }
       this.editor.focus(element);
+      this.setCaretField?.(element);
       this.sendAsyncMessage('Vulpes:InputFocus',this.inputState());
       return;
     }
     if (event.type !== 'DOMDocElementInserted') return;
     const win = this.contentWindow;
+    if (Services.cpmm.sharedData.get('vulpes:sargo-caret')) this.setCaretField = installSargoCaret(win);
     const request = (data) =>
       new win.Promise((resolve, reject) => {
         try {
@@ -49,7 +60,16 @@ export class VulpesChild extends JSWindowActorChild {
           const bounds = native.getBoundingClientRect();
           const left = Math.max(0, bounds.left);
           let top = Math.max(0, bounds.top);
+          let bottom = Math.min(win.innerHeight, bounds.bottom);
           if (this.document.location.hostname === 'system.localhost') {
+            // The native surface sits above Gaia. Leave the confirmation banner
+            // exposed without hiding the part of the page above it.
+            const banner = this.document.querySelector('#screen > gaia-toast.banner');
+            if (banner?.checkVisibility({checkOpacity:true, checkVisibilityCSS:true})) {
+              const footer = banner.getBoundingClientRect();
+              if (footer.bottom > top && footer.right > left && footer.left < bounds.right)
+                bottom = Math.min(bottom, footer.top);
+            }
             const bar = this.document.getElementById('statusbar');
             if (bar?.checkVisibility({checkOpacity:true, checkVisibilityCSS:true})) {
               const header = bar.getBoundingClientRect();
@@ -59,7 +79,7 @@ export class VulpesChild extends JSWindowActorChild {
           // Gaia's collapsing toolbar can scroll the iframe above the viewport.
           // Hit-test and position the native view within the same visible rectangle.
           const rect = {left, top, width: Math.min(win.innerWidth, bounds.right) - left,
-                        height: Math.min(win.innerHeight, bounds.bottom) - top};
+                        height: bottom - top};
           const unobscured = frameUnobscured(this.document, native, rect);
           params.geometry = {
             left: rect.left + win.mozInnerScreenX,
@@ -90,6 +110,10 @@ export class VulpesChild extends JSWindowActorChild {
   inputState() { return this.editor.state(); }
   edit(params) { return this.editor.edit(params); }
   receiveMessage(message) {
+    if (message.name === 'Vulpes:ReleaseCaret') {
+      this.setCaretField?.(null);
+      return;
+    }
     if (message.name === 'Vulpes:MediaPermission') {
       if (this.document.location.hostname !== 'system.localhost' || this.browsingContext.parent)
         throw new Error('Invalid permission UI');

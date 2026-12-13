@@ -296,20 +296,7 @@ window.GaiaAppIcon = (function(exports) {
       window.performance.mark('appLaunch@' + this.app.origin);
       this.app.launch(this.entryPoint);
     } else {
-      var features = {
-        name: this.bookmark.name,
-        remote: true
-      };
-
-      if (this.bookmark.scope) {
-        features.scope = this.bookmark.scope;
-      }
-
-      window.open(this.bookmark.url, '_samescope', Object.keys(features)
-        .map(function eachFeature(key) {
-          return encodeURIComponent(key) + '=' +
-            encodeURIComponent(features[key]);
-        }).join(','));
+      new MozActivity({name: 'view', data: {type: 'url', url: this.bookmark.url}});
     }
   };
 
@@ -518,17 +505,45 @@ window.GaiaAppIcon = (function(exports) {
       return;
     }
 
-    this._prepareIconLoader();
-
-    // Handle icon loading for bookmarks, app icon loading is more involved
-    // and handled below this block.
     if (this.bookmark) {
-      // Fallback to the default icon
-      if (!this._hasIcon) {
+      // An image can display a site's favicon even when its server disallows
+      // cross-origin pixel reads. The browser handles the HTTP cache.
+      var page = new URL(this.bookmark.url);
+      var fallback = new URL('/favicon.ico', page).href;
+      var src = fallback;
+      try {
+        var candidate = new URL(this.bookmark.icon || fallback, page);
+        if (['https:', 'http:'].includes(candidate.protocol)) src = candidate.href;
+      } catch (_) {}
+      if (this._iconUrl === src && this._hasIcon) return;
+      var image = this._image = document.createElement('img');
+      image.alt = '';
+      image.referrerPolicy = 'no-referrer';
+      image.style.objectFit = 'contain';
+      image.onload = () => {
+        if (this._image !== image) return;
+        this._removeOldIcon();
+        this._container.appendChild(image);
+        this._container.classList.remove('initial-load');
+        this._image = null;
+        this._hasIcon = true;
+        this._hasPredefinedIcon = false;
+        this._iconUrl = src;
+        if (this._pendingIconRefresh) {
+          this._pendingIconRefresh = false;
+          this.refresh();
+        }
+      };
+      image.onerror = () => {
+        if (this._image !== image) return;
+        if (image.src !== fallback) { image.src = fallback; return; }
+        this._prepareIconLoader();
         this._setPredefinedIcon('default');
-      }
+      };
+      image.src = src;
       return;
     }
+    this._prepareIconLoader();
 
     // If the app is downloading/paused/failed to download, use a predefined
     // icon.

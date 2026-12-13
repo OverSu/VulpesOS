@@ -7,16 +7,18 @@ export class Input {
     const app=this.runtime.inputIdentity ? this.runtime.inputIdentity(actor) : this.runtime.identity(actor);
     if (!app || app.id==='keyboard') return;
     if (!state) { if(this.focus?.actor===actor) this.hide(); return; }
+    if (this.focus && this.focus.actor !== actor) this.focus.actor.releaseCaret?.();
     this.focus={actor,state:{...state,id:++this.sequence}};
     this.runtime.broadcast('input-focus',this.focus.state,'system');
     this.runtime.broadcast('input-focus',this.focus.state,'keyboard');
   }
   hide() {
+    this.focus?.actor.releaseCaret?.();
     this.focus=null;
     this.runtime.broadcast('input-focus',null,'system');
     this.runtime.broadcast('input-focus',null,'keyboard');
   }
-  cleanup(actor) { if(this.focus?.actor===actor) this.hide(); }
+  cleanup(actor) { if(this.focus?.actor===actor) { this.focus=null; this.hide(); } }
   async request(actor, p) {
     const app=this.runtime.identity(actor);
     if (!app || !['keyboard','system'].includes(app.id)) throw Error('PERMISSION_DENIED');

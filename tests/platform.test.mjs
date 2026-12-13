@@ -73,7 +73,8 @@ console.log('PASS: mobile Settings queries are restricted to Settings; unsafe ac
 for(const action of ['network','dataEnabled','roaming']) {
   const params={action,...(action==='network'?{}:{enabled:false})};
   authorizePlatform(settings,'mobileSettings',params);
-  rejects(app('system'),'mobileSettings',params);
+  if (action === 'roaming') rejects(app('system'),'mobileSettings',params);
+  else authorizePlatform(app('system'),'mobileSettings',params);
 }
 for(const action of ['clock','setTimezone','setTime']) {
   authorizePlatform(settings,'deviceSettings',{action});
@@ -101,3 +102,22 @@ for (const id of ['system','settings']) authorizePlatform(app(id),'radioPower',{
 for (const id of ['communications','search','sms']) rejects(app(id),'radioPower',{slot:0,enabled:false});
 for (const params of [{slot:2,enabled:true},{slot:0,enabled:1},{slot:'0',enabled:true}])
   assert.throws(()=>authorizePlatform(settings,'radioPower',params),/INVALID_VALUE/);
+authorizePlatform(settings,'firefoxAccount',{action:'status'});
+rejects(app('system'),'firefoxAccount',{action:'status'});
+authorizePlatform(app('system'),'mobileSettings',{action:'dataEnabled',enabled:false});
+rejects(app('system'),'mobileSettings',{action:'editApn'});
+authorizePlatform(app('costcontrol'),'mobileUsage');
+rejects(gallery,'mobileUsage');
+authorizePlatform(settings,'locationPermission');
+rejects(gallery,'locationPermission');
+authorizePlatform(settings,'localPosition',{action:'read'});
+rejects(app('system'),'localPosition',{action:'read'});
+rejects(settings,'localPosition',{action:'watch'});
+
+const gpsPackage = {...app('user-example'), installed:true, requestsLocation:true};
+authorizePlatform(gpsPackage, 'locationPermission');
+authorizePlatform(gpsPackage, 'localPosition', {action:'read'});
+rejects({...gpsPackage, requestsLocation:false}, 'localPosition', {action:'read'});
+rejects({...gpsPackage, installed:false}, 'locationPermission');
+rejects(gpsPackage, 'localPosition', {action:'write'});
+rejects(gpsPackage, 'fingerprint', {action:'list'});

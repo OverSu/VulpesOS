@@ -93,8 +93,12 @@ define(function(require) {
         this._element.checked = (status === 'enabled') ? true : false;
         // Bug 1217717 disable the Airplane mode interaction
         // before the wifi panel is ready
-        this._element.disabled = true;
-        window.addEventListener('wificontext-ready', this);
+        if (window.VulpesPlatform === 'desktop') {
+          this._onAPMStateChange(status);
+        } else {
+          this._element.disabled = true;
+          window.addEventListener('wificontext-ready', this);
+        }
       }.bind(this));
     },
 

@@ -11,6 +11,9 @@ if (fullscreenHost) {
 }
 window.addEventListener('load', async () => {
   try {
+    // Gecko must keep script-opened web destinations inside the standalone host.
+    Services.prefs.setIntPref('browser.link.open_newwindow', 1);
+    Services.prefs.setIntPref('browser.link.open_newwindow.restriction', 0);
     if (keypadHost) window.resizeTo(240, 320);
     if (fullscreenHost) {
       window.fullScreen = true;
@@ -31,6 +34,7 @@ window.addEventListener('load', async () => {
       allFrames:true, safeForUntrustedWebProcess:true,
       matches:['http://*/*', 'https://*/*', 'about:blank', 'about:neterror?*', 'about:certerror?*', 'about:httpsonlyerror?*'],
     });
+    Services.ppmm.sharedData.set('vulpes:sargo-caret', Services.env.get('VULPES_DEVICE') === 'sargo');
     Services.ppmm.sharedData.set('vulpes:native-input',Services.env.get('VULPES_TUNDRA')==='1' || Services.env.get('VULPES_TEST_INPUT')==='1');
     Services.ppmm.sharedData.flush();
     if (Services.env.get('VULPES_TUNDRA') === '1') {
@@ -69,10 +73,23 @@ window.addEventListener('load', async () => {
       safeForUntrustedWebProcess: true,
       matches: Runtime.apps.filter(app=>!app.installed).map((app) => 'http://' + Services.io.newURI(app.origin).host + '/*'),
     });
+    if (Services.env.get('VULPES_DEVICE') === 'sargo' && Services.env.get('VULPES_TUNDRA') === '1') {
+      ChromeUtils.registerWindowActor('PackageLocation', {
+        parent:{esModuleURI:'resource://vulpes/host/actors/PackageLocationParent.sys.mjs'},
+        child:{esModuleURI:'resource://vulpes/host/actors/PackageLocationChild.sys.mjs',
+          events:{DOMDocElementInserted:{capture:true}}},
+        matches:['http://*.localhost/*'], allFrames:true, safeForUntrustedWebProcess:true,
+      });
+    }
+    ChromeUtils.registerWindowActor('VulpesMail', {
+      parent:{esModuleURI:'resource://vulpes/host/actors/MailParent.sys.mjs'},
+      child:{esModuleURI:'resource://vulpes/host/actors/MailChild.sys.mjs',events:{DOMDocElementInserted:{capture:true}}},
+      allFrames:true,safeForUntrustedWebProcess:true,matches:['http://email.localhost/index.html*'],
+    });
     ChromeUtils.registerWindowActor('WebInput', {
       parent:{esModuleURI:'resource://vulpes/host/actors/WebInputParent.sys.mjs'},
       child:{esModuleURI:'resource://vulpes/host/actors/WebInputChild.sys.mjs',
-        events:{focusin:{capture:true},pointerdown:{capture:true},mousedown:{capture:true},click:{capture:true}}},
+        events:{focusin:{capture:true},pointerdown:{capture:true},mousedown:{capture:true},click:{capture:false}}},
       allFrames:true,safeForUntrustedWebProcess:true,matches:['http://*/*','https://*/*'],
     });
     ChromeUtils.registerWindowActor('VulpesMarketplace', {
@@ -127,7 +144,7 @@ window.addEventListener('load', async () => {
       }
       const resize = () => {
         const landscape = window.innerWidth > window.innerHeight;
-        const overlay = keypadHost || document.documentElement.matches('[boot-splash], [recents], [power-splash], [home-active], [lock-surface]');
+        const overlay = keypadHost || document.documentElement.matches('[boot-splash], [power-splash], [home-active]:not([keyboard-visible], [recents]), [lock-surface]');
         const width = Math.max(1, window.innerWidth - (landscape && !overlay ? 44 : 0));
         const height = Math.max(1, window.innerHeight - (!landscape && !overlay ? 44 : 0));
         screen.style.width = width + 'px';
@@ -143,16 +160,26 @@ window.addEventListener('load', async () => {
 
       };
       window.addEventListener('resize', resize);
-      window.setHomeSurface = (home, powerSplash, trayOverHome, recents, dark, appId, lockscreen, bootSplash) => {
+      window.setHomeSurface = (home, powerSplash, trayOpen, recents, dark, appId, lockscreen, bootSplash, keyboardVisible, background, ring) => {
+        const style = document.documentElement.style;
+        style.setProperty('--nav-background', background === 'transparent' || /^#[0-9a-f]{6}$/i.test(background) ? background : '#000');
+        style.setProperty('--nav-ring', /^#[0-9a-f]{6}$/i.test(ring) ? ring : '#fff');
         document.documentElement.removeAttribute('awaiting-gaia');
         document.documentElement.toggleAttribute('boot-splash', bootSplash);
         document.documentElement.toggleAttribute('recents', recents);
         document.documentElement.toggleAttribute('dark-surface', dark);
         document.documentElement.toggleAttribute('lock-surface', lockscreen);
         document.documentElement.dataset.navApp = lockscreen || recents || home ? '' : appId;
-        document.documentElement.toggleAttribute('tray-over-home', home && trayOverHome);
+        document.documentElement.toggleAttribute('tray-open', trayOpen);
         document.documentElement.toggleAttribute('power-splash', powerSplash);
         document.documentElement.toggleAttribute('home-active', home);
+        document.documentElement.toggleAttribute('keyboard-visible', keyboardVisible);
+        if (keyboardVisible) {
+          const label = Runtime.values['language.current']?.startsWith('fr') ? 'Masquer le clavier' : 'Hide keyboard';
+          const button = document.getElementById('hide-keyboard');
+          button.title = label;
+          button.setAttribute('aria-label', label);
+        }
         resize();
       };
       window.setHomeScrollBottom = (bottom) => {
@@ -208,6 +235,9 @@ window.addEventListener('load', async () => {
     Services.obs.notifyObservers(null, 'extensions-late-startup');
     const pruneTimer = setInterval(() => Views.prune(), 1000);
     window.addEventListener('unload', () => clearInterval(pruneTimer), { once: true });
+    const hideKeyboard = document.getElementById('hide-keyboard');
+    hideKeyboard.addEventListener('pointerdown', event => event.preventDefault());
+    hideKeyboard.addEventListener('click', () => Runtime.input.hide());
     const home = document.getElementById('home');
     let holdTimer,
       held = false;

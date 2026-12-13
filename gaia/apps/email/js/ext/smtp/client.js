@@ -55,7 +55,7 @@ define(function(require, exports) {
                      credentials.oauth2.accessToken : null
         };
         logic(scope, 'connect', {
-          _auth: auth,
+
           usingOauth2: !!credentials.oauth2,
           connInfo: connInfo
         });

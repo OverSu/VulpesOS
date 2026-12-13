@@ -3272,7 +3272,7 @@ define('allback', ['exports'], function (exports) {
                 }
                 resolved = true;
                 if (name != null) {
-                    results[name] = Array.slice(arguments);
+                    results[name] = Array.prototype.slice.call(arguments);
                 }
                 if (--count === 0) {
                     setZeroTimeout(function () {
@@ -6609,7 +6609,7 @@ define('mailuniverse', [
             return configurator.learnAboutAccount(details);
         },
         tryToCreateAccount: function mu_tryToCreateAccount(userDetails, domainInfo, callback) {
-            if (!this.online) {
+            if (!this.online && !domainInfo) {
                 callback('offline');
                 return;
             }
@@ -6622,7 +6622,11 @@ define('mailuniverse', [
                 }
             }
             if (domainInfo) {
-                $acctcommon.tryToManuallyCreateAccount(this, userDetails, domainInfo, callback);
+                $acctcommon.tryToManuallyCreateAccount(this, userDetails, domainInfo,
+                  (...result) => {
+                    if (!result[0] && !this.online) this._onConnectionChange(true);
+                    callback(...result);
+                  });
             } else {
                 var configurator = new $acctcommon.Autoconfigurator();
                 configurator.tryToCreateAccount(this, userDetails, callback);
@@ -10760,7 +10764,7 @@ define('wakelocks', [
             return Object.keys(this.locks).join('+') || '(no locks)';
         },
         _debug: function () {
-            var args = Array.slice(arguments);
+            var args = Array.prototype.slice.call(arguments);
             console.log.apply(console, ['SmartWakeLock:'].concat(args));
         }
     };
@@ -11802,27 +11806,7 @@ define('safe-base64', [
 ;
 define('async_blob_fetcher', ['exports'], function (exports) {
     function asyncFetchBlobAsUint8Array(blob, callback) {
-        var blobUrl = URL.createObjectURL(blob);
-        var xhr = new XMLHttpRequest();
-        xhr.open('GET', blobUrl, true);
-        xhr.responseType = 'arraybuffer';
-        xhr.onload = function () {
-            if (xhr.status !== 0 && (xhr.status < 200 || xhr.status >= 300)) {
-                callback(xhr.status);
-                return;
-            }
-            callback(null, new Uint8Array(xhr.response));
-        };
-        xhr.onerror = function () {
-            callback('error');
-        };
-        try {
-            xhr.send();
-        } catch (ex) {
-            console.error('XHR send() failure on blob');
-            callback('error');
-        }
-        URL.revokeObjectURL(blobUrl);
+      blob.arrayBuffer().then(buffer => callback(null, new Uint8Array(buffer)), callback);
     }
     return { asyncFetchBlobAsUint8Array: asyncFetchBlobAsUint8Array };
 });

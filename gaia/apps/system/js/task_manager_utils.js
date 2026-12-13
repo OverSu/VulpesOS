@@ -1,5 +1,5 @@
 'use strict';
-/* global Icon, eventSafety, Service */
+/* global Icon, IconsHelper, LazyLoader, eventSafety, Service */
 (function(exports) {
 
 exports.TaskManagerUtils = {
@@ -39,6 +39,23 @@ exports.TaskManagerUtils = {
   },
 
   loadAppIcon(app, element, size) {
+    if (app.manifestURL && app.manifest && app.manifest.icons) {
+      // A packaged app already supplies its icon. It needs no browsing-history lookup.
+      return LazyLoader.load('/shared/js/icons_helper.js').then(() => {
+        var icons = Object.entries(app.manifest.icons).map(([width, src]) => ({
+          sizes: [width + 'x' + width], src: src
+        }));
+        var path = IconsHelper.getBestIconFromWebManifest({icons: icons}, size * devicePixelRatio);
+        if (!path) return;
+        var url = new URL(path, app.manifestURL);
+        var image = new Image();
+        image.src = url;
+        return image.decode().then(() => {
+          element.style.backgroundImage = 'url(' + JSON.stringify(image.src) + ')';
+        });
+      }).catch(error => console.warn('Recent Apps icon:', error.message))
+        .then(() => element.classList.remove('pending'));
+    }
     return app.getSiteIconUrl(size).then((iconObject) => {
       if (iconObject && iconObject.originalUrl) {
         var icon = new Icon(element, iconObject.originalUrl);

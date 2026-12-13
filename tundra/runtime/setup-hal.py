@@ -67,6 +67,15 @@ def main():
     else:
         run('mount','-t','ext4','-o','ro,noload','/dev/mmcblk0p70','/run/tundra/vendor-original')
     run('mount','-t','ext4','-o','ro,noload','/dev/mmcblk0p48','/mnt/vendor/persist')
+    if Path('/etc/tundra/hardware-enabled').is_file():
+        # The registry creates its control FIFO beside the factory calibration.
+        # Keep these writes on tmpfs while retaining the factory ownership.
+        calibration = '/mnt/vendor/persist/sensors'
+        if Path(calibration).is_dir():
+            directory('/run/tundra/sensors')
+            run('cp','-a',calibration+'/.','/run/tundra/sensors/')
+            os.chown('/run/tundra/sensors', -1, 1000)  # Android sensors.qti runs as system.
+            run('mount','--bind','/run/tundra/sensors',calibration)
     overlay('/run/tundra/android-original','/android','android')
     overlay('/run/tundra/vendor-original','/android/vendor','vendor')
     if network:
@@ -87,9 +96,9 @@ def main():
         text=p.read_text();filtered,record=filter_rc(text);record['sourceSha256']=hashlib.sha256(text.encode()).hexdigest()
         p.write_text(filtered);report[str(p)]=record
     if Path('/etc/tundra/hardware-enabled').is_file():
-        # The stock boot-completed trigger never runs without Android framework.
+        # Neither the Android boot-completed trigger nor late_start is guaranteed here.
         with Path('/android/init.rc').open('a') as init:
-            init.write('\non boot\n    start ipastart_sh\n')
+            init.write('\non boot\n    start ipastart_sh\n    start loc_launcher\n')
     (Path('/run/tundra')/'hal-policy-report.json').write_text(json.dumps(report,indent=2))
     # The container cannot open block devices. Its data and metadata live in RAM.
     for p in ('/android/data','/android/metadata'):

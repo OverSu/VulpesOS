@@ -17,7 +17,7 @@ export function requestMediaPermission(win, request, clone = value => value) {
     win.dispatchEvent(new win.CustomEvent('mozChromeEvent', {detail:clone({
       type:'permission-prompt', id:request.id, origin:request.origin,
       manifestURL:request.manifestURL, isApp:true, isGranted:false, remember:false,
-      permissions:{[request.kind === 'microphone' ? 'audio-capture' : 'video-capture']:[]},
+      permissions:{[request.kind === 'geolocation' ? 'geolocation' : request.kind === 'microphone' ? 'audio-capture' : 'video-capture']:[]},
     })}));
   });
 }

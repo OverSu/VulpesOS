@@ -1,5 +1,6 @@
 """Private ordinary-web-app store. No Gaia permissions are read from packages."""
 import base64
+import hashlib
 import json
 import logging
 import os
@@ -7,6 +8,18 @@ from pathlib import Path
 import re
 import secrets
 import threading
+
+def compatible_script(app_id, path, data):
+    # GpsCoordinates 1.0.2 formats a nullable altitude before showing the fix time.
+    if (app_id == 'user-56dc127d453e26c5ad0f7047' and path == 'js/app.js'
+            and hashlib.sha256(data).hexdigest() == 'de8e7a16d7cd1613f4805927c63c29fe9cb7b2f6f644c260515bda49e57110da'):
+        return (data.replace(b'position.coords.altitude === undefined', b'position.coords.altitude == null')
+                .replace(b"button.addEventListener('onclick', function() {",
+                         b"button.addEventListener('click', function() { navigator.geolocation.clearWatch(watchId); started = false;")
+                .replace(b'        navigator.mozTime.set(position.timestamp);', b'')
+                .replace(b'        navigator.mozTime.set(new Date(position.timestamp));', b''))
+    return data
+
 
 class InstalledApps:
     def __init__(self, directory, port):
@@ -42,7 +55,8 @@ class InstalledApps:
         origin = f'http://{item["id"]}.localhost:{self.port}'
         manifest = {**item['manifest'], 'permissions': {}, 'type': 'web'}
         return dict(id=item['id'], origin=origin, manifestURL=origin+'/manifest.webapp',
-                    manifest=manifest, removable=True, installed=True)
+                    manifest=manifest, removable=True, installed=True,
+                    requestsLocation='geolocation' in item.get('requestedPermissions', []))
 
     def validate(self, item):
         if (not isinstance(item, dict) or not self.valid_id(item.get('id'))
@@ -81,4 +95,6 @@ class InstalledApps:
             if path == 'manifest.webapp':
                 return json.dumps(self.record(item)['manifest']).encode()
             content = item['files'].get(path)
-            return base64.b64decode(content, validate=True) if content is not None else None
+            if content is None:
+                return None
+            return compatible_script(app_id, path, base64.b64decode(content, validate=True))

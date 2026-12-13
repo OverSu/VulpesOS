@@ -231,10 +231,42 @@
       schedule();
     }
     if (app === 'system') {
+      function ringColor(background) {
+        const channels = background.slice(1).match(/../g).map(pair => {
+          const s = parseInt(pair, 16) / 255;
+          return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+        });
+        const luminance = channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+        // Choose the higher contrast between white and Gaia's grey (#657073).
+        return (luminance + .05) ** 2 > 1.05 * (.1566 + .05) ? '#657073' : '#ffffff';
+      }
+      const packageVisibility = new WeakMap();
+      function notifyPackage(frame, force = false) {
+        const owner = frame.closest('.appWindow');
+        const visible = !!owner?.classList.contains('active') && !frame.hidden && !document.hidden &&
+          !document.querySelector('#screen.locked, #screen.cards-view, .attentionWindow.active, #screen.screenoff');
+        if (!force && packageVisibility.get(frame) === visible) return;
+        packageVisibility.set(frame, visible);
+        frame.contentWindow?.postMessage({type:'vulpes-app-visibility', visible}, new URL(frame.src).origin);
+      }
+      const packages = '.appWindow iframe[src^="http://user-"]';
+      addEventListener('message', event => {
+        if (event.data?.type !== 'vulpes-app-visibility-ready') return;
+        const frame = [...document.querySelectorAll(packages)].find(f => f.contentWindow === event.source);
+        if (frame && new URL(frame.src).origin === event.origin) notifyPackage(frame, true);
+      });
+      document.addEventListener('visibilitychange', () => document.querySelectorAll(packages).forEach(f => notifyPackage(f)));
+      let previousBackground;
       let bootComplete = false;
       let returningHome = false;
-      let previous, previousSplash, previousTray, previousRecents, previousDark, previousApp, previousLockscreen, previousBoot;
+      let previous, previousSplash, previousTray, previousRecents, previousDark, previousApp, previousLockscreen, previousBoot, previousKeyboard;
+      // Gaia scrolls toward zero as the drawer opens.
+      const trayNearOpen = () => {
+        const tray = window.UtilityTray?.motion?.el;
+        return !!tray && tray.scrollTopMax > 0 && tray.scrollTop <= tray.scrollTopMax * 0.1;
+      };
       const navigation = () => {
+        document.querySelectorAll(packages).forEach(f => notifyPackage(f));
         const active = document.querySelector('.appWindow.active');
         if (!bootComplete && active && !document.querySelector('#os-logo, #carrier-logo')) bootComplete = true;
         const bootSplash = !bootComplete;
@@ -244,36 +276,53 @@
         const lockscreen = !powerMenu && !!document.querySelector('#screen.locked, .lockScreenWindow.active') &&
           !document.querySelector('.attentionWindow.active');
         const powerSplash = !!document.getElementById('poweroff-splash');
-        const trayOverHome = home && !!document.querySelector('#screen.utility-tray, #screen.utility-tray-in-transition');
+        const trayOpen = !powerMenu && !lockscreen && trayNearOpen();
         const frame = active?.querySelector('iframe');
         const appId = powerMenu ? 'power-menu' : frame?.src.match(/^http:\/\/([a-z0-9-]+)\.localhost(?=[:/])/)?.[1] || '';
         // Gaia clears cards-view at the start of the return animation.
         if (document.querySelector('#task-manager.to-home')) returningHome = true;
         else if (active || powerMenu || lockscreen || powerSplash) returningHome = false;
         const recents = !powerMenu && !lockscreen && !powerSplash &&
-          (returningHome || !!document.querySelector('#screen.cards-view'));
+          (returningHome || !!document.querySelector('#task-manager.active, #screen.cards-view'));
         const dark = document.documentElement.dataset.vulpesTheme === 'dark';
-        if (bootSplash === previousBoot && lockscreen === previousLockscreen && appId === previousApp && recents === previousRecents && dark === previousDark && home === previous && powerSplash === previousSplash && trayOverHome === previousTray) return;
+        const keyboardVisible = !!document.querySelector('#vulpes-gaia-keyboard:not([hidden])');
+        let background = frame?.dataset.navigationColor || (active?.classList.contains('browser') ? 'transparent' : '#000000');
+        if (home || recents || lockscreen) background = 'transparent';
+        if (powerMenu) background = '#4d4d4d';
+        const ring = home || recents || lockscreen ? '#ffffff' :
+          ringColor(background === 'transparent' ? (dark ? '#18232e' : '#f4f4f4') : background);
+        if (background === previousBackground && keyboardVisible === previousKeyboard && bootSplash === previousBoot && lockscreen === previousLockscreen && appId === previousApp && recents === previousRecents && dark === previousDark && home === previous && powerSplash === previousSplash && trayOpen === previousTray) return;
+        previousBackground = background;
+        previousKeyboard = keyboardVisible;
         previousBoot = bootSplash;
         previousLockscreen = lockscreen;
         previousApp = appId;
         previousRecents = recents;
         previousDark = dark;
-        previousTray = trayOverHome;
+        previousTray = trayOpen;
         previous = home;
         previousSplash = powerSplash;
-        call('desktop.navigation', { home, powerSplash, trayOverHome, recents, dark, appId, lockscreen, bootSplash }).catch(console.error);
+        call('desktop.navigation', { home, powerSplash, trayOpen, recents, dark, appId, lockscreen, bootSplash, keyboardVisible, background, ring }).catch(console.error);
       };
+      document.addEventListener('scroll', event => {
+        if (event.target.id === 'utility-tray-motion' && trayNearOpen() !== previousTray) navigation();
+      }, {capture: true, passive: true});
       new MutationObserver(navigation).observe(document.documentElement, { attributes: true, attributeFilter: ['data-vulpes-theme'] });
       new MutationObserver(navigation).observe(document.body, {
         subtree: true,
         childList: true,
         attributes: true,
-        attributeFilter: ['class', 'src'],
+        attributeFilter: ['class', 'src', 'hidden', 'data-navigation-color'],
       });
       navigation();
     }
     if (app === 'settings') {
+      let osVersion = caps.version;
+      addEventListener('vulpes-installed-version', ({detail}) => {
+        osVersion = detail;
+        const field = document.querySelector('#vulpes-system-info [data-component="vulpes"] small');
+        if (field) text(field, osVersion, osVersion);
+      });
       const add = () => {
         const about = document.querySelector('#about > div');
         if (about && !document.getElementById('vulpes-system-info')) {
@@ -292,7 +341,7 @@
             );
             list.append(item);
           };
-          row('vulpes', 'Vulpes OS', 'Vulpes OS', caps.version);
+          row('vulpes', 'Vulpes OS', 'Vulpes OS', osVersion);
           row('gaia', 'Gaia', 'Gaia', caps.gaia);
           row('gecko', 'Gecko', 'Gecko', caps.gecko);
           if (caps.platform === 'tundra') row('tundra', 'Tundra', 'Tundra', caps.tundra);
@@ -448,3 +497,248 @@ if (location.hostname === 'system.localhost' && window.VulpesPlatform === 'tundr
     } catch(error) {console.error(error);}
   },500);
 }
+
+// Sargo OTA uses the existing Gaia About panel and the native signed-update broker.
+(async () => {
+  if (window.VulpesPlatform !== 'tundra' || !['settings.localhost','system.localhost'].includes(location.hostname)) return;
+  const {call} = VulpesCompat;
+  const capabilities = await call('platform.capabilities', {});
+  if (capabilities.adapter?.device !== 'sargo') return;
+  const labels = {
+    idle:['Rechercher une mise à jour','Check for updates'],
+    checking:['Recherche en cours…','Checking…'],
+    available:['Mise à jour disponible','Update available'],
+    'up-to-date':['Vulpes est à jour.','Vulpes is up to date.'],
+    unreachable:['Serveur de mises à jour injoignable. Vérifiez la connexion.','Update server unreachable. Check your connection.'],
+    downloading:['Téléchargement en cours…','Downloading…'],
+    downloaded:['Téléchargement vérifié. Prêt à installer.','Download verified. Ready to install.'],
+    interrupted:['Téléchargement interrompu. Vous pouvez recommencer.','Download interrupted. You can try again.'],
+    'download-failed':['Échec du téléchargement.','Download failed.'],
+    'download-space':['Espace insuffisant pour télécharger la mise à jour.','Not enough space to download the update.'],
+    installing:['Installation en cours…','Installing…'],
+    pending:['Installation terminée. Redémarrez pour essayer la nouvelle version.','Installation complete. Restart to try the new version.'],
+    validating:['Vérification du nouveau système…','Checking the new system…'],
+    'wallpaper-installed':['Mise à jour installée. Le fond d’écran a changé.','Update installed. The wallpaper has changed.'],
+    'wallpaper-failed':['Impossible d’appliquer le fond d’écran. Réessayez.','Could not apply the wallpaper. Try again.'],
+    'demo-installed':['Essai réussi. Le paquet a été écrit et vérifié en RAM.','Trial successful. The package was written and verified in RAM.'],
+    installed:['Mise à jour réussie.','Update successful.'],
+    'rolled-back':['Version précédente restaurée.','Previous version restored.'],
+    'startup-failed':['Le nouveau système n’a pas passé les contrôles de démarrage.','The new system failed its startup checks.'],
+    'boot-not-confirmed':['Le démarrage de la nouvelle version n’a pas été confirmé.','The new version did not confirm a successful boot.'],
+    'battery-low':['Chargez la batterie à 40 % pour installer.','Charge the battery to 40% to install.'],
+    'install-space':['Espace insuffisant pour installer la mise à jour.','Not enough space to install the update.'],
+    'install-failed':['Échec de l’installation.','Installation failed.'],
+    'invalid-image':['Le fichier téléchargé ne correspond pas à la version signée.','The downloaded image does not match the signed release.'],
+    'invalid-signature':['Signature de mise à jour invalide.','Invalid update signature.'],
+    'invalid-feed':['Catalogue de mises à jour invalide.','Invalid update catalog.'],
+    incompatible:['Version incompatible avec ce système.','Update incompatible with this system.'],
+    'incompatible-slot':['Les partitions de secours sont incompatibles.','The fallback partitions are incompatible.'],
+    'unsafe-slot':['Installation réservée à un système installé dont le démarrage a été validé.','Installation requires a confirmed on-device boot.'],
+    unavailable:['Service OTA indisponible sur ce démarrage.','OTA service unavailable on this boot.'],
+    retry:['Opération interrompue. Relancez la recherche.','Operation interrupted. Check again.'],
+    check:['Rechercher','Check for updates'], download:['Télécharger','Download'],
+    install:['Installer','Install'], cancel:['Interrompre','Cancel download'], reboot:['Redémarrer','Restart']
+  };
+  const settingsKeys = {
+    check:'check-update-now', checking:'checking-for-update', 'up-to-date':'no-updates',
+    interrupted:'stopped_download_title', 'download-failed':'download-failed', cancel:'cancel'
+  };
+  const systemKeys = {
+    available:'systemUpdateAvailableInfo', downloading:'download_downloading',
+    downloaded:'systemUpdateReady', download:'download', install:'install', reboot:'restart',
+    'install-space':'not-enough-space', 'download-space':'not-enough-space'
+  };
+  // Gaia's notification labels and actions live in System's language packs.
+  let packLanguage, pack;
+  async function t(key) {
+    const lang = document.documentElement.lang || navigator.language;
+    const fallback = (labels[key] || labels.unavailable)[lang.startsWith('fr') ? 0 : 1];
+    if (location.hostname === 'settings.localhost' && settingsKeys[key]) {
+      const id = settingsKeys[key];
+      const value = await document.l10n?.formatValue(id).catch(()=>null);
+      if (value && value !== id) return value;
+    }
+    const id = systemKeys[key];
+    if (!id) return fallback;
+    let value;
+    if (location.hostname === 'system.localhost') {
+      value = navigator.mozL10n?.get(id);
+    } else {
+      if (packLanguage !== lang) {
+        packLanguage = lang;
+        const url = new URL('/locales-obj/index.'+encodeURIComponent(lang)+'.json',location.href);
+        url.hostname = 'system.localhost';
+        pack = fetch(url).then(response=>response.ok ? response.json() : [])
+          .then(rows=>new Map(rows.map(row=>[row.$i,row.$v]))).catch(()=>new Map());
+      }
+      value = (await pack).get(id);
+    }
+    // The span is the tray's tap hint. Only the title belongs in this label.
+    return typeof value === 'string' && value && value !== id ?
+      value.split(/<span\b/i)[0].trim() || fallback : fallback;
+  }
+  if (location.hostname === 'system.localhost') {
+    let followingDownload = false;
+    async function followDownload(state) {
+      if (followingDownload) return;
+      followingDownload = true;
+      try {
+        let lastPercent;
+        while (state.status === 'downloading') {
+          const percent = state.bytes ? Math.min(100, Math.floor(100 * (state.received || 0) / state.bytes)) : 0;
+          if (percent !== lastPercent) {
+            await call('platform.notification', {operation:'show', tag:'vulpes-ota', silent:true,
+              title:await t('downloading'), body:percent + ' %', data:{otaProgress:percent}});
+            lastPercent = percent;
+          }
+          await new Promise(resolve=>setTimeout(resolve,750));
+          state = await call('ota.request',{action:'status'});
+        }
+        if (['downloaded','interrupted','download-failed','download-space','invalid-image','retry'].includes(state.status)) {
+          await call('platform.notification',{operation:'show', tag:'vulpes-ota', silent:true,
+            title:await t(state.status), body:state.version || ''});
+        } else {
+          const rows = await call('platform.notification',{operation:'list'});
+          const stale = rows.find(row=>row.tag === 'vulpes-ota' && row.data?.otaProgress != null);
+          if (stale) await call('platform.notification',{operation:'close',id:stale.id});
+        }
+      } catch (error) { console.warn('OTA download notification',error); }
+      finally { followingDownload = false; }
+    }
+    addEventListener('vulpes-service-event',({detail})=>{
+      if (detail.type === 'ota-download') followDownload(detail.data);
+    });
+    const lastCheck = 'vulpes-ota-last-check';
+    let timer, running = false, interval = 86400;
+    async function tick() {
+      if (running) return;
+      running = true;
+      let delay = 60000;
+      try {
+        let result = await call('ota.request',{action:'status'});
+        if (result.status === 'downloading') followDownload(result);
+        const now = Date.now();
+        const last = Number(localStorage.getItem(lastCheck));
+        const remaining = last > now ? 0 : last + interval * 1000 - now;
+        async function notify() {
+          const key = JSON.stringify([result.status,result.version,result.bootId]);
+          const storageKey = result.status === 'available' ? 'vulpes-ota-available' : 'vulpes-ota-notice';
+          if (localStorage.getItem(storageKey) === key) return;
+          await call('platform.notification',{operation:'show',title:await t(result.status),tag:'vulpes-ota',
+            body:[result.version,result.reason && await t(result.reason)].filter(Boolean).join(' · ')});
+          localStorage.setItem(storageKey,key);
+        }
+        if (['installed','rolled-back'].includes(result.status)) await notify();
+        if (remaining <= 0) {
+          result = await call('ota.request',{action:'scheduled-check'});
+          if (result.status === 'checking') localStorage.setItem(lastCheck,String(now));
+        }
+        if (result.status === 'available') await notify();
+        if (['checking','validating'].includes(result.status)) delay = 3000;
+        else if (remaining > 0) delay = remaining;
+        else delay = 3600000;
+      } catch (error) { console.warn('OTA schedule',error); }
+      finally {
+        running = false;
+        clearTimeout(timer);
+        timer = setTimeout(tick, Math.min(delay,2147483647));
+      }
+    }
+    const changeInterval = value => {
+      interval = [86400,604800,2592000].includes(Number(value)) ? Number(value) : 86400;
+      clearTimeout(timer);
+      timer = setTimeout(tick,5000);
+    };
+    navigator.mozSettings.addObserver('app.update.interval',event=>changeInterval(event.settingValue));
+    const request = navigator.mozSettings.createLock().get('app.update.interval');
+    request.onsuccess = () => changeInterval(request.result['app.update.interval']);
+    changeInterval(interval);
+    return;
+  }
+  let timer, generation = 0, opening = false;
+  async function openRequestedPanel() {
+    if (opening || document.hidden || !document.querySelector('section.current') || !window.require) return;
+    opening = true;
+    try {
+      if (await call('ota.openPanel',{})) {
+        const service = await new Promise(resolve=>require(['modules/settings_service'],resolve));
+        if (!document.querySelector('#about.current')) await new Promise(resolve=>service.navigate('about',{},resolve));
+        const button = document.querySelector('#about .check-update-now');
+        button?.scrollIntoView({block:'center'});
+        button?.focus({preventScroll:true});
+        await render();
+      }
+    } finally { opening = false; }
+  }
+  addEventListener('vulpes-service-event',({detail})=>{ if (detail.type === 'ota-panel') openRequestedPanel(); });
+  for (const name of ['panelready','visibilitychange']) addEventListener(name,openRequestedPanel,true);
+  openRequestedPanel();
+  let applyingWallpaper;
+  async function applyWallpaper({preset,receipt}) {
+    const lock = () => navigator.mozSettings.createLock();
+    const marker = 'vulpes.ota.wallpaper-receipt';
+    if ((await lock().get(marker))[marker] !== receipt) {
+      const url = new URL('/resources/'+encodeURIComponent(preset.file),location.href);
+      url.hostname = 'wallpaper.localhost';
+      const response = await fetch(url);
+      if (!response.ok) throw Error('Wallpaper unavailable');
+      const blob = await response.blob();
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()));
+      if (Array.from(hash,b=>b.toString(16).padStart(2,'0')).join('') !== preset.sha256)
+        throw Error('Wallpaper checksum mismatch');
+      await lock().set({'wallpaper.image':blob,[marker]:receipt});
+    }
+    return call('ota.request',{action:'install'});
+  }
+  async function render(action='status') {
+    const button = document.querySelector('#about .check-update-now');
+    if (!button || !document.querySelector('#about.current, #about:target') || document.hidden) return;
+    if (action === 'apply-wallpaper') action = 'status';
+    const id = ++generation;
+    clearTimeout(timer);
+    let status;
+    try { status = await call('ota.request',{action}); } catch { status = {status:'unavailable'}; }
+    if (generation !== id || !document.querySelector('#about.current, #about:target') || document.hidden) return;
+    if (status.status === 'wallpaper-ready') {
+      applyingWallpaper ||= applyWallpaper(status).finally(()=>{ applyingWallpaper = null; });
+      try { status = await applyingWallpaper; } catch { status = {status:'wallpaper-failed'}; }
+      if (generation !== id) return;
+    }
+    if (status.installedVersion)
+      dispatchEvent(new CustomEvent('vulpes-installed-version',{detail:status.installedVersion}));
+    const row = document.querySelector('#about .update-status.description');
+    const message = row?.querySelector('.system-update-status');
+    if (!message) return;
+    const state = status.status;
+    const next = ({'wallpaper-failed':'apply-wallpaper',available:'download', interrupted:'download','download-failed':'download','download-space':'download',
+      'invalid-image':'download', downloading:'cancel',downloaded:'install','battery-low':'install',
+      'install-space':'install','install-failed':'install', pending:'reboot'})[state] || 'check';
+    const [label,reason,actionLabel] = await Promise.all([
+      t(state), status.reason && t(status.reason), t(next === 'apply-wallpaper' ? 'install' : next)
+    ]);
+    if (generation !== id) return;
+    message.id = 'vulpes-ota-status';
+    message.setAttribute('role','status');
+    row.classList.toggle('visible',state !== 'idle');
+    row.classList.remove('checking');
+    message.textContent = [label,status.version,reason,state === 'downloading' && status.bytes &&
+      Math.floor(100*(status.received||0)/status.bytes)+' %'].filter(Boolean).join(' ');
+    button.removeAttribute('data-l10n-id');
+    button.dataset.otaAction = next;
+    button.dataset.otaState = state;
+    button.textContent = actionLabel;
+    button.disabled = ['checking','installing','validating'].includes(state);
+    if (['checking','installing','validating','downloading'].includes(state))
+      timer = setTimeout(()=>render(),800);
+  }
+  addEventListener('click', event => {
+    const button=event.target.closest?.('#about .check-update-now');
+    if (!button) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    if (button.dataset.otaAction==='reboot') navigator.mozPower.reboot();
+    else render(button.dataset.otaAction || 'check');
+  },true);
+  for(const name of ['panelready','hashchange','visibilitychange','localized'])
+    addEventListener(name,()=>render(),true);
+  render();
+})().catch(console.error);

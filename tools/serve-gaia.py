@@ -95,7 +95,23 @@ class Handler(BaseHTTPRequestHandler):
         app_id = host.removesuffix(f'.localhost:{args.port}')
         if INSTALLED.valid_id(app_id) and host == f'{app_id}.localhost:{args.port}':
             path = unquote(urlsplit(self.path).path).lstrip('/') or 'index.html'
-            data = INSTALLED.read(app_id, path)
+            if path == '_vulpes/package-location.js':
+                data = (ROOT / 'host/package-location.js').read_bytes()
+            elif path == '_vulpes/package-visibility.js':
+                data = (ROOT / 'host/package-visibility.js').read_bytes()
+            else:
+                data = INSTALLED.read(app_id, path)
+                if data and Path(path).suffix.lower() in ('.html', '.htm'):
+                    tag = b'<script src="/_vulpes/package-visibility.js"></script>'
+                    if INSTALLED.items.get(app_id, {}).get('requestedPermissions', []).count('geolocation'):
+                        tag += b'<script src="/_vulpes/package-location.js"></script>'
+                    head = re.search(rb'<head(?:\s[^>]*)?>', data, re.I)
+                    if head:
+                        data = data[:head.end()] + tag + data[head.end():]
+                    else:
+                        doctype = re.match(rb'\s*<!doctype[^>]*>', data, re.I)
+                        at = doctype.end() if doctype else 0
+                        data = data[:at] + tag + data[at:]
             if data is None: self.send_error(404); return
             self.send_response(200)
             self.send_header('Content-Type', mimetypes.guess_type(path)[0] or 'application/octet-stream')

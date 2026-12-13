@@ -164,6 +164,11 @@ Services.obs.addObserver({observe(win) {
             server = subprocess.Popen([sys.executable, '-u', str(ROOT/'tools/serve-gaia.py')],
                                       stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
         processes.append(server)
+        rotation = ROOT/'trial/rotation.py'
+        if args.own_compositor and not args.headless and rotation.exists() and shutil.which('wlr-randr'):
+            with (logs/'rotation.log').open('w') as output:
+                processes.append(subprocess.Popen([sys.executable, str(rotation), str(profile/'vulpes-settings-v1.json')],
+                    env=env, stdout=output, stderr=subprocess.STDOUT, start_new_session=True))
         for _ in range(100):
             if server.poll() is not None:
                 raise RuntimeError('Gaia server exited: see logs/server.log')

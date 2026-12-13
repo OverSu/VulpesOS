@@ -58,6 +58,75 @@
 })();
 
 
+// Restore the mozbrowser theme-color signal for packaged Gaia applications.
+(() => {
+  const systemOrigin = location.protocol + '//system.localhost:' + location.port;
+  if (location.origin === systemOrigin) {
+    addEventListener('message', event => {
+      if (!['vulpes-theme-color', 'vulpes-navigation-color'].includes(event.data?.type) || typeof event.data.color !== 'string') return;
+      const frame = [...document.querySelectorAll('.appWindow iframe[mozbrowser]')]
+        .find(node => node.contentWindow === event.source);
+      if (!frame || !/^http:\/\/[a-z0-9_-]+\.localhost:\d+$/.test(event.origin) ||
+          new URL(frame.src, location.href).origin !== event.origin) return;
+      const color = event.data.color;
+      if (event.data.type === 'vulpes-navigation-color') {
+        if (color === '' || color === 'transparent' || /^#[0-9a-f]{6}$/i.test(color))
+          frame.dataset.navigationColor = color;
+        return;
+      }
+      if (color && !CSS.supports('color', color)) return;
+      frame.closest('.appWindow').toggleAttribute('data-vulpes-theme-color', !!color);
+      frame.dispatchEvent(new CustomEvent('mozbrowsermetachange', {bubbles:true,
+        detail:{name:'theme-color', type:color ? 'changed' : 'removed', content:color}}));
+    });
+    return;
+  }
+  if (parent === window) return;
+  let previous = '', previousNavigation, scheduled = false;
+  const palette = document.createElement('canvas').getContext('2d');
+  function notify() {
+    scheduled = false;
+    const panel = document.querySelector('section.current') || document.body;
+    const declared = getComputedStyle(panel).getPropertyValue('--vulpes-navigation-background').trim();
+    let navigation = '';
+    if (declared === 'transparent') navigation = declared;
+    else if (declared && CSS.supports('color', declared)) {
+      palette.fillStyle = declared;
+      if (/^#[0-9a-f]{6}$/i.test(palette.fillStyle)) navigation = palette.fillStyle;
+    }
+    if (navigation !== previousNavigation) {
+      previousNavigation = navigation;
+      parent.postMessage({type:'vulpes-navigation-color', color:navigation}, systemOrigin);
+    }
+    const value = document.querySelector('meta[name="theme-color"]')?.content.trim() || '';
+    // Gaia's custom properties belong to the app theme, outside the system document.
+    const variable = /^var\((--[\w-]+)\)$/.exec(value);
+    const header = document.querySelector('section.current gaia-header, gaia-header');
+    const color = variable ? getComputedStyle(header || document.body)
+      .getPropertyValue(variable[1]).trim() : value;
+    if (previous === color || (color && !CSS.supports('color', color))) return;
+    previous = color;
+    parent.postMessage({type:'vulpes-theme-color', color}, systemOrigin);
+  }
+  function schedule() {
+    if (!scheduled) {
+      scheduled = true;
+      requestAnimationFrame(notify);
+    }
+  }
+  addEventListener('DOMContentLoaded', () => {
+    const observer = new MutationObserver(schedule);
+    observer.observe(document.head, {subtree:true, childList:true, attributes:true, attributeFilter:['content','name']});
+    for (const element of [document.documentElement, document.body])
+      observer.observe(element, {attributes:true, attributeFilter:['class','data-vulpes-theme']});
+    new MutationObserver(records => {
+      if (records.some(({target}) => target.matches('section'))) schedule();
+    }).observe(document.body, {subtree:true, attributes:true, attributeFilter:['class','style']});
+    schedule();
+  }, {once:true});
+  addEventListener('load', schedule);
+})();
+
 // Compact is a user preference, with a keypad-device default supplied by the host.
 (() => {
   const key = 'vulpes.layout';

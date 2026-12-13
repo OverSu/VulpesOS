@@ -737,9 +737,10 @@ MediaFrame.prototype.zoom = function zoom(scale, fixedX, fixedY, time) {
     this._switchToFullSizeImage();
   }
 
-  // Never zoom in farther than the native resolution of the image
-  if (this.fit.scale * scale > 1) {
-    scale = 1 / (this.fit.scale);
+  // Allow small images, including MMS thumbnails, to zoom past native resolution.
+  var maxScale = Math.max(1, this.fit.baseScale * 3);
+  if (this.fit.scale * scale > maxScale) {
+    scale = maxScale / this.fit.scale;
   }
   // And never zoom out to make the image smaller than it would normally be
   else if (this.fit.scale * scale < this.fit.baseScale) {

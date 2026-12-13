@@ -8,7 +8,7 @@ function handleInitError(err,errorCb){readyState='error';contacts.error=err;if(t
 document.dispatchEvent(new CustomEvent(INITIALIZE_EVENT));}
 function defaultError(request){return defaultErrorCb.bind(null,request);}
 function defaultErrorCb(request,error){request.failed(error);}
-function setIndex(obj){index=(obj||createIndex());}
+function setIndex(obj){index=obj&&obj.byTel&&Array.isArray(obj.treeTel)?obj:createIndex();}
 function successGet(outReq,data){outReq.done(data);}
 function errorGet(outReq,uid,err){window.console.error('Error while getting object for UID: ',uid);outReq.failed(err.name);}
 Object.defineProperty(contacts,'datastore',{get:function getDataStore(){return datastore;},enumerable:false,configurable:false});Object.defineProperty(contacts,'dsIndex',{get:function getIndex(){return index;},set:setIndex,enumerable:false,configurable:false});contacts.get=function(uid){var outRequest=new fb.utils.Request();window.setTimeout(function get(){contacts.init(function(){doGet(uid,outRequest);},function(err){initError(outRequest,err);});},0);return outRequest;};function doGet(uid,outRequest){var successCb=successGet.bind(null,outRequest);var errorCb=errorGet.bind(null,outRequest,uid);datastore.get(uid).then(successCb,errorCb);}

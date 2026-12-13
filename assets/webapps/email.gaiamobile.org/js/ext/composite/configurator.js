@@ -453,7 +453,7 @@ define('imap/folder', [
             });
         },
         syncDateRange: function () {
-            var args = Array.slice(arguments);
+            var args = Array.prototype.slice.call(arguments);
             var self = this;
             require(['imap/protocol/sync'], function (_sync) {
                 $imapsync = _sync;
@@ -633,7 +633,7 @@ define('imap/folder', [
             }.bind(this));
         },
         downloadBodyReps: function () {
-            var args = Array.slice(arguments);
+            var args = Array.prototype.slice.call(arguments);
             var self = this;
             require([
                 './imapchew',
@@ -736,7 +736,7 @@ define('imap/folder', [
             });
         },
         downloadBodies: function () {
-            var args = Array.slice(arguments);
+            var args = Array.prototype.slice.call(arguments);
             var self = this;
             require([
                 './imapchew',
@@ -5063,7 +5063,7 @@ define('imap/account', [
             accountId: accountId,
             accountType: 'imap'
         });
-        CompositeIncomingAccount.apply(this, [$imapfolder.ImapFolderSyncer].concat(Array.slice(arguments)));
+        CompositeIncomingAccount.apply(this, [$imapfolder.ImapFolderSyncer].concat(Array.prototype.slice.call(arguments)));
         this._maxConnsAllowed = 3;
         this._pendingConn = null;
         this._ownedConns = [];
@@ -7041,7 +7041,7 @@ define('pop3/sync', [
     exports.Pop3FolderSyncer = Pop3FolderSyncer;
     function lazyWithConnection(getNew, cbIndex, whyLabel, fn) {
         return function pop3LazyWithConnection() {
-            var args = Array.slice(arguments);
+            var args = Array.prototype.slice.call(arguments);
             require([], function () {
                 var next = function () {
                     if (!this.isInbox) {
@@ -7492,7 +7492,7 @@ define('pop3/account', [
             accountId: accountId,
             accountType: 'pop3'
         });
-        CompositeIncomingAccount.apply(this, [pop3sync.Pop3FolderSyncer].concat(Array.slice(arguments)));
+        CompositeIncomingAccount.apply(this, [pop3sync.Pop3FolderSyncer].concat(Array.prototype.slice.call(arguments)));
         this._conn = null;
         this._pendingConnectionRequests = [];
         this._backoffEndpoint = errbackoff.createEndpoint('pop3:' + this.id, this);
@@ -8292,7 +8292,7 @@ define('smtp/client', [
                     xoauth2: credentials.oauth2 ? credentials.oauth2.accessToken : null
                 };
                 logic(scope, 'connect', {
-                    _auth: auth,
+
                     usingOauth2: !!credentials.oauth2,
                     connInfo: connInfo
                 });

@@ -362,7 +362,8 @@ define('cards/message_reader', [
                 var formSubmit = function (evt) {
                     cards.setStatusColor();
                     document.body.removeChild(contents);
-                    switch (evt.explicitOriginalTarget.className) {
+                    evt.preventDefault();
+        switch ((evt.submitter || evt.explicitOriginalTarget).className) {
                     case 'msg-reply-menu-reply':
                         this.reply();
                         break;
@@ -438,7 +439,8 @@ define('cards/message_reader', [
                 Marquee.activate('alternate', 'ease');
                 var formSubmit = function (evt) {
                     document.body.removeChild(contents);
-                    switch (evt.explicitOriginalTarget.className) {
+                    evt.preventDefault();
+        switch ((evt.submitter || evt.explicitOriginalTarget).className) {
                     case 'msg-contact-menu-new':
                         cards.pushCard('compose', 'animate', {
                             model: this.model,
@@ -732,7 +734,7 @@ define('cards/message_reader', [
                 messageDisplay.subject(domNode.querySelector('.msg-envelope-subject'), header);
             },
             clearDom: function () {
-                Array.slice(this.querySelectorAll('.msg-peep-bubble')).forEach(function (node) {
+                Array.prototype.slice.call(this.querySelectorAll('.msg-peep-bubble')).forEach(function (node) {
                     node.parentNode.removeChild(node);
                 });
                 var attachmentsContainer = this.querySelector('.msg-attachments-container');

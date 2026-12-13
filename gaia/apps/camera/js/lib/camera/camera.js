@@ -172,6 +172,7 @@ Camera.prototype.requestCamera = function(camera, config) {
   debug('request camera', camera, config);
   if (this.isBusy) { return; }
 
+  var pending = this.pendingCameraRequest = {};
   var attempts = this.requestAttempts;
   var self = this;
 
@@ -197,6 +198,11 @@ Camera.prototype.requestCamera = function(camera, config) {
   }
 
   function onSuccess(result) {
+    if (self.pendingCameraRequest !== pending) {
+      result.camera.release().catch(function(err) { debug('release superseded camera', err); });
+      return;
+    }
+    self.pendingCameraRequest = null;
     debug('successfully got mozCamera', result);
 
     // release camera when press power key
@@ -247,6 +253,7 @@ Camera.prototype.requestCamera = function(camera, config) {
    * @param  {String} err
    */
   function onError(err) {
+    if (self.pendingCameraRequest !== pending) { return; }
     debug('error requesting camera', err);
 
     if (err.name === 'NS_ERROR_NOT_INITIALIZED' && attempts) {
@@ -254,6 +261,7 @@ Camera.prototype.requestCamera = function(camera, config) {
       return;
     }
 
+    self.pendingCameraRequest = null;
     self.emit('error', 'request-fail');
     self.ready();
   }
@@ -626,6 +634,11 @@ Camera.prototype.release = function(done) {
   clearTimeout(this.cameraRequestTimeout);
   clearTimeout(this.zoomChangeTimeout);
   this.zoomChangeTimeout = null;
+
+  if (this.pendingCameraRequest) {
+    this.pendingCameraRequest = null;
+    this.ready();
+  }
 
   // Ignore if there is no loaded camera
   if (!this.mozCamera) {

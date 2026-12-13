@@ -11,7 +11,9 @@ export const Views = {
     }
     const doc = context.top.embedderElement?.ownerDocument;
     if (!doc?.defaultView) throw new Error('SCREENSHOT_NOT_AVAILABLE');
-    const image = await context.currentWindowGlobal.drawSnapshot(null, doc.defaultView.devicePixelRatio, 'white');
+    const win = doc.defaultView;
+    const bounds = new win.DOMRect(0, 0, win.innerWidth, win.innerHeight);
+    const image = await win.browsingContext.currentWindowGlobal.drawSnapshot(bounds, win.devicePixelRatio, 'white');
     const canvas = doc.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
     canvas.width = image.width;
     canvas.height = image.height;
@@ -30,10 +32,17 @@ export const Views = {
       [...new Set(contexts.filter(id=>id!==entry.topContextId).concat(context.id))]);
     Services.ppmm.sharedData.flush();
     entry.topContextId=context.id;
+    this.configureMobileContext(context);
+  },
+  configureMobileContext(context) {
+    const version = Services.appinfo.platformVersion.split('.')[0] + '.0';
+    // Use Firefox for Android’s reduced mobile identity for site compatibility.
+    context.customUserAgent = 'Mozilla/5.0 (VulpesOS; Mobile; rv:' + version +
+      ') Gecko/' + version + ' Firefox/' + version;
+    context.inRDMPane = true;
+    context.touchEventsOverride = 'enabled';
     if (!Services.ppmm.sharedData.get('vulpes:native-touch')) {
-      context.inRDMPane=true;
       context.setRDMPaneMaxTouchPoints(1);
-      context.touchEventsOverride='enabled';
     }
   },
   remove(id, entry) {
@@ -129,7 +138,7 @@ export const Views = {
         this.remove(id, entry);
       }
   },
-  async request(actor, { contextId, operation, url, geometry }) {
+  async request(actor, { contextId, operation, url, geometry, isPrivate }) {
     const context = BrowsingContext.get(contextId);
     if (!context || context.parent !== actor.browsingContext) throw new Error('INVALID_VIEW_OWNER');
     let entry = this.entries.get(contextId);
@@ -144,8 +153,8 @@ export const Views = {
     }
     if (operation === 'capture') {
       const target = entry ? entry.browser.browsingContext : context;
-      const image = await target.currentWindowGlobal.drawSnapshot(null, 1, 'white');
       const doc = actor.browsingContext.top.embedderElement.ownerDocument;
+      const image = await target.currentWindowGlobal.drawSnapshot(null, doc.defaultView.devicePixelRatio, 'white');
       const canvas = doc.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
       canvas.width = image.width;
       canvas.height = image.height;
@@ -160,6 +169,7 @@ export const Views = {
         const shell = actor.browsingContext.top.embedderElement.ownerDocument.defaultView;
         const browser = shell.document.createXULElement('browser');
         browser.setAttribute('type', 'content');
+        if (isPrivate === true) browser.setAttribute('disableglobalhistory', 'true');
         browser.setAttribute('remote', 'true');
         browser.setAttribute('remoteType', 'web');
         browser.setAttribute('maychangeremoteness', 'true');
@@ -167,11 +177,7 @@ export const Views = {
           'display:block;position:absolute;background:white;visibility:hidden';
         shell.document.getElementById('screen').append(browser);
         browser.suspendMediaWhenInactive = true;
-        if (!Services.ppmm.sharedData.get('vulpes:native-touch')) {
-          browser.browsingContext.inRDMPane = true;
-          browser.browsingContext.setRDMPaneMaxTouchPoints(1);
-          browser.browsingContext.touchEventsOverride = 'enabled';
-        }
+        this.configureMobileContext(browser.browsingContext);
         const contexts = Services.ppmm.sharedData.get('vulpes:host-contexts') || [];
         Services.ppmm.sharedData.set(
           'vulpes:host-contexts',

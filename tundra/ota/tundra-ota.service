@@ -1,0 +1,10 @@
+[Unit]
+Description=Vulpes system updater
+Requires=tundra-ota.socket
+After=tundra-ota.socket
+ConditionPathExists=/run/tundra-ota-trust/policy.json
+
+[Service]
+ExecStart=/usr/bin/python3 /run/tundra-ota-trust/updater.py
+UMask=0077
+Restart=on-failure

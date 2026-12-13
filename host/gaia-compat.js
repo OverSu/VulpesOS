@@ -26,7 +26,11 @@
   Object.defineProperty(navigator, 'battery', {value:battery});
   async function refreshBattery() {
     try {
-      const state = await call('platform.snapshot', {});
+      const manager = location.hostname === 'system.localhost' && window.ScreenManager;
+      const light = !!(manager?.screenEnabled && manager._deviceLightEnabled);
+      const state = await call('platform.snapshot', light ? {light:true} : {});
+      if (light && Number.isFinite(state.lux) && state.lux >= 0)
+        dispatchEvent(Object.assign(new Event('devicelight'), {value:state.lux}));
       const next = state.battery;
       if (next && Number.isFinite(next.level) && next.level >= 0 && next.level <= 1) {
         const oldLevel = battery.level, oldCharging = battery.charging;
@@ -161,6 +165,7 @@
   async function call(method, params) {
     if (!navigator.vulpesRequest) return Promise.reject(new Error('VULPES_HOST_UNAVAILABLE'));
     if (settingsCodec && (method === 'settings.set' || method === 'messages.request' ||
+        (method === 'activities.start' && params?.name === 'open' && params.data?.blob instanceof Blob) ||
         (window.VulpesPlatform === 'android' && ['media.request', 'activities.finish', 'contacts.request'].includes(method))))
       params = await settingsCodec.encode(params);
     return navigator.vulpesRequest({ version: 1, id: ++sequence, method, params }).then((reply) => {
@@ -419,7 +424,8 @@
   };
   addEventListener('vulpes-service-event', ({detail}) => {
     if (detail.type !== 'activity') return;
-    const {id,source} = detail.data;
+    const {id} = detail.data;
+    const source = detail.data.source?.name === 'open' && settingsCodec ? settingsCodec.decode(detail.data.source) : detail.data.source;
     setTimeout(() => handlers.get('activity')?.({source,
       postResult: result => call('activities.finish',{id,result}).catch(console.error),
       postError: error => call('activities.finish',{id,error:String(error)}).catch(console.error)
@@ -560,7 +566,7 @@
       entry.busy = true;
       (async () => {
         if (entry.dirty) {
-          await viewCall(frame, { operation: 'open', url: entry.url });
+          await viewCall(frame, { operation: 'open', url: entry.url, isPrivate: frame.hasAttribute('mozprivatebrowsing') });
           entry.dirty = false;
           entry.opened = true;
         }
@@ -591,7 +597,9 @@
     frames.add(frame);
     // Set delegation before navigation; a MutationObserver runs too late on Android.
     if (location.hostname === 'system.localhost')
-      frame.setAttribute('allow', 'camera http://camera.localhost:' + location.port + '; microphone http://camera.localhost:' + location.port);
+      frame.setAttribute('allow', 'camera http://camera.localhost:' + location.port +
+        '; microphone http://camera.localhost:' + location.port +
+        '; geolocation http://settings.localhost:' + location.port);
     frame.addEventListener('load', () => {
       if (!frame.hasAttribute('mozbrowser')) return;
       if (webViews.has(frame)) return;

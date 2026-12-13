@@ -358,7 +358,8 @@ return [
       var formSubmit = (function(evt) {
         cards.setStatusColor();
         document.body.removeChild(contents);
-        switch (evt.explicitOriginalTarget.className) {
+        evt.preventDefault();
+        switch ((evt.submitter || evt.explicitOriginalTarget).className) {
         case 'msg-reply-menu-reply':
           this.reply();
           break;
@@ -463,7 +464,8 @@ return [
       // -- context menu selection handling
       var formSubmit = (function(evt) {
         document.body.removeChild(contents);
-        switch (evt.explicitOriginalTarget.className) {
+        evt.preventDefault();
+        switch ((evt.submitter || evt.explicitOriginalTarget).className) {
           // All of these mutations are immediately reflected, easily observed
           // and easily undone, so we don't show them as toaster actions.
           case 'msg-contact-menu-new':
@@ -928,7 +930,7 @@ return [
 
     clearDom: function() {
       // Clear header emails.
-      Array.slice(this.querySelectorAll('.msg-peep-bubble')).forEach(
+      Array.prototype.slice.call(this.querySelectorAll('.msg-peep-bubble')).forEach(
         function(node) {
           node.parentNode.removeChild(node);
         }

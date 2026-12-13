@@ -89,23 +89,7 @@
      * Launches the bookmark in a browser window.
      */
     launch: function() {
-      var features = {
-        name: this.name,
-        icon: this.icon,
-        remote: true
-      };
-
-      var url = this.detail.url;
-      if (this.features.search) {
-        features.searchName = this.name;
-        features.searchUrl = url;
-      }
-
-      window.open(url, '_samescope', Object.keys(features)
-        .map(function eachFeature(key) {
-        return encodeURIComponent(key) + '=' +
-          encodeURIComponent(features[key]);
-      }).join(','));
+      new MozActivity({name: 'view', data: {type: 'url', url: this.detail.url}});
     },
 
     /**

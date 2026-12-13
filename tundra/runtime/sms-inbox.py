@@ -72,6 +72,14 @@ def main():
             record_outgoing(str(path), str(value))
     bus.add_signal_receiver(outgoing, signal_name='PropertyChanged',
         dbus_interface='org.ofono.Message', bus_name='org.ofono', path_keyword='path')
+    # Gaia needs a fresh snapshot after insertion, PIN unlock or registration.
+    # Record only that something changed, never the SIM or operator identifiers.
+    def radio_changed(name, value):
+        if name in ('Present', 'PinRequired', 'CardIdentifier', 'Status', 'Name', 'Interfaces'):
+            Path('/var/lib/tundra/sms/sim-change').touch()
+    for interface in ('SimManager', 'NetworkRegistration', 'Modem'):
+        bus.add_signal_receiver(radio_changed, signal_name='PropertyChanged',
+            dbus_interface='org.ofono.' + interface, bus_name='org.ofono', path='/ril_0')
     GLib.MainLoop().run()
 
 

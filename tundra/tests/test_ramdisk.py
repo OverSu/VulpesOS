@@ -93,6 +93,15 @@ on boot
         self.assertNotIn('vendor.audio-hal-2-0', output)
         self.assertIn('vendor.camera-provider-2-4', report['services'])
 
+    def test_sargo_hardware_keeps_vendor_gnss_assistance(self):
+        from unittest.mock import patch
+        source = ('service loc_launcher /vendor/bin/loc_launcher\n'
+                  '    class late_start\n    group gps inet diag wifi\n')
+        with patch.object(policy, 'SERVICES', policy.SERVICES | policy.HARDWARE_SERVICES):
+            output, report = policy.filter_rc(source)
+        self.assertIn('loc_launcher', report['services'])
+        self.assertEqual(source, output)
+
     def test_display_keeps_its_platform_properties_and_configstore(self):
         output,report=policy.filter_rc('on post-fs-data\n    load_system_props\nservice vendor.configstore-hal /vendor/bin/hw/android.hardware.configstore@1.1-service\n    class hal animation\n    user system\n')
         self.assertIn('load_system_props',output)

@@ -540,7 +540,7 @@
         icon.icon = this.startupMetadata[entry].icon;
         this.startupMetadata.splice(entry, 1);
         icon.updateName();
-        if (window.VulpesCompat && icon.app) icon.refresh(); // Replace legacy rasterized cache with original app assets.
+        if (window.VulpesCompat) icon.refresh(); // Replace legacy rasterized cache with original app assets.
       } else {
         // Start loading a new icon and update name
         icon.refresh();
@@ -557,20 +557,7 @@
 
     refreshIcon: function(icon) {
       icon.size = this.iconSize ? this.iconSize : icon.size;
-      if (icon.bookmark) {
-        IconsHelper.setElementIcon(icon, this.iconSize).then(() => {},
-          e => {
-            console.error('Error refreshing bookmark icon', e);
-
-            // Refreshing a bookmark icon will set the default icon image if
-            // no user icon has been set.
-            if (!icon.isUserSet) {
-              icon.refresh();
-            }
-          });
-      } else {
-        icon.refresh();
-      }
+      icon.refresh();
     },
 
     storeAppOrder: function() {
@@ -600,8 +587,9 @@
 
     refreshGridSize: function() {
       var children = this.icons.children;
-      var cols = document.documentElement.dataset.vulpesLayout === 'compact' ?
-        3 : (this.settings.small ? 4 : 3);
+      var landscapeCols = parseInt(getComputedStyle(this.icons).getPropertyValue('--home-columns'), 10);
+      var cols = landscapeCols || (document.documentElement.dataset.vulpesLayout === 'compact' ?
+        3 : (this.settings.small ? 4 : 3));
 
       var visibleChildren = 0;
       var firstVisibleChild = -1;

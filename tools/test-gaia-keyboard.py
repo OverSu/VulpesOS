@@ -81,15 +81,20 @@ find(w.document.getElementById('system').browsingContext).currentWindowGlobal
     wait('sms', "return typeof window.Navigation?.toPanel === 'function';")
     evaluate('sms', 'await Navigation.toPanel("thread-list");await Navigation.toPanel("composer");return true;')
     tap('sms', '.recipient[contenteditable]')
-    wait('keyboard', 'return navigator.mozInputMethod?.inputcontext?.inputType==="tel" && !!document.querySelector("button[aria-label=\\"2\\"]");')
+    wait('keyboard', 'return navigator.mozInputMethod?.inputcontext?.inputType==="tel" && !!document.querySelector(".keyboard-type-container[data-active] button[aria-label=\\"2\\"]");')
     tap('keyboard', 'button[aria-label="2"]')
     tap('keyboard', 'button[aria-label="3"]')
     number = evaluate('sms', 'return document.querySelector(".recipient[contenteditable]").textContent;')
     assert number.strip() == '23', number
-    numeric_height = evaluate('keyboard', 'return document.querySelector("button[aria-label=\\"2\\"]").getBoundingClientRect().height;')
+    numeric_height = evaluate('keyboard', 'return document.querySelector(".keyboard-type-container[data-active] button[aria-label=\\"2\\"]").getBoundingClientRect().height;')
     assert numeric_height >= 44, numeric_height
+    if args.touch_events:
+        # A tap must restore focus even when chrome retained it after navigation.
+        client.execute("const w=Services.wm.getMostRecentWindow('vulpes:host');w.focus();w.document.activeElement.blur();return true;")
     tap('sms', '#messages-input')
-    wait('keyboard', 'return navigator.mozInputMethod?.inputcontext?.inputType==="text" && !!document.querySelector("button[aria-label=\\"a\\"]");')
+    wait('keyboard', 'return navigator.mozInputMethod?.inputcontext?.inputType==="text" && !!document.querySelector(".keyboard-type-container[data-active] button[aria-label=\\"a\\"]");')
+    if args.touch_events:
+        wait('sms', 'return document.hasFocus() && document.querySelector("#messages-input").matches(":focus");')
     tap('keyboard', 'button[aria-label="a"]')
     text = evaluate('sms', 'return document.querySelector("#messages-input").textContent;')
     assert text.lower() == 'a', text
@@ -109,6 +114,6 @@ find(w.document.getElementById('system').browsingContext).currentWindowGlobal
         assert abs(report['landscape']['font'] - report['landscape']['width'] / 64) < .05
         size(360, 740)
         wait('keyboard', 'return app.viewManager.screenInPortraitMode();')
-    report['portrait'] = evaluate('keyboard', 'return {height:innerHeight,key:document.querySelector("button[aria-label=\\"a\\"]").getBoundingClientRect().height,font:parseFloat(getComputedStyle(document.documentElement).fontSize)};')
+    report['portrait'] = evaluate('keyboard', 'return {height:innerHeight,key:document.querySelector(".keyboard-type-container[data-active] button[aria-label=\\"a\\"]").getBoundingClientRect().height,font:parseFloat(getComputedStyle(document.documentElement).fontSize)};')
     assert report['portrait']['key'] >= 44, report
     print(json.dumps(report))

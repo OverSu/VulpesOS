@@ -136,6 +136,7 @@
      * Called when the user changes the search query
      */
     change: function(msg) {
+      this.privateInput = !!msg.data.isPrivateBrowser;
 
       clearTimeout(this.changeTimeout);
 
@@ -276,6 +277,7 @@
      * Called when the user submits the search form
      */
     submit: function(msg) {
+      this.privateInput = !!msg.data.isPrivateBrowser;
 
       this.discardNotice();
 
@@ -342,7 +344,7 @@
      * @param {String} url The url to navigate to
      */
     navigate: function(url) {
-      new MozActivity({name:'view',data:{type:'url',url:url}});
+      new MozActivity({name:'view',data:{type:'url',url:url,isPrivate:this.privateInput}});
     },
 
     /**

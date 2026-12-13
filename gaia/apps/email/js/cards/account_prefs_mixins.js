@@ -38,7 +38,7 @@ define(function(require) {
 
         // If existing sync option is not in the set shown in the UI,
         // allow for dynamically inserting it.
-        var hasOption = Array.slice(checkIntervalNode.options, 0)
+        var hasOption = Array.prototype.slice.call(checkIntervalNode.options, 0)
                         .some(function(option) {
                           return syncIntervalString === option.value;
                         });

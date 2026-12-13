@@ -102,7 +102,7 @@ LayoutEnabler.prototype.SETTING_ENABLE_LAYOUT_KEY =
 
 LayoutEnabler.prototype.start = function() {
   this.appManifestURL =
-    location.protocol + '//' + location.hostname + '/manifest.webapp';
+    location.origin + '/manifest.webapp';
 };
 
 LayoutEnabler.prototype.stop = function() {
@@ -112,8 +112,11 @@ LayoutEnabler.prototype.stop = function() {
 LayoutEnabler.prototype.enableLayout = function(id) {
   return this.app.settingsPromiseManager
     .updateOne(this.SETTING_ENABLE_LAYOUT_KEY, function(obj) {
+      obj = obj || {};
       if (!obj[this.appManifestURL]) {
-        obj[this.appManifestURL] = {};
+        var current = navigator.language.startsWith('fr') ? 'fr' : 'en';
+        obj[this.appManifestURL] = Object.assign({},
+          obj['app://keyboard.gaiamobile.org/manifest.webapp'], { [current]: true });
       }
 
       obj[this.appManifestURL][id] = true;
@@ -125,9 +128,7 @@ LayoutEnabler.prototype.enableLayout = function(id) {
 LayoutEnabler.prototype.disableLayout = function(id) {
   return this.app.settingsPromiseManager
     .updateOne(this.SETTING_ENABLE_LAYOUT_KEY, function(obj) {
-      if (!obj[this.appManifestURL]) {
-        obj[this.appManifestURL] = {};
-      }
+      if (!obj || !obj[this.appManifestURL]) return obj || {};
 
       delete obj[this.appManifestURL][id];
 

@@ -17,6 +17,10 @@ def eligible(boot_id, gaia, mount, cmdline, services_ready):
 
 
 def main():
+    journal = Path('/reference/tundra-volume/tundra/ota/status.json')
+    if Path('/run/tundra-ota-trust/policy.json').exists() and journal.exists():
+        if json.loads(journal.read_text()).get('status') in ('pending','validating'):
+            return  # The OTA service confirms the candidate version and slot.
     cmdline=dict(x.split('=',1) for x in Path('/proc/cmdline').read_text().split() if '=' in x)
     boot_id=Path('/proc/sys/kernel/random/boot_id').read_text().strip()
     mounts=json.loads(subprocess.check_output(['findmnt','--json','--mountpoint','/reference/tundra-volume','--output','SOURCE,FSTYPE'],text=True))['filesystems']

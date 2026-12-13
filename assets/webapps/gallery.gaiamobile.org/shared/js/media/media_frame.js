@@ -54,7 +54,9 @@ this.computeFit();this.setPosition();if(this.displayingVideo){this.video.setPlay
 this.computeFit();var newfit=this.fit;if(Math.abs(oldfit.scale-oldfit.baseScale)<0.01||newfit.baseScale>oldfit.scale){this.reset();return;}
 oldfit.left+=(newWidth-oldWidth)/2;oldfit.top+=(newHeight-oldHeight)/2;oldfit.baseScale=newfit.baseScale;this.fit=oldfit;this.setPosition();};MediaFrame.prototype.zoom=function zoom(scale,fixedX,fixedY,time){if(!this.displayingImage){return;}
 if(this.displayingPreview){this._switchToFullSizeImage();}
-if(this.fit.scale*scale>1){scale=1/(this.fit.scale);}
+var maxScale = Math.max(1, this.fit.baseScale * 3);
+  if (this.fit.scale * scale > maxScale) {
+    scale = maxScale / this.fit.scale;}
 else if(this.fit.scale*scale<this.fit.baseScale){scale=this.fit.baseScale/this.fit.scale;}
 this.fit.scale=this.fit.scale*scale;this.fit.width=Math.floor(this.itemWidth*this.fit.scale);this.fit.height=Math.floor(this.itemHeight*this.fit.scale);var photoX=fixedX-this.fit.left;var photoY=fixedY-this.fit.top;photoX=Math.floor(photoX*scale);photoY=Math.floor(photoY*scale);this.fit.left=fixedX-photoX;this.fit.top=fixedY-photoY;if(this.fit.width<=this.viewportWidth){this.fit.left=(this.viewportWidth-this.fit.width)/2;}
 else{if(this.fit.left>0){this.fit.left=0;}

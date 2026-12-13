@@ -43,19 +43,206 @@
     'This feature is not available on this platform yet.');
   window.VulpesGaiaUI = {notice};
   async function ready() {
-    if (window.VulpesPlatform === 'tundra') {
+    if (['desktop', 'tundra'].includes(window.VulpesPlatform)) {
+      const openWeb = url => new MozActivity({name:'view', data:{type:'url', url}});
+      // Some Gaia panels open a legal or help link directly from a button.
+      const nativeOpen = window.open;
+      window.open = function(url, target, ...rest) {
+        if (typeof url === 'string' && navigator.userActivation.isActive) {
+          let link;
+          try { link = new URL(url, location.href); } catch {}
+          if (link && /^https?:$/.test(link.protocol) && link.hostname !== 'localhost' &&
+              !link.hostname.endsWith('.localhost') && (!target || target === '_blank')) {
+            openWeb(link.href);
+            return null;
+          }
+        }
+        return nativeOpen.call(this, url, target, ...rest);
+      };
       window.addEventListener('click', event => {
         if (!event.isTrusted || event.defaultPrevented || event.button !== 0) return;
-        const link = event.target.closest?.('a[href]');
+        const link = event.composedPath().find(node => node.matches?.('a[href],area[href]'));
         if (!link || link.hasAttribute('download') || !/^https?:$/.test(link.protocol)) return;
         if (link.hostname === 'localhost' || link.hostname.endsWith('.localhost')) return;
         event.preventDefault();
-        new MozActivity({name:'view', data:{type:'url', url:link.href}});
+        openWeb(link.href);
       });
     }
     if (app === 'system') {
+      if (window.VulpesPlatform === 'tundra') {
+        let session = null;
+        const fingerprint = (action, params = {}) =>
+          VulpesCompat.call('platform.fingerprint', {action, ...params});
+        const locked = () => window.lockScreen?.locked && window.Service?.query('locked');
+        function setFingerprintControl(active) {
+          const panel = document.getElementById('lockscreen-panel-main');
+          const wrapper = document.getElementById('lockscreen-canvas-wrapper');
+          if (!panel || !wrapper) return;
+          panel.toggleAttribute('data-fingerprint-lock', active);
+          if (!active || wrapper.querySelector('#vulpes-lock-fingerprint')) return;
+          const control = document.createElement('button');
+          control.type = 'button';
+          control.id = 'vulpes-lock-fingerprint';
+          localize(control, 'Déverrouillage par empreinte', 'Fingerprint unlock', 'aria-label');
+          const icon = document.createElement('img');
+          const url = new URL('/resources/fingerprint.svg', location.href);
+          url.hostname = url.hostname.replace(/^system\./, 'settings.');
+          icon.src = url.href;
+          icon.alt = '';
+          icon.draggable = false;
+          control.append(icon);
+          control.onclick = () => {
+            if (locked()) dispatchEvent(new CustomEvent('lockscreen-notification-request-activate-unlock'));
+          };
+          const code = document.createElement('button');
+          code.type = 'button';
+          code.id = 'vulpes-lock-use-code';
+          code.hidden = true;
+          localize(code, 'Utiliser un code', 'Use passcode');
+          code.onclick = control.onclick;
+          wrapper.append(code, control);
+          const pinKey = 'lockscreen.passcode-lock.enabled';
+          let revision = 0;
+          navigator.mozSettings.addObserver(pinKey, event => {
+            revision++;
+            code.hidden = event.settingValue !== true;
+          });
+          navigator.mozSettings.createLock().get(pinKey).then(result => {
+            if (!revision) code.hidden = result[pinKey] !== true;
+          });
+        }
+        function stopReader() {
+          // Keep the biometric surface painted until the closing animation ends.
+          const previous = session;
+          session = null;
+          if (previous?.token) fingerprint('cancel', {token:previous.token}).catch(() => {});
+        }
+        async function startReader() {
+          if (session || !locked()) return;
+          const trial = session = {};
+          try {
+            const policy = await fingerprint('status');
+            if (session !== trial || !locked()) return;
+            setFingerprintControl(policy.enabled === true);
+            if (!policy.enabled) return;
+            // A previous scan may still be releasing the HAL after screen-off.
+            for (let attempt = 0; session === trial && locked(); attempt++) {
+              try {
+                trial.token = (await fingerprint('verify')).token;
+                break;
+              } catch (error) {
+                if (!String(error).includes('BUSY') || attempt >= 6) throw error;
+                await new Promise(resolve => setTimeout(resolve, 500));
+              }
+            }
+            while (session === trial && locked()) {
+              const {state} = await fingerprint('status', {token:trial.token, wait:true});
+              if (session !== trial || !locked()) break;
+              if (state === 'matched') {
+                if (!window.ScreenManager.screenEnabled) window.ScreenManager.turnScreenOn(true);
+                if (session === trial && locked()) window.lockScreen.unlock(false);
+                break;
+              }
+              if (!['starting','ready'].includes(state)) break;
+
+            }
+          } catch {
+            // Another wake or unlock attempt can re-arm the reader.
+          } finally {
+            if (trial.token) await fingerprint('cancel', {token:trial.token}).catch(() => {});
+            if (session === trial) session = null;
+          }
+        }
+        // Gaia sets lockScreen.locked in its own listener for this event.
+        addEventListener('lockscreen-appopened', () => setTimeout(startReader, 0));
+        addEventListener('vulpes-fingerprint-required', () => {
+          setFingerprintControl(true);
+          startReader();
+        });
+        addEventListener('lockscreen-request-unlock', stopReader);
+        addEventListener('screenchange', () => setTimeout(startReader, 0));
+        addEventListener('pagehide', stopReader);
+        startReader();
+      }
+      const shortcuts = document.getElementById('quick-settings');
+      if (shortcuts) {
+        const panels = new Map([
+          ['quick-settings-wifi', 'wifi'], ['quick-settings-bluetooth', 'bluetooth'],
+          ['quick-settings-data', 'carrier'], ['quick-settings-airplane-mode', 'root'],
+          ['quick-settings-full-app', 'root']
+        ]);
+        let press, consumed;
+        shortcuts.addEventListener('pointerdown', event => {
+          consumed = null;
+          const button = event.target.closest('a');
+          press = event.isPrimary && event.button === 0 && panels.has(button?.id)
+            ? {button, id:event.pointerId, x:event.clientX, y:event.clientY, start:event.timeStamp} : null;
+        });
+        shortcuts.addEventListener('pointermove', event => {
+          if (press?.id === event.pointerId &&
+              Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) press = null;
+        });
+        const cancel = () => { press = null; };
+        for (const type of ['pointercancel','pointerleave']) shortcuts.addEventListener(type, cancel);
+        window.addEventListener('utilitytraywillhide', cancel);
+        shortcuts.addEventListener('contextmenu', event => {
+          if (press && press.button.contains(event.target)) event.preventDefault();
+        });
+        shortcuts.addEventListener('pointerup', event => {
+          const held = press;
+          press = null;
+          if (!held || event.pointerId !== held.id || !held.button.contains(event.target) ||
+              event.timeStamp - held.start < 550 || window.Service?.query('locked')) return;
+          consumed = held.button;
+          event.preventDefault();
+          UtilityTray.hide();
+          new MozActivity({name:'configure', data:{target:'device', section:panels.get(held.button.id)}});
+        });
+        // The compatibility click following pointerup must not also toggle the radio.
+        shortcuts.addEventListener('click', event => {
+          if (consumed && event.detail !== 0 && consumed.contains(event.target)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+          consumed = null;
+        }, true);
+      }
       if (window.VulpesPlatform === 'tundra' && window.VulpesNativeTelephony &&
           !window.VulpesNativeRadioStatus && !navigator.mozMobileConnections) {
+        const data = document.querySelector('#quick-settings-data');
+        const widget = document.querySelector('#cost-control-widget');
+        let changingData = false;
+        async function refreshShade(toggle = false) {
+          if (changingData) return;
+          changingData = true;
+          try {
+            const request = action=>VulpesCompat.call('platform.mobileSettings',action);
+            let state = await request({action:'network'});
+            if (toggle && typeof state.enabled === 'boolean' && data.dataset.airplaneMode !== 'true')
+              state = await request({action:'dataEnabled',enabled:!state.enabled});
+            data.toggleAttribute('data-enabled',state.enabled === true);
+            data.setAttribute('aria-disabled',String(typeof state.enabled !== 'boolean' || data.dataset.airplaneMode === 'true'));
+            navigator.mozL10n.setAttributes(data,'quick-settings-dataButton-'+(state.enabled?'on':'off'),{type:state.technology || ''});
+            if (typeof state.enabled === 'boolean')
+              await navigator.mozSettings.createLock().set({'ril.data.enabled':state.enabled});
+          } catch { data.setAttribute('aria-disabled','true'); }
+          finally { changingData = false; }
+        }
+        if (data && widget) {
+          data.style.display = 'block';
+          data.addEventListener('click',event=>{event.preventDefault();event.stopImmediatePropagation();refreshShade(true);},true);
+          addEventListener('utilitytrayshow',()=>{
+            refreshShade();
+            let frame = widget.querySelector('iframe');
+            if (!frame) {
+              frame = document.createElement('iframe');
+              const url = new URL('/widget.html',location.href);
+              url.hostname = 'costcontrol.localhost';
+              frame.src = url.href;
+              widget.append(frame);
+            } else frame.contentWindow.postMessage('refresh-usage',new URL(frame.src).origin);
+          });
+        }
         let revision = 0;
         const refreshCarrier = async () => {
           const element = document.getElementById('lockscreen-conn-states');
@@ -66,13 +253,35 @@
           request.onsuccess = async () => {
             if (current !== revision) return;
             const line = document.createElement('span');
-            if (request.result[key]) navigator.mozL10n.setAttributes(line, 'airplaneMode');
-            else line.textContent = await VulpesCompat.call('platform.carrierName', {}).catch(() => '');
+            const airplane = Boolean(request.result[key]);
+            const status = airplane ? null : await VulpesCompat.call('platform.carrierStatus', {}).catch(() => null);
             if (current !== revision || !element.isConnected) return;
+            const noSim = status?.present === false;
+            let icon = document.getElementById('vulpes-no-sim');
+            if (noSim && !icon) {
+              icon = document.createElement('div');
+              icon.id = 'vulpes-no-sim';
+              icon.className = 'sb-icon sb-icon-signal active';
+              icon.setAttribute('role','img');
+              navigator.mozL10n.setAttributes(icon,'statusbarSignalNoSimCard');
+              document.getElementById('statusbar-icons')?.prepend(icon);
+            } else if (!noSim) icon?.remove();
+            if (airplane) navigator.mozL10n.setAttributes(line, 'airplaneMode');
+            else if (noSim) {
+              const reason = document.createElement('span');
+              navigator.mozL10n.setAttributes(line, 'emergencyCallsOnly');
+              navigator.mozL10n.setAttributes(reason, 'emergencyCallsOnly-noSIM');
+              element.replaceChildren(line, ' ', reason);
+              element.hidden = false;
+              return;
+            } else line.textContent = status?.operator || '';
             element.replaceChildren(line);
-            element.hidden = !request.result[key] && !line.textContent;
+            element.hidden = !airplane && !line.textContent;
           };
         };
+        addEventListener('vulpes-service-event', event => {
+          if (event.detail.type === 'sim-change') refreshCarrier();
+        });
         navigator.mozSettings.addObserver('ril.radio.disabled', refreshCarrier);
         addEventListener('lockscreen-appopened', refreshCarrier);
         addEventListener('screenchange', event => { if (event.detail.screenEnabled) refreshCarrier(); });
@@ -271,13 +480,160 @@
     function preservePanel(panel) {
       const content = panel.querySelector(':scope > div') || panel;
       if (content.querySelector('[data-vulpes-unavailable]')) return;
+      if (panel.id === 'findmydevice' && ['desktop','tundra'].includes(window.VulpesPlatform)) {
+        const view = panel.querySelector('.findmydevice-settings');
+        if (!view || view.dataset.locationTest) return;
+        view.dataset.locationTest = 'true';
+        view.hidden = false;
+        view.querySelector('.findmydevice-enabled').hidden = true;
+        const description = view.querySelector('[data-l10n-id="findmydevice-settings-description"]');
+        description.removeAttribute('data-l10n-id');
+        localize(description, 'Ce test affiche la position uniquement sur cet appareil. La recherche depuis un autre appareil reste à raccorder.',
+          'This test displays the location only on this device. Remote lookup is not connected yet.');
+        const button = document.createElement('button');
+        button.type = 'button';
+        localize(button,'Tester la position de cet appareil','Test this device’s location');
+        const result = view.querySelector('.findmydevice-tracking');
+        result.classList.add('explanation');
+        result.setAttribute('aria-live','polite');
+        result.before(button);
+        let token = 0;
+        let locating = false;
+        function stop() {
+          ++token;
+          if (locating) VulpesCompat.call('platform.localPosition',{action:'cancel'}).catch(()=>{});
+          locating = false;
+          button.disabled = false;
+        }
+        function clear() {stop();result.textContent = '';}
+        document.addEventListener('visibilitychange',()=>{if(document.hidden)clear();});
+        new MutationObserver(()=>{if(!panel.classList.contains('current'))clear();})
+          .observe(panel,{attributes:true,attributeFilter:['class']});
+        button.onclick = async()=>{
+          stop();
+          const id = token;
+          button.disabled = true;
+          result.textContent = label('Recherche de la position…','Finding location…');
+          const finish = message=>{
+            if(id !== token) return;
+            stop();result.textContent = message;
+          };
+          try {
+            const key = 'geolocation.enabled';
+            const settings = await navigator.mozSettings.createLock().get(key);
+            if(id !== token) return;
+            if(settings[key] === false) return finish(label('Activez la géolocalisation dans les paramètres.','Turn on location in Settings.'));
+            if(!navigator.geolocation) return finish(label('La géolocalisation est indisponible.','Location is unavailable.'));
+            const allowed = await VulpesCompat.call('platform.locationPermission',{});
+            if(id !== token) return;
+            if(!allowed) return finish(label('Autorisation de localisation refusée.','Location permission denied.'));
+            const timeout = label('Aucune position obtenue dans le délai imparti.','No location fix was received in time.');
+            locating = true;
+            const position = await VulpesCompat.call('platform.localPosition',{action:'read'});
+            if (id !== token) return;
+            locating = false;
+            if (position.state === 'ok') {
+              const format = new Intl.NumberFormat(document.documentElement.lang || navigator.language,{maximumFractionDigits:5});
+              finish(format.format(position.latitude)+'°, '+format.format(position.longitude)+'° (± '+format.format(Math.ceil(position.accuracy))+' m)');
+            } else if (position.state === 'denied') finish(label('Autorisation de localisation refusée.','Location permission denied.'));
+            else if (position.state === 'providerDenied') finish(label('Le service de localisation du système a refusé la demande.','The system location service denied the request.'));
+            else finish(position.state === 'timeout' ? timeout : label('Position indisponible.','Location unavailable.'));
+          } catch {finish(label('La géolocalisation est indisponible.','Location is unavailable.'));}
+        };
+        return;
+      }
+      if (['fxa','fxsync'].includes(panel.id) && ['desktop','tundra'].includes(window.VulpesPlatform)) {
+        const request = (action,options={})=>VulpesCompat.call('platform.firefoxAccount',{action,...options});
+        const isSync = panel.id === 'fxsync';
+        const login = panel.querySelector(isSync ? '.fxsync-login' : '#fxa-login');
+        const logout = panel.querySelector(isSync ? '.fxsync-logout' : '#fxa-logout');
+        const sync = panel.querySelector('.fxsync-sync-now');
+        if (!login || login.dataset.vulpesAccount) return;
+        login.dataset.vulpesAccount = 'true';
+        async function refresh() {
+          try {
+            const user = await request('status');
+            panel.querySelector(isSync ? '.fxsync-logged-out' : '#fxa-logged-out').hidden = !!user.email;
+            panel.querySelector(isSync ? '.fxsync-logged-in' : '#fxa-logged-in').hidden = !user.email;
+            const email = panel.querySelector(isSync ? '.fxsync-user' : '#fxa-logged-in-text');
+            email.removeAttribute('data-l10n-id');
+            email.textContent = user.email;
+            login.disabled = false;
+            if (sync) {
+              sync.disabled = !user.verified;
+              const last = panel.querySelector('.fxsync-last-sync');
+              const timestamp = Date.parse(user.lastSync);
+              last.classList.toggle('hidden',!Number.isFinite(timestamp));
+              if (Number.isFinite(timestamp)) last.textContent = label('Dernière synchronisation : ','Last sync: ') +
+                new Date(timestamp).toLocaleString(document.documentElement.lang || navigator.language);
+              panel.querySelector('.fxsync-unverified').hidden = !user.email || user.verified;
+              for (const [name,enabled] of Object.entries(user.engines)) {
+                const control = panel.querySelector('.fxsync-collections-'+name);
+                control.closest('li').hidden = false;
+                control.checked = enabled;
+                control.disabled = !user.verified;
+              }
+            }
+          } catch { login.disabled = true; }
+        }
+        const run = (button,task)=>async()=>{
+          button.disabled = true;
+          try { await task(); } catch(error) { notice(error.message); }
+          finally { button.disabled = false; await refresh(); }
+        };
+        login.onclick = run(login,async()=>{new MozActivity({name:'view',data:{type:'url',url:await request('login')}});});
+        logout.onclick = run(logout,async()=>{if(confirm(logout.textContent.trim()+' ?')){await request('logout');dispatchEvent(new Event('vulpes-account-changed'));}});
+        if (sync) {
+          const status = document.createElement('p');
+          status.className = 'explanation';
+          status.setAttribute('role','status');
+          sync.after(status);
+          sync.onclick = run(sync,async()=>{
+            status.textContent = label('Synchronisation en cours…','Syncing…');
+            try {
+              const result = await request('sync');
+              const messages = {
+                done:label('Synchronisation terminée.','Sync complete.'),
+                busy:label('Une synchronisation est déjà en cours.','A sync is already running.'),
+                empty:label('Sélectionnez une collection à synchroniser.','Select a collection to sync.'),
+                partial:label('Synchronisation partielle.','Some collections could not sync.'),
+                failed:label('La synchronisation a échoué.','Sync failed.'),
+              };
+              const names = (result.missing || []).map(name=>panel.querySelector('.fxsync-collections-'+name+' label')?.textContent.trim() || name);
+              status.textContent = [messages[result.state], names.join(', ')].filter(Boolean).join(' ');
+            } catch(error) {
+              status.textContent = label('La synchronisation a échoué.','Sync failed.');
+              throw error;
+            }
+          });
+          for (const name of ['bookmarks','history','passwords']) {
+            const control = panel.querySelector('.fxsync-collections-'+name);
+            control.addEventListener('change',async()=>{
+              try {await request('engine',{name,enabled:control.checked});}
+              catch(error){notice(error.message);await refresh();}
+            });
+          }
+          for (const [button,page] of [['tos','terms'],['privacy','privacy']]) {
+            panel.querySelector('.fxsync-'+button).onclick = ()=>new MozActivity({name:'view',data:{type:'url',url:'https://accounts.firefox.com/legal/'+page}});
+          }
+        }
+        document.addEventListener('visibilitychange',()=>{if(!document.hidden && panel.classList.contains('current'))refresh();});
+        addEventListener('panelready',()=>{if(panel.classList.contains('current'))refresh();});
+        refresh();
+        return;
+      }
+      if (panel.id === 'fxa') {
+        content.hidden = false;
+        content.querySelector('#fxa-login').disabled = true;
+        return;
+      }
       const explanation = document.createElement('p');
       explanation.className = 'explanation'; explanation.dataset.vulpesUnavailable = '';
-      explanation.setAttribute('role', 'status'); localize(explanation, 'Cette fonction n’est pas encore disponible sur cette plateforme.', 'This feature is not available on this platform yet.');
+      explanation.setAttribute('role', 'status');
+      localize(explanation, 'Cette fonction n’est pas encore disponible sur cette plateforme.', 'This feature is not available on this platform yet.');
       const header=content===panel ? panel.querySelector(':scope > gaia-header') : null;
       if(header)header.after(explanation);else content.prepend(explanation);
       const serviceNotes = {
-        fxa: ['La connexion intégrée au compte Mozilla doit être portée vers l’authentification actuelle. Ouvrir le site du compte ne connecte pas encore Vulpes.', 'Integrated Mozilla account sign-in needs the current authentication protocol. Opening the account website does not sign Vulpes in.'],
         fxsync: ['La synchronisation nécessite la connexion au compte Mozilla et un adaptateur pour les données Vulpes. Elle n’est pas encore raccordée.', 'Sync requires Mozilla account sign-in and an adapter for Vulpes data. It is not connected yet.'],
         findmydevice: ['La localisation distante nécessite un service Vulpes sécurisé et associé à votre compte. Aucun appareil n’est actuellement suivi.', 'Remote device location requires a secure Vulpes service linked to your account. No device is currently tracked.'],
         addons: ['Ce panneau gérait les extensions des applications Firefox OS, pas les extensions du navigateur Firefox. Leur moteur d’exécution reste à porter.', 'This panel managed Firefox OS app add-ons, not Firefox browser extensions. Their runtime still needs to be ported.'],
@@ -318,7 +674,8 @@
         const original = cache.get.bind(cache), panels = new Map();
         cache.get = (id, callback) => {
           const dialog = window.VulpesWifiSettings?.dialogs[id];
-          const native = window.VulpesMobileSettings?.panels[id] || window.VulpesWifiSettings?.panels[id];
+          const native = window.VulpesMobileSettings?.panels[id] || window.VulpesWifiSettings?.panels[id] ||
+            (id === 'carrier' && window.VulpesDesktopCarrierPanel);
           if(dialog) {
             if(!panels.has(id))panels.set(id,DialogPanel(dialog()));
             callback?.(panels.get(id));return;
@@ -334,6 +691,10 @@
       });
     }, 100);
     function restore() {
+      const account = document.getElementById('fxa-logged-out');
+      if (account && !account.querySelector('[data-vulpes-account]') && (account.hidden || !account.querySelector('#fxa-login')?.disabled)) {
+        preservePanel(account.closest('section'));
+      }
       batteryText();
       if (window.VulpesMobileSettings) {
         const panel = document.querySelector('#messaging > div');

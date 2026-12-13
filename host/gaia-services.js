@@ -55,23 +55,6 @@
         );
       }
     }
-    if (location.hostname === 'settings.localhost') {
-      document.addEventListener(
-        'click',
-        (event) => {
-          const link = event.target.closest(
-            'a[href="#fxa"],a[href="#fxa-about"],a[href="#fxa-signin"],a[href="#fxa-sync"]',
-          );
-          if (!link) return;
-          event.preventDefault();
-          event.stopImmediatePropagation();
-          unavailable(
-            'Les comptes Firefox et la synchronisation distante ne sont pas portés dans cette version bureau.',
-          );
-        },
-        true,
-      );
-    }
     if (location.hostname === 'communications.localhost') {
       document.getElementById('keypad-callbar-call-action')?.addEventListener(
         'click',

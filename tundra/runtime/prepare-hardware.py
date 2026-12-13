@@ -67,6 +67,7 @@ ReadWritePaths=/run/tundra-radio /var/lib/tundra/sms
     write('etc/systemd/system/tundra-radio.service.d/clock.conf', Path(__file__).with_name('clock-service.conf').read_text())
     runpy.run_path(str(Path(__file__).with_name('mms-codec.py')))['stage'](root)
     shutil.copy2(Path(__file__).with_name('mms-control.py'),root/'etc/tundra/mms-control.py')
+    write('etc/dbus-1/system.d/tundra-mms.conf', Path(__file__).with_name('mms-dbus.conf').read_text())
     write('etc/systemd/system/tundra-mms.service', """[Unit]
 Description=Tundra MMS queue and oFono push agent
 Requires=ofono.service

@@ -1,24 +1,25 @@
 import {InputEditor} from 'resource://vulpes/services/input-editor.mjs';
+import {installSargoCaret} from './sargo-caret.sys.mjs';
 
 // Web pages may edit their focused field, but receive no Gaia service bridge.
 export class WebInputChild extends JSWindowActorChild {
   handleEvent(event) {
+    // A touch on the welcome search field may be the start of a scroll.
+    // Gecko sends focus/click after a tap, and cancels the pointer on a pan.
+    if (event.type === 'pointerdown' && event.pointerType === 'touch' &&
+        this.document.location.hostname === 'search.localhost' &&
+        this.document.location.pathname === '/home/index.html') return;
     if (this.editor?.editing) return;
     const contexts = Services.cpmm.sharedData.get('vulpes:host-contexts') || [];
     if (!contexts.includes(this.browsingContext.top.id)) return;
-    // The standalone host has no Firefox tab strip for target=_blank. Use
-    // the current web view so Gecko retains its normal link security checks.
-    if (event.type === 'click' && event.isTrusted && this.browsingContext === this.browsingContext.top) {
-      const link = event.composedPath().find(node => node.localName === 'a' && node.href);
+    if (event.type === 'click' && event.isTrusted && !event.defaultPrevented && event.button === 0 &&
+        this.browsingContext === this.browsingContext.top && !this.document.sandboxFlags) {
+      const link = event.composedPath().find(node => node.matches?.('a[href],area[href]'));
       const target = link?.getAttribute('target') ?? this.document.querySelector('base[target]')?.target;
-      if (link && target?.toLowerCase() === '_blank' && /^https?:/.test(link.href) && !link.hasAttribute('download')) {
-        const original = link.getAttribute('target');
-        link.target = '_self';
-        this.contentWindow.setTimeout(() => {
-          if (link.target !== '_self') return;
-          if (original === null) link.removeAttribute('target');
-          else link.target = original;
-        }, 0);
+      if (target?.toLowerCase() === '_blank' && link && !link.hasAttribute('download') &&
+          ['http:', 'https:'].includes(link.protocol)) {
+        event.preventDefault();
+        this.sendAsyncMessage('Vulpes:OpenWebTab', {url:link.href});
       }
     }
     if (!Services.cpmm.sharedData.get('vulpes:native-input')) return;
@@ -39,6 +40,17 @@ export class WebInputChild extends JSWindowActorChild {
     this.sendAsyncMessage('Vulpes:InputFocus', this.editor.state());
   }
   receiveMessage(message) {
+    if (message.name === 'Vulpes:ShowWebCaret') {
+      if (this.editor?.inputElement && Services.cpmm.sharedData.get('vulpes:sargo-caret')) {
+        this.setCaretField ||= installSargoCaret(this.contentWindow, {followDocumentFocus:false});
+        this.setCaretField(this.editor.inputElement);
+      }
+      return;
+    }
+    if (message.name === 'Vulpes:ReleaseCaret') {
+      this.setCaretField?.(null);
+      return;
+    }
     if (message.name === 'Vulpes:PageIcon') {
       const doc = this.document;
       const origin = doc.location.origin;

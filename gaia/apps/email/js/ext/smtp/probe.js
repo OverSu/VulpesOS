@@ -20,7 +20,7 @@ define(['logic', './client', 'exports'], function(logic, client, exports) {
   exports.probeAccount = function(credentials, connInfo) {
 
     logic(scope, 'connecting', {
-      _credentials: credentials,
+
       connInfo: connInfo
     });
 

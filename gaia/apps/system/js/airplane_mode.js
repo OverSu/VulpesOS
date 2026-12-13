@@ -269,6 +269,12 @@
           this.debug('turned to ' + value);
           this._enabled = value;
 
+          // Desktop airplane mode affects the emulator only. Linux owns its radios.
+          if (window.VulpesPlatform === 'desktop') {
+            this._updateAirplaneModeStatus({});
+            return;
+          }
+
           // start watching events
           this.watchEvents(value, this._getCheckedActions(value));
 

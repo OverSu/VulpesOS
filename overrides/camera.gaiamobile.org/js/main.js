@@ -1816,40 +1816,75 @@ define('lib/settings', [
     Settings.prototype.removeAlias = function (key) {
     };
 });
-define('lib/geo-location', [
-    'require',
-    'exports',
-    'module',
-    'debug'
-], function (require, exports, module) {
-    'use strict';
-    var debug = require('debug')('geolocation');
-    module.exports = GeoLocation;
-    function GeoLocation() {
-        this.watcher = null;
-        this.position = null;
-        this.setPosition = this.setPosition.bind(this);
-        this.watch = this.watch.bind(this);
-    }
-    GeoLocation.prototype.watch = function () {
-        if (!this.watcher) {
-            this.watcher = navigator.geolocation.watchPosition(this.setPosition);
-            debug('started watching');
-        }
-    };
-    GeoLocation.prototype.stopWatching = function () {
-        navigator.geolocation.clearWatch(this.watcher);
-        this.watcher = null;
-        debug('stopped watching');
-    };
-    GeoLocation.prototype.setPosition = function (position) {
-        this.position = {
-            timestamp: position.timestamp,
-            altitude: position.coords.altitude,
-            latitude: position.coords.latitude,
-            longitude: position.coords.longitude
-        };
-    };
+define("lib/geo-location",["require", "exports", "module", "debug"],function(require, exports, module) {
+'use strict';
+
+/**
+ * Dependencies
+ */
+
+var debug = require('debug')('geolocation');
+
+/**
+ * Exports
+ */
+
+module.exports = GeoLocation;
+
+/**
+ * Interface to the
+ * geolocation API.
+ *
+ * @constructor
+ */
+function GeoLocation() {
+  this.watcher = null;
+  this.position = null;
+  this.setPosition = this.setPosition.bind(this);
+  this.watch = this.watch.bind(this);
+}
+
+/**
+ * Watches device location.
+ *
+ * @public
+ */
+GeoLocation.prototype.watch = function() {
+  if (navigator.geolocation && this.watcher === null) {
+    this.watcher = navigator.geolocation.watchPosition(this.setPosition);
+    debug('started watching');
+  }
+};
+
+/**
+ * Stops watching
+ * device location.
+ *
+ * @public
+ */
+GeoLocation.prototype.stopWatching = function() {
+  if (this.watcher !== null && navigator.geolocation) {
+    navigator.geolocation.clearWatch(this.watcher);
+  }
+  this.watcher = null;
+  debug('stopped watching');
+};
+
+/**
+ * Updates the stored
+ * position object.
+ *
+ * @private
+ */
+GeoLocation.prototype.setPosition = function(position) {
+  this.position = {
+    timestamp: position.timestamp,
+    altitude: position.coords.altitude,
+    latitude: position.coords.latitude,
+    longitude: position.coords.longitude
+  };
+};
+
 });
 define('config/config', [
     'require',
@@ -2823,6 +2858,7 @@ Camera.prototype.requestCamera = function(camera, config) {
   debug('request camera', camera, config);
   if (this.isBusy) { return; }
 
+  var pending = this.pendingCameraRequest = {};
   var attempts = this.requestAttempts;
   var self = this;
 
@@ -2848,6 +2884,11 @@ Camera.prototype.requestCamera = function(camera, config) {
   }
 
   function onSuccess(result) {
+    if (self.pendingCameraRequest !== pending) {
+      result.camera.release().catch(function(err) { debug('release superseded camera', err); });
+      return;
+    }
+    self.pendingCameraRequest = null;
     debug('successfully got mozCamera', result);
 
     // release camera when press power key
@@ -2898,6 +2939,7 @@ Camera.prototype.requestCamera = function(camera, config) {
    * @param  {String} err
    */
   function onError(err) {
+    if (self.pendingCameraRequest !== pending) { return; }
     debug('error requesting camera', err);
 
     if (err.name === 'NS_ERROR_NOT_INITIALIZED' && attempts) {
@@ -2905,6 +2947,7 @@ Camera.prototype.requestCamera = function(camera, config) {
       return;
     }
 
+    self.pendingCameraRequest = null;
     self.emit('error', 'request-fail');
     self.ready();
   }
@@ -3277,6 +3320,11 @@ Camera.prototype.release = function(done) {
   clearTimeout(this.cameraRequestTimeout);
   clearTimeout(this.zoomChangeTimeout);
   this.zoomChangeTimeout = null;
+
+  if (this.pendingCameraRequest) {
+    this.pendingCameraRequest = null;
+    this.ready();
+  }
 
   // Ignore if there is no loaded camera
   if (!this.mozCamera) {

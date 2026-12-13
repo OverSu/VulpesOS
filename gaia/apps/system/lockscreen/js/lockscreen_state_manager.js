@@ -417,7 +417,31 @@
   LockScreenStateManager.prototype.transfer =
   function lssm_transfer(currentStates) {
     return this.resolveInnerStates(currentStates)
-    .then(() => {
+    .then(async () => {
+      if (window.VulpesPlatform === 'tundra' &&
+          (currentStates.activateUnlock || currentStates.unlockingAppActivated)) {
+        var required = true;
+        try {
+          var policy = await window.VulpesCompat.call('platform.fingerprint',
+            {action: 'status'});
+          required = policy.enabled !== false;
+        } catch (error) {
+          // Other Tundra models may have no fingerprint hardware.
+          required = !/\bNOT_SUPPORTED\b/.test(String(error));
+        }
+        if (required) {
+          if (!this.lockScreen.locked) {
+            return;
+          }
+          if (!currentStates.passcodeEnabled) {
+            this.lockScreen._unlocker.reset();
+            window.dispatchEvent(new CustomEvent('vulpes-fingerprint-required'));
+            return;
+          }
+          // A configured PIN is a fallback even inside Gaia's grace period.
+          currentStates.passcodeTimeoutExpired = true;
+        }
+      }
       this.doTransfer(currentStates);
     });
   };

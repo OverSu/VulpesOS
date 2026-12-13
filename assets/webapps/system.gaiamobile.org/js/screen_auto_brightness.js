@@ -6,7 +6,7 @@
    * constructor
    */
   var ScreenAutoBrightness = function ScreenAutoBrightness() {
-      // does nothing
+    this.reset();
   };
 
   /*
@@ -300,7 +300,7 @@
 
   ScreenAutoBrightnessValues.prototype.getLatestTimestamp =
   function(lux) {
-    if (this._data.lenght === 0) {
+    if (this._data.length === 0) {
       return 0;
     }
 

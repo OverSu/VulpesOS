@@ -1,6 +1,7 @@
 import {mmsPayload} from 'resource://vulpes/services/mms.mjs';
 import { setInterval, clearInterval, setTimeout, clearTimeout } from 'resource://gre/modules/Timer.sys.mjs';
 import {Input} from 'resource://vulpes/host/Input.sys.mjs';
+import {exchange} from 'resource://vulpes/host/UnixControl.sys.mjs';
 import { ScreenPower } from 'resource://vulpes/services/screen-power.mjs';
 import { Packages } from 'resource://vulpes/services/packages.mjs';
 import { Activities, isGaiaActivity } from 'resource://vulpes/services/activities.mjs';
@@ -33,6 +34,7 @@ export const Runtime = {
   wakeLocks: new Map(),
   idleListeners: new Map(),
   cleanup(actor) {
+    this.platform?.locationRequests?.get(actor)?.();
     this.activities?.cleanup(actor);
     this.input?.cleanup(actor);
     this.platform?.nativeCamera.cleanup(actor);
@@ -281,6 +283,25 @@ export const Runtime = {
     this.actors.add(actor);
     const { method, params } = request;
     if (typeof method !== 'string') return { error: { code: 'INVALID_REQUEST' } };
+    if (method === 'ota.openPanel') {
+      if (app.id !== 'settings') return {error:{code:'PERMISSION_DENIED'}};
+      const open = this.otaPanelRequested === true;
+      this.otaPanelRequested = false;
+      return {result:open};
+    }
+    if (method === 'ota.request') {
+      if ((app.id !== 'settings' && !(app.id === 'system' && ['status','scheduled-check'].includes(params?.action))) ||
+          Services.env.get('VULPES_DEVICE') !== 'sargo' ||
+          !['status','check','scheduled-check','download','install','cancel'].includes(params?.action))
+        return {error:{code:'PERMISSION_DENIED'}};
+      try {
+        const result = await exchange('/run/tundra-ota.sock', {action:params.action}, 4096, 5000);
+        if (params.action === 'download' && result.status === 'downloading')
+          this.broadcast('ota-download', result, 'system');
+        return {result};
+      }
+      catch { return {error:{code:'OTA_UNAVAILABLE'}}; }
+    }
     if (method === 'system.screenshot') {
       if (app.id !== 'system') return { error: { code: 'PERMISSION_DENIED' } };
       try { return { result: await Views.captureSystem(actor) }; }
@@ -514,7 +535,7 @@ export const Runtime = {
       if (app.id !== 'system' || typeof params?.home !== 'boolean')
         return { error: { code: 'PERMISSION_DENIED' } };
       actor.browsingContext.top.embedderElement.ownerDocument.defaultView.setHomeSurface(
-        params.home, params.powerSplash === true, params.trayOverHome === true, params.recents === true, params.dark === true, typeof params.appId === 'string' ? params.appId : '', params.lockscreen === true, params.bootSplash === true,
+        params.home, params.powerSplash === true, params.trayOpen === true, params.recents === true, params.dark === true, typeof params.appId === 'string' ? params.appId : '', params.lockscreen === true, params.bootSplash === true, params.keyboardVisible === true, params.background, params.ring,
       );
       return { result: null };
     }

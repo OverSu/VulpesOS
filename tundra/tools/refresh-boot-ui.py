@@ -71,6 +71,7 @@ def main():
         if args.settings_adapters:
             names = ['radio-control.py','wifi-control.py','mobile-settings.py','camera-preview.py']
             native_sources = {'etc/tundra/'+name: ROOT/'runtime'/name for name in names}
+            native_sources['etc/NetworkManager/NetworkManager.conf']=ROOT/'runtime/sargo-network-manager.conf'
             native_sources['etc/NetworkManager/conf.d/80-vulpes-hotspot.conf']=ROOT/'runtime/hotspot-firewall.conf'
             native_sources['etc/systemd/system/tundra-radio.service.d/clock.conf']=ROOT/'runtime/clock-service.conf'
             aliases={'usr/sbin/'+name:name+'-legacy' for name in ('iptables','ip6tables')}

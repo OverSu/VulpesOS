@@ -11,6 +11,7 @@ for name in [
     'app',
     'lib/camera/camera',
     'lib/storage',
+    'lib/geo-location',
     'controllers/activity',
     'controllers/battery',
     'controllers/overlay',

@@ -4,13 +4,13 @@
 <p align="center">Firefox OS fork · Open source</p>
 
 <p align="center">
-<a href="https://nnsprod.com/git/oversu/VulpesOS/releases"><img src="https://img.shields.io/badge/Vulpes-2.7%20Preview%2026-0755be?style=flat-square" alt="Vulpes: 2.7 Preview 26"></a>
+<a href="https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.27"><img src="https://img.shields.io/badge/Vulpes-2.7%20Preview%2027-0755be?style=flat-square" alt="Vulpes: 2.7 Preview 27"></a>
 <img src="https://img.shields.io/badge/Gaia-2.7-0755be?style=flat-square" alt="Gaia: 2.7">
 <img src="https://img.shields.io/badge/Gecko-161.0-0099cc?style=flat-square" alt="Gecko: 161.0">
 <img src="https://img.shields.io/badge/Tundra-0.2.0-0099cc?style=flat-square" alt="Tundra: 0.2.0">
 </p>
 <p align="center">
-<a href="https://nnsprod.com/git/oversu/VulpesOS/releases"><img src="https://img.shields.io/badge/Android%20APK-Available-26764a?style=flat-square" alt="Android APK: Available"></a>
+<a href="https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.26"><img src="https://img.shields.io/badge/Android%20APK-Available-26764a?style=flat-square" alt="Android APK: Available"></a>
 <a href="#linux"><img src="https://img.shields.io/badge/Desktop-Available-26764a?style=flat-square" alt="Desktop: Available"></a>
 <a href="https://vulpes-os.org/devices/pixel-3a.php?lang=en"><img src="https://img.shields.io/badge/Native%20image-Experimental-996516?style=flat-square" alt="Native image: Experimental"></a>
 <a href="https://vulpes-os.org/devices/pixel-3a.php?lang=en"><img src="https://img.shields.io/badge/Pixel%203a-Bootable%20and%20usable-26764a?style=flat-square" alt="Pixel 3a: Bootable and usable"></a>
@@ -35,6 +35,8 @@ I’m OverSu, and I develop Vulpes mostly on my own, with help from people who t
 | **Linux** | Run Gaia from source to explore the interface or develop applications. |
 | **Android** | Install the [APK from the releases page](https://nnsprod.com/git/oversu/VulpesOS/releases). It runs as an Android application and does not replace your phone’s operating system. |
 | **Google Pixel 3a · Sargo** | Experimental native Tundra image. [Hardware support](https://vulpes-os.org/devices/pixel-3a.php?lang=en) |
+
+**Preview 27 for Pixel 3a.** Unlock with a fingerprint or backup PIN, save MMS photos and pinch to zoom in Gallery. Upgrading from official P26 on slot A preserves your data. **A full first install erases the phone.** [P27 image and release notes](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.27) · [P26 Android APK and Linux desktop](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.26)
 
 On the Pixel 3a, **Tundra boots Gecko and Gaia directly** and provides access to the hardware. Droidian was used as a testing environment early in development. It is not included in Vulpes OS, and Tundra is not based on it.
 

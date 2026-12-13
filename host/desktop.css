@@ -213,6 +213,12 @@ html[data-vulpes-app='camera'], html[data-vulpes-app='camera'] body { touch-acti
 html[data-vulpes-app="homescreen"] #panels { scroll-snap-type:x mandatory; }
 html[data-vulpes-app="homescreen"] #panels > * { scroll-snap-align:start; }
 
+/* Stop the vertical edge bounce on the actual scroll surfaces. */
+html[data-vulpes-app="homescreen"] #apps-panel > .scrollable,
+html[data-vulpes-app="system"] #utility-tray-motion {
+  overscroll-behavior-y: none;
+}
+
 /* System gestures are handled by Gaia, not by the page's pan/zoom handler.
    App frames keep their own scrolling; the notification list scrolls vertically. */
 html[data-vulpes-app='system'],
@@ -257,8 +263,33 @@ html[data-vulpes-app] .vulpes-select-label {
 html[dir=rtl][data-vulpes-app] .vulpes-select-label { inset: 0 1.1rem 0 3.5rem; }
 html[data-vulpes-theme=dark] .vulpes-select-label { color: #eee; }
 
+html[data-vulpes-app="calendar"] #vulpes-value-selector > section {
+  display: flex;
+  flex-direction: column;
+}
+html[data-vulpes-app="calendar"] #vulpes-value-selector h1 {
+  flex: none;
+  height: auto;
+  padding-block: 1rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+html[data-vulpes-app="calendar"] #vulpes-value-selector [role="listbox"] {
+  min-height: 0;
+  max-height: none;
+}
 html[data-vulpes-app="calendar"] #vulpes-value-selector [role="option"] > label {
   position: static;
   inset: auto;
   height: auto;
+}
+
+/* Focusing a shortcut may scroll its own grid, but the window stack is fixed. */
+html[data-vulpes-app='system'] #windows {
+  overflow: clip;
+}
+
+/* Gecko may transfer focus to a remote frame without a bubbling focusout. */
+html[data-vulpes-app='system']:has(#rocketbar-input):not(:has(:is(input, textarea, [contenteditable]:not([contenteditable="false"])):focus)) > [data-vulpes-caret] {
+  visibility: hidden !important;
 }

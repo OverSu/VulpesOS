@@ -317,7 +317,7 @@ ImapFolderConn.prototype = {
   },
 
   syncDateRange: function() {
-    var args = Array.slice(arguments);
+    var args = Array.prototype.slice.call(arguments);
     var self = this;
 
     require(['imap/protocol/sync'], function(_sync) {
@@ -695,7 +695,7 @@ ImapFolderConn.prototype = {
    *
    */
   downloadBodyReps: function() {
-    var args = Array.slice(arguments);
+    var args = Array.prototype.slice.call(arguments);
     var self = this;
 
     require(
@@ -917,7 +917,7 @@ ImapFolderConn.prototype = {
    * Download snippets or entire bodies for a set of headers.
    */
   downloadBodies: function() {
-    var args = Array.slice(arguments);
+    var args = Array.prototype.slice.call(arguments);
     var self = this;
 
     require(

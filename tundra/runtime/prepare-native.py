@@ -36,6 +36,28 @@ def prepare(root, network=None, hardware=None, diagnostics=False):
     write('etc/systemd/system/tundra-display.service.d/fonts.conf', '''[Service]
 ExecStartPre=/usr/bin/fc-cache -f /usr/share/fonts/opentype/vulpes
 ''')
+    if (root/'usr/libexec/geoclue').is_file():
+        source = Path(__file__).with_name('sysusers.d')/'geoclue.conf'
+        write('etc/sysusers.d/geoclue.conf',source.read_text())
+        write('etc/geoclue/geoclue.conf',Path(__file__).with_name('sargo-geoclue.conf').read_text())
+        write('etc/tundra/sargo-position.py',Path(__file__).with_name('sargo-position.py').read_text())
+        if hardware:
+            runtime = Path(__file__).parent
+            write('etc/tundra/sargo-satellites.py', (runtime/'sargo-satellites.py').read_text())
+            write('etc/systemd/system/geoclue.service.d/satellites.conf', (runtime/'sargo-satellites.conf').read_text())
+            write('etc/tundra/sargo-xtra-network.py', (runtime/'sargo-xtra-network.py').read_text())
+            write('etc/NetworkManager/dispatcher.d/90-tundra-xtra', (runtime/'90-tundra-xtra').read_text(), 0o755)
+            for unit in ('tundra-xtra-network.service', 'tundra-xtra-network.path'):
+                write('etc/systemd/system/'+unit, (runtime/unit).read_text())
+                link = root/'etc/systemd/system/tundra.target.wants'/unit
+                link.parent.mkdir(parents=True, exist_ok=True)
+                if not link.is_symlink():
+                    link.symlink_to('../'+unit)
+            # Refresh expiring DNS answers when positioning resumes on a long-lived uplink.
+            link = root/'etc/systemd/system/geoclue.service.wants/tundra-xtra-network.service'
+            link.parent.mkdir(parents=True, exist_ok=True)
+            if not link.is_symlink():
+                link.symlink_to('../tundra-xtra-network.service')
     write('etc/os-release','NAME="Tundra"\nID=tundra\nPRETTY_NAME="Tundra Sargo development trial"\n')
     (root/'etc/tundra').mkdir(parents=True, exist_ok=True)
     shutil.copy2(Path(__file__).with_name('clock-state.py'), root/'etc/tundra/clock-state.py')
@@ -235,20 +257,7 @@ NoNewPrivileges=yes
                           'Environment=VULPES_TUNDRA=1\nEnvironment=VULPES_TUNDRA_WIFI=1'))
         with (root/'etc/tundra/lxc.conf').open('a') as config:
             config.write('lxc.mount.entry = /run/tundra/nv-block dev/block none bind,create=dir 0 0\n')
-        write('etc/NetworkManager/NetworkManager.conf', '''[main]
-plugins=keyfile
-dhcp=internal
-dns=default
-auth-polkit=root-only
-[keyfile]
-unmanaged-devices=*,except:interface-name:wlan0
-[device]
-wifi.scan-rand-mac-address=no
-[connection]
-wifi.cloned-mac-address=permanent
-[connectivity]
-enabled=false
-''')
+        write('etc/NetworkManager/NetworkManager.conf', Path(__file__).with_name('sargo-network-manager.conf').read_text())
         write('etc/systemd/system/tundra-network.service', '''[Unit]
 Description=Sargo Wi-Fi driver
 Requires=tundra-hal.service
@@ -287,6 +296,20 @@ RestartSec=5
 ''')
         (wants/'tundra-wifi.service').symlink_to('../tundra-wifi.service')
     if hardware:
+        write('etc/systemd/system/tundra-display.service.d/orientation.conf',
+              '[Unit]\nWants=tundra-orientation.service\nAfter=tundra-orientation.service\n')
+        shutil.copy2(Path(__file__).with_name('sargo-orientation.py'), root/'etc/tundra/sargo-orientation.py')
+        write('etc/systemd/system/tundra-orientation.service', '''[Unit]
+Description=Sargo chassis orientation
+Requires=tundra-hal.service
+After=tundra-hal.service
+[Service]
+ExecStart=/usr/bin/python3 /etc/tundra/sargo-orientation.py
+Restart=on-failure
+RestartSec=15
+NoNewPrivileges=yes
+''')
+        (wants/'tundra-orientation.service').symlink_to('../tundra-orientation.service')
         runpy.run_path(str(Path(__file__).with_name('prepare-hardware.py')))['prepare'](root, write)
     # Generate the initial machine identity locally. Persistent boots retain it.
     write('etc/machine-id', '')

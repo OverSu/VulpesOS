@@ -259,7 +259,7 @@
     switch (evt.type) {
       case 'rocketbar-overlayclosed':
         window.removeEventListener('rocketbar-overlayclosed', this);
-        this.collapse();
+        if (!this.pinned) this.collapse();
         break;
 
       case 'rocketbar-activating':
@@ -523,9 +523,9 @@
    */
   AppChrome.prototype.pin = function ac_pin() {
     this.hidePinDialogCard();
-    this.collapse();
     this.pinned = true;
-    this.app.element.classList.remove('collapsible');
+    this.scrollable.scrollTop = 0;
+    this.expand();
   };
 
   /**
@@ -562,10 +562,8 @@
       return;
     }
 
-    if (this.pinDialog.classList.contains('hidden')) {
-      this.setPinDialogCard();
-    } else {
-      this.hidePinDialogCard();
+    if (!this.app.isPrivateBrowser() && this.app.contextmenu) {
+      this.app.contextmenu.pinUrl(this.app.config.url, this.app.name);
     }
   };
 
@@ -629,7 +627,7 @@
   };
 
   AppChrome.prototype.handleScrollEvent = function ac_handleScrollEvent(evt) {
-    if (!this.containerElement.classList.contains('scrollable')) {
+    if (this.pinned || !this.containerElement.classList.contains('scrollable')) {
       return;
     }
 
@@ -642,10 +640,7 @@
     // a scrollTop position of scrollTopMax - 1, which triggers the transition!
     if (this.scrollable.scrollTop >= this.scrollable.scrollTopMax - 1) {
       this.collapse();
-      if (this.pinned) {
-        this.app.element.classList.remove('collapsible');
-      }
-    } else if (!this.pinned) {
+    } else {
       this.expand();
     }
 
@@ -655,14 +650,7 @@
   };
 
   AppChrome.prototype._pinningObserver = function ac__pinningObserver(enabled) {
-    // Disable the pinning doorhanger in 2.5 since we have removed all
-    // functionality from it. Beyond 2.5 we will use the doorhanger for
-    // Tracking protection and privacy configuration.
-    // See https://bugzilla.mozilla.org/show_bug.cgi?id=1207710
-    var targets = [
-      // this.siteIcon, * See comment above. *
-      this.pinScrim
-    ];
+    var targets = [this.siteIcon, this.pinScrim];
     var method = enabled ? 'addEventListener' : 'removeEventListener';
     targets.forEach(element => {
       element[method]('click', this);
@@ -722,7 +710,7 @@
       // the 'Pinning the Web' setting enabled or disabled
       this._boundPinningObserver =
         this._boundPinningObserver || this._pinningObserver.bind(this);
-      SettingsListener.observe(PINNING_PREF, '', this._boundPinningObserver);
+      SettingsListener.observe(PINNING_PREF, true, this._boundPinningObserver);
 
     } else {
       this.header.addEventListener('action', this);

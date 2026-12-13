@@ -1,0 +1,6 @@
+[Unit]
+Description=Watch for the Qualcomm GNSS assistance socket
+
+[Path]
+PathChanged=/dev/socket/location/xtra
+Unit=tundra-xtra-network.service

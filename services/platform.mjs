@@ -1,6 +1,7 @@
 // Shared authorization for platform adapters. Identity comes from the host, never the request.
 export function authorizePlatform(app, operation, params = {}) {
   const permissions = app.manifest.permissions || {};
+  const locationClient = app.id === 'settings' || (app.installed === true && app.requestsLocation === true);
   const writeMedia = (type) =>
     ['pictures', 'music', 'videos'].includes(type) &&
     permissions['device-storage:' + type]?.access?.includes('write');
@@ -14,8 +15,15 @@ export function authorizePlatform(app, operation, params = {}) {
     snapshot: ['settings', 'system', 'costcontrol'].includes(app.id),
     wifi: ['settings', 'system'].includes(app.id),
     radioPower: ['system', 'settings'].includes(app.id),
+    carrierStatus: app.id === 'system',
     carrierName: app.id === 'system',
-    mobileSettings: app.id === 'settings',
+    mobileSettings: app.id === 'settings' || (app.id === 'system' && ['network','dataEnabled'].includes(params.action)),
+    mobileUsage: app.id === 'costcontrol',
+    fingerprint: (app.id === 'settings' && ['start','status','cancel','list','configure','delete'].includes(params.action)) ||
+      (app.id === 'system' && ['verify','status','cancel'].includes(params.action)),
+    localPosition: locationClient && ['read','cancel'].includes(params.action),
+    locationPermission: locationClient,
+    firefoxAccount: app.id === 'settings',
     deviceSettings: app.id === 'settings',
     bluetooth: ['settings', 'system', 'bluetooth'].includes(app.id),
     notification: !!permissions['desktop-notification'],

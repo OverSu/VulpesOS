@@ -3512,7 +3512,7 @@ define('ext/worker-support/maildb-main', [], function () {
             var headerStore = trans.objectStore(TBL_HEADER_BLOCKS), bodyStore = trans.objectStore(TBL_BODY_BLOCKS), i;
             var operationQueue = [];
             function addToQueue() {
-                var args = Array.slice(arguments);
+                var args = Array.prototype.slice.call(arguments);
                 var store = args.shift();
                 var type = args.shift();
                 operationQueue.push({
@@ -3581,27 +3581,7 @@ define('ext/worker-support/maildb-main', [], function () {
 });
 define('ext/async_blob_fetcher', ['exports'], function (exports) {
     function asyncFetchBlobAsUint8Array(blob, callback) {
-        var blobUrl = URL.createObjectURL(blob);
-        var xhr = new XMLHttpRequest();
-        xhr.open('GET', blobUrl, true);
-        xhr.responseType = 'arraybuffer';
-        xhr.onload = function () {
-            if (xhr.status !== 0 && (xhr.status < 200 || xhr.status >= 300)) {
-                callback(xhr.status);
-                return;
-            }
-            callback(null, new Uint8Array(xhr.response));
-        };
-        xhr.onerror = function () {
-            callback('error');
-        };
-        try {
-            xhr.send();
-        } catch (ex) {
-            console.error('XHR send() failure on blob');
-            callback('error');
-        }
-        URL.revokeObjectURL(blobUrl);
+      blob.arrayBuffer().then(buffer => callback(null, new Uint8Array(buffer)), callback);
     }
     return { asyncFetchBlobAsUint8Array: asyncFetchBlobAsUint8Array };
 });

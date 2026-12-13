@@ -118,7 +118,7 @@ exports.latch = function() {
       // the callee is doing array processing, so we pass anything not
       // equalling null and undefined, even the poor falsey zero.
       if (name != null) {
-        results[name] = Array.slice(arguments);
+        results[name] = Array.prototype.slice.call(arguments);
       }
       if (--count === 0) {
         setZeroTimeout(function() {

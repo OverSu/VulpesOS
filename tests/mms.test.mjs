@@ -32,3 +32,17 @@ test('reject invalid recipients, missing blobs and oversized MMS',()=>{
  assert.throws(()=>mmsPayload({...payload,attachments:[{content:{}}]}));
  assert.throws(()=>mmsPayload({...payload,attachments:[{...part,content:{...part.content,base64:'A'.repeat(900000)}}]}));
 });
+test('parameterized SMIL is presentation metadata in new and previously stored MMS',async()=>{
+ const smil='<smil><body><par><img src="photo.jpg"/></par></body></smil>';
+ const data=btoa(smil),type='application/smil;charset=utf-8';
+ const incoming=receivedMms({parts:[{type,data,id:'smil.smil'},{type:'image/jpeg',id:'photo.jpg',data:part.content.base64}]});
+ assert.equal(incoming.smil,smil);
+ assert.deepEqual(incoming.attachments,[part]);
+ const storage=store(), s=new Messages(storage);
+ await storage.run('', 'put', [[{id:1,threadId:1,type:'mms',attachments:[
+   {id:'smil.smil',content:{__vulpesBlobV1:true,type,base64:data}},part]}]]);
+ const saved=await s.request(app,{operation:'getMessage',args:[1]});
+ assert.equal(saved.smil,smil);
+ assert.deepEqual(saved.attachments,[part]);
+ assert.deepEqual((await storage.run('','get')).value[0],saved);
+});

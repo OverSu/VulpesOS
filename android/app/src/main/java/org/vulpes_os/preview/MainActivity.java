@@ -28,7 +28,7 @@ public final class MainActivity extends Activity {
   private EditText address;
   private Button tabsButton;
   private Button home;
-  private boolean webBack;
+  private boolean webBack, imeVisible;
   private final java.util.List<GeckoSession> webTabs = new ArrayList<>();
   private final java.util.List<String> webUrls = new ArrayList<>();
   private final java.util.List<Boolean> webCanGoBack = new ArrayList<>();
@@ -64,6 +64,12 @@ public final class MainActivity extends Activity {
         insets.getSystemWindowInsetRight(),
         insets.getSystemWindowInsetBottom() > dp(100) ? insets.getSystemWindowInsetBottom() : 0
       );
+      boolean keyboard = Build.VERSION.SDK_INT >= 30
+        ? insets.isVisible(WindowInsets.Type.ime()) : insets.getSystemWindowInsetBottom() > dp(100);
+      if (keyboard != imeVisible) {
+        imeVisible = keyboard;
+        if (home != null) setHomeSurface(app.homeVisible);
+      }
       return insets;
     });
     setContentView(root);
@@ -224,6 +230,10 @@ public final class MainActivity extends Activity {
   }
 
   void openBrowser(String url) {
+    openBrowser(url, web != null && web.getSettings().getUsePrivateMode());
+  }
+
+  void openBrowser(String url, boolean isPrivate) {
     try {
       URI uri = new URI(url);
       if (
@@ -232,7 +242,7 @@ public final class MainActivity extends Activity {
     } catch (Exception e) {
       return;
     }
-    if (web == null) newBrowserTab(url);
+    if (web == null || web.getSettings().getUsePrivateMode() != isPrivate) newBrowserTab(url, isPrivate);
     else {
       int index = webTabs.indexOf(web);
       if (index >= 0) webUrls.set(index, url);
@@ -246,8 +256,12 @@ public final class MainActivity extends Activity {
     syncActive();
   }
 
-  private GeckoSession createBrowserSession() {
-    GeckoSession session = new GeckoSession(new GeckoSessionSettings.Builder()
+  private GeckoSession createBrowserSession(boolean isPrivate) {
+    String version = BuildConfig.GECKO_UA_VERSION;
+    String userAgent = "Mozilla/5.0 (VulpesOS; Mobile; rv:" + version +
+      ") Gecko/" + version + " Firefox/" + version;
+    GeckoSession session = new GeckoSession(new GeckoSessionSettings.Builder().usePrivateMode(isPrivate)
+      .userAgentOverride(userAgent)
       .useTrackingProtection(app.trackingProtection).build());
     session.setContentDelegate(content);
     session.setPromptDelegate(prompts);
@@ -273,7 +287,7 @@ public final class MainActivity extends Activity {
             ? AllowOrDeny.ALLOW : AllowOrDeny.DENY);
       }
       @Override public GeckoResult<GeckoSession> onNewSession(GeckoSession s, String uri) {
-        newBrowserTab(uri);
+        newBrowserTab(uri, s.getSettings().getUsePrivateMode());
         return GeckoResult.fromValue(null);
       }
     });
@@ -281,9 +295,9 @@ public final class MainActivity extends Activity {
     return session;
   }
 
-  private void newBrowserTab(String url) {
+  private void newBrowserTab(String url, boolean isPrivate) {
     if (web != null) web.setActive(false);
-    web = createBrowserSession();
+    web = createBrowserSession(isPrivate);
     webTabs.add(web);
     webUrls.add(url);
     webCanGoBack.add(false);
@@ -305,7 +319,7 @@ public final class MainActivity extends Activity {
     }
     new AlertDialog.Builder(this).setTitle("Onglets")
       .setItems(choices.toArray(new String[0]), (dialog, which) -> {
-        if (which == 0) newBrowserTab("https://duckduckgo.com/");
+        if (which == 0) newBrowserTab("https://duckduckgo.com/", false);
         else selectBrowserTab(which - 1);
       }).setNegativeButton("Fermer", null).show();
   }
@@ -327,7 +341,8 @@ public final class MainActivity extends Activity {
 
   void setHomeSurface(boolean visible) {
     runOnUiThread(() -> {
-      boolean overlay = visible && webPanel.getVisibility() != View.VISIBLE;
+      boolean keyboard = imeVisible || app.gaiaKeyboardVisible;
+      boolean overlay = visible && !keyboard && webPanel.getVisibility() != View.VISIBLE;
       LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) home.getLayoutParams();
       boolean landscape = getResources().getConfiguration().orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE;
@@ -342,8 +357,15 @@ public final class MainActivity extends Activity {
       params.topMargin = !landscape && overlay ? -dp(44) : 0;
       params.leftMargin = landscape && overlay ? -dp(44) : 0;
       home.setLayoutParams(params);
-      home.setVisibility(overlay && app.trayOverHome ? View.INVISIBLE : View.VISIBLE);
-      if (overlay && app.homeAtBottom) home.setBackgroundColor(Color.TRANSPARENT);
+      boolean browsing = webPanel.getVisibility() == View.VISIBLE;
+      root.setBackgroundColor(app.recents ? Color.rgb(51, 51, 51) :
+        app.darkSurface ? Color.rgb(24, 35, 46) : Color.rgb(244, 244, 244));
+      home.setTextColor(app.trayOpen || keyboard ? Color.WHITE : browsing ?
+        (app.darkSurface ? Color.WHITE : Color.rgb(101, 112, 115)) : app.navigationRing);
+      home.setVisibility(app.navigationHidden ? View.GONE : View.VISIBLE);
+      if (app.trayOpen) home.setBackgroundColor(Color.rgb(51, 51, 51));
+      else if (keyboard) home.setBackgroundColor(Color.rgb(82, 92, 94));
+      else if (overlay && app.homeAtBottom) home.setBackgroundColor(Color.TRANSPARENT);
       else if (overlay) home.setBackground(
         new android.graphics.drawable.GradientDrawable(
           landscape ? android.graphics.drawable.GradientDrawable.Orientation.RIGHT_LEFT :
@@ -351,7 +373,7 @@ public final class MainActivity extends Activity {
           new int[] { Color.argb(204, 0, 0, 0), Color.TRANSPARENT }
         )
       );
-      else home.setBackgroundColor(Color.rgb(18, 35, 50));
+      else home.setBackgroundColor(browsing ? Color.TRANSPARENT : app.navigationBackground);
     });
   }
 
@@ -371,6 +393,15 @@ public final class MainActivity extends Activity {
   }
 
   private void back() {
+    if (imeVisible) {
+      ((android.view.inputmethod.InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
+        .hideSoftInputFromWindow(root.getWindowToken(), 0);
+      return;
+    }
+    if (app.gaiaKeyboardVisible) {
+      app.hideGaiaKeyboard();
+      return;
+    }
     if (webPanel.getVisibility() == View.VISIBLE) {
       if (webBack) web.goBack();
       else closeBrowser();

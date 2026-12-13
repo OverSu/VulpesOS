@@ -101,7 +101,12 @@
 // Expose the single native SIM to the original Gaia Settings controllers.
 // Other applications retain their existing telephony/message adapters.
 (() => {
-  if (location.hostname !== 'settings.localhost' || !window.VulpesNativeTelephony || window.VulpesNativeRadioStatus) return;
+  if (location.hostname !== 'settings.localhost') return;
+  const desktop = window.VulpesPlatform === 'desktop';
+  if (desktop) {
+    window.VulpesDesktopCarrierPanel = carrierPanel;
+  }
+  if (!window.VulpesNativeTelephony || window.VulpesNativeRadioStatus) return;
   const {call} = VulpesCompat;
   const read = action => call('platform.mobileSettings', {action});
   const unavailable = () => Promise.reject(new DOMException('Not supported by this adapter', 'NotSupportedError'));
@@ -131,8 +136,11 @@
   Object.defineProperty(navigator,'mozMobileConnections',{value:[conn]});
   Object.defineProperty(navigator,'mozIccManager',{value:manager});
   Object.defineProperty(navigator,'mozMobileMessage',{value:{getSmscAddress:() => read('smsc').then(v=>({address:v.address || ''}))}});
+  let simRequest = 0;
   async function refresh() {
+    const revision = ++simRequest;
     const state = await read('sim');
+    if (revision !== simRequest) return;
     const previous = conn.iccId;
     conn.radioState = state.radioEnabled ? 'enabled' : 'disabled';
     conn.dispatchEvent(new Event('radiostatechange'));
@@ -172,7 +180,8 @@
     } catch(error) {console.warn('Message settings:',error.message);}
   }
   function carrierPanel() {
-    let panel, state, pending=false;
+    let panel, state, flightMode = false, pending = false, generation = 0;
+    const flightKey = 'airplaneMode.status';
     const controls = () => [panel.querySelector('#menuItem-enableDataCall gaia-switch'), panel.querySelector('#menuItem-enableDataRoaming gaia-switch')];
     async function sync() {
       if(typeof state?.enabled==='boolean' && typeof state?.roaming==='boolean')
@@ -185,28 +194,67 @@
         control.checked=state?.[key]===true;
         control.closest('li').setAttribute('aria-disabled',String(control.disabled));
       }
-      panel.querySelector('.carrier-info').hidden=false;
-      panel.querySelector('.carrier-advancedSettings').hidden=false;
-      panel.querySelector('#dataNetwork-desc').textContent=[state?.operator,(state?.technology||'').toUpperCase(),state?.status].filter(Boolean).join(' · ');
+      panel.querySelector('.carrier-info').hidden=!state && !flightMode && !desktop;
+      panel.querySelector('.carrier-advancedSettings').hidden=!state;
+      const description = panel.querySelector('#dataNetwork-desc');
+      if (flightMode || desktop) description.setAttribute('data-l10n-id', flightMode ? 'airplaneMode' : 'noSimCard');
+      else {
+        description.removeAttribute('data-l10n-id');
+        description.textContent=[state?.operator,(state?.technology||'').toUpperCase(),state?.status].filter(Boolean).join(' · ');
+      }
     }
+    async function load(status) {
+      const current = ++generation;
+      state = null;
+      pending = true;
+      render();
+      try {
+        if (status === undefined) {
+          const values = await navigator.mozSettings.createLock().get(flightKey);
+          status = values[flightKey];
+        }
+        if (current !== generation) return;
+        flightMode = !!status && status !== 'disabled';
+        if (flightMode || desktop) return;
+        const network = await read('network');
+        if (current !== generation) return;
+        state = network;
+        await sync();
+      } catch (error) {
+        if (current === generation && error.message !== 'RADIO_NOT_READY') failure(error);
+      } finally {
+        if (current === generation) { pending = false; render(); }
+      }
+    }
+    const flightChanged = event => load(event.settingValue);
     return {
       onInit(element) {
         panel=element;
         for(const [control,action] of [[controls()[0],'dataEnabled'],[controls()[1],'roaming']]) {
           control.addEventListener('change',async event=>{
-            event.stopImmediatePropagation();if(pending)return;
-            const enabled=control.checked;pending=true;render();
-            try {state=await call('platform.mobileSettings',{action,enabled});await sync();}
-            catch(error) {window.VulpesGaiaUI?.notice(error.message);}
-            finally {pending=false;render();}
+            event.stopImmediatePropagation();if(pending || !state || control.disabled)return;
+            const current=generation, enabled=control.checked;pending=true;render();
+            try {
+              const result=await call('platform.mobileSettings',{action,enabled});
+              if(current===generation){state=result;await sync();}
+            }
+            catch(error) {
+              if(current===generation) {
+                if(error.message==='RADIO_NOT_READY') state=null;
+                else failure(error);
+              }
+            }
+            finally {if(current===generation){pending=false;render();}}
           },true);
         }
       },
-      async onBeforeShow() {
-        pending=true;render();
-        try {state=await read('network');await sync();}
-        catch(error) {window.VulpesGaiaUI?.notice(error.message);}
-        finally {pending=false;render();}
+      onBeforeShow() {
+        navigator.mozSettings.addObserver(flightKey, flightChanged);
+        return load();
+      },
+      onBeforeHide() {
+        ++generation;
+        navigator.mozSettings.removeObserver(flightKey, flightChanged);
       }
     };
   }
@@ -467,5 +515,8 @@
   });
   clock().catch(error=>console.warn('Clock settings:',error.message));
   window.VulpesMobileSettings = {ready:refresh(), refresh, messaging, clock, panels:{call:callPanel,'call-forwarding':forwardingPanel,carrier:carrierPanel,'operator-settings':operatorPanel,'apn-settings':apnSettingsPanel,'apn-list':apnListPanel,'apn-editor':apnEditorPanel}};
+  addEventListener('vulpes-service-event', event => {
+    if (event.detail.type === 'sim-change') refresh().catch(console.warn);
+  });
   VulpesMobileSettings.ready.catch(error=>console.warn('SIM settings:',error.message));
 })();

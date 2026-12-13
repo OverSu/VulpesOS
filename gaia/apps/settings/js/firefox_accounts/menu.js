@@ -11,7 +11,30 @@ var FxaMenu = (function fxa_menu() {
     // allow mock to be passed in for unit testing
     fxaHelper = helper || FxAccountsIACHelper;
     menuStatus = document.getElementById('fxa-desc');
-    if(window.VulpesCompat){menuStatus.removeAttribute('data-l10n-id');menuStatus.textContent=(document.documentElement.lang||navigator.language).startsWith('fr')?'Service non disponible sur ce bureau':'Service unavailable on this desktop';return;}
+    if (window.VulpesCompat) {
+      if (!['desktop', 'tundra'].includes(window.VulpesPlatform)) {
+        menuStatus.setAttribute('data-l10n-id', 'unavailable');
+        return;
+      }
+      let generation = 0;
+      const update = async () => {
+        if (document.hidden) return;
+        const id = ++generation;
+        try {
+          const user = await VulpesCompat.call('platform.firefoxAccount', {action:'status'});
+          if (id === generation) onStatusChange(user.email ? user : null);
+        } catch {
+          if (id === generation) menuStatus.setAttribute('data-l10n-id','unavailable');
+        }
+      };
+      document.addEventListener('visibilitychange', update);
+      window.addEventListener('panelready', event => {
+        if (event.detail?.current === '#root' || document.querySelector('#root.current')) update();
+      });
+      window.addEventListener('vulpes-account-changed', update);
+      update();
+      return;
+    }
 
     // listen for status updates
     onVisibilityChange();
