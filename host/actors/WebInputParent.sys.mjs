@@ -29,6 +29,11 @@ export class WebInputParent extends JSWindowActorParent {
       return;
     }
     if (message.name === 'Vulpes:WebDismissInput') {
+      this.pendingPackageFocus = null;
+      if (Runtime.identity(this)?.installed) {
+        if (Runtime.input.focus?.actor === this) Runtime.input.hide();
+        return;
+      }
       if (!Runtime.identity(this) && Runtime.inputIdentity(this) && Runtime.input.focus) {
         const owner = Runtime.input.focus.actor;
         if (owner.browsingContext.top === this.browsingContext.top ||
@@ -39,8 +44,26 @@ export class WebInputParent extends JSWindowActorParent {
       return;
     }
     if (message.name !== 'Vulpes:InputFocus') throw Error('METHOD_NOT_SUPPORTED');
-    if (Runtime.identity(this)) return; // Bundled apps already use VulpesChild.
-    Runtime.input.changed(this, message.data);
+    const app = Runtime.identity(this);
+    if (app?.installed) return this.focusPackage(message.data);
+    if (app) return; // Bundled apps already use VulpesChild.
+    this.focusEditor(message.data);
+  }
+  async focusPackage(state) {
+    const context = this.browsingContext;
+    if (context.parent !== context.top || !context.isActive ||
+        context.currentWindowGlobal !== this.manager) return;
+    this.pendingPackageFocus = state;
+    const system = context.top.currentWindowGlobal;
+    if (system?.documentURI.host !== 'system.localhost') return;
+    try {
+      const view = await system.getActor('Vulpes').sendQuery('Vulpes:ViewState', {contextId:context.id});
+      if (view.visible && this.pendingPackageFocus === state && context.isActive &&
+          context.currentWindowGlobal === this.manager) this.focusEditor(state);
+    } catch { /* The owning Gaia window can close during the query. */ }
+  }
+  focusEditor(state) {
+    Runtime.input.changed(this, state);
     if (Runtime.input.focus?.actor === this && Services.ppmm.sharedData.get('vulpes:sargo-caret'))
       this.sendAsyncMessage('Vulpes:ShowWebCaret');
   }

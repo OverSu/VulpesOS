@@ -4,6 +4,94 @@
 
 Les nouveautés, par date et par plateforme. Dans chaque groupe : Add, Change, Fix, Note, Test. Les entrées décrivent la situation à leur date ; une correction en développement nécessite une nouvelle version installée.
 
+<a id="2.7-preview.28"></a>
+
+## 21/12/2026 · 2.7-preview.28 · Version publiée
+
+[Release](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.28)
+
+### ![Toutes les plateformes](https://img.shields.io/badge/Toutes%20les%20plateformes-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La recherche conserve les colonnes et la taille des icônes de l’accueil. (#142)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le clavier respecte le mode silencieux. (#174)
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) La P28 prépare les mises à jour OTA à partir de la P29.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les services MMS et Bluetooth travaillent moins en veille. (#35)
+- ![Test](https://img.shields.io/badge/Test-8250DF?style=flat-square) Mise à jour P27 → P28 testée sur le Pixel 3a, données conservées.
+
+<a id="development-2026-12-21-sargo"></a>
+
+## 21/12/2026 · En développement
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) La P28 prépare le Pixel 3a à recevoir sa première mise à jour système par OTA en P29.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le clavier cesse de vibrer en mode silencieux et retrouve son réglage à la sortie de ce mode. (#174)
+
+<a id="development-2026-12-18-sargo"></a>
+
+## 18/12/2026 · En développement
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La recherche conserve la taille des icônes et les colonnes de l’accueil. (#142)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La barre de recherche du second écran d’accueil ouvre la recherche système. (#143)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) L’icône réseau mobile se place à gauche du Wi-Fi, y compris sans SIM. (#144)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) L’heure automatique utilise le serveur Vulpes si le modem ne fournit pas l’heure. (#145)
+
+<a id="development-2026-12-17-sargo"></a>
+
+## 17/12/2026 · En développement
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le clavier s’ouvre pour saisir un mot dans le dictionnaire personnel. (#146)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La capture d’empreinte attend que le capteur se libère après le déverrouillage. (#147)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le clavier d’urgence transmet les numéros de secours au modem sans exiger une SIM. (#163)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Sécurité carte SIM permet de saisir le PIN et de modifier son verrouillage. (#164)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les champs PIN et PUK restent dans l’écran et acceptent uniquement les chiffres de 0 à 9. (#164)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les barres de signal et le type de réseau mobile apparaissent dans la barre d’état. (#165)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Suivi conso affiche les compteurs mobiles et Wi-Fi depuis le démarrage. (#166)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le Pixel utilise un seul port pour les données mobiles. La reprise après le mode avion reste en test. (#170)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Un appui long sur le raccourci Données mobiles ouvre Téléphonie et données. (#171)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La barre Accueil prend le fond noir translucide du menu de modification des icônes. (#172)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le mode avion attend la confirmation du modem avant de changer d’état. (#173)
+
+<a id="development-2026-12-15-sargo"></a>
+
+## 15/12/2026 · En développement
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le catalogue Marketplace reste visible sous le tiroir de notifications. (#167)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La sonnerie des appels peut être choisie dans Paramètres → Son. (#168)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Un appel peut être supprimé du journal dès la première tentative. (#169)
+
+<a id="development-2026-12-13-sargo"></a>
+
+## 13/12/2026 · En développement
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Add](https://img.shields.io/badge/Add-287D54?style=flat-square) Le Pixel vibre à chaque nouveau passage d’une étiquette NFC. (#153)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Après une recherche OTA hors ligne, le Pixel réessaie au retour du réseau. (#148)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Dans Galerie, on peut agrandir et réduire une photo avec deux doigts. (#149)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Localiser mon appareil interroge le GPS du Pixel même si la géolocalisation web est indisponible. (#150)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Google accepte à nouveau le navigateur mobile Vulpes. (#151)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le chronomètre affiche un seul tour par appui. (#152)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) L’interrupteur NFC du Pixel apparaît sous Géolocalisation dans les Paramètres. (#153)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La piste de la barre de défilement reste transparente sur l’accueil. (#154)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La date du commit vient des sources embarquées dans l’image. (#155)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le Pixel signale à Gaia le branchement du chargeur dès l’événement matériel. (#156)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) L’accueil du navigateur passe au gris clair de la barre de navigation. La dernière ligne de l’historique reste accessible. (#157)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La liste des applications autorise le rebond en haut et en bas de l’accueil. (#158)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les applications Marketplace au premier plan peuvent recevoir les mesures de l’accéléromètre du Pixel. (#159)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les sous-titres des Paramètres se chargent dès l’ouverture. (#160)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les boutons crayon et corbeille permettent de renommer et de supprimer un site épinglé. (#161)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le clavier Gaia s’ouvre dans les champs des applications installées depuis le Marketplace. (#162)
+
 <a id="2.7-preview.27"></a>
 
 ## 13/12/2026 · 2.7-preview.27 · Image Pixel 3a publiée

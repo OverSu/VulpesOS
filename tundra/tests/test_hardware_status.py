@@ -47,7 +47,8 @@ class HardwareTests(unittest.TestCase):
             (root/'usr/sbin/NetworkManager').touch()
             native.prepare(root)
             config = (root/'etc/NetworkManager/NetworkManager.conf').read_text()
-            self.assertIn('unmanaged-devices=*,except:interface-name:wlan0,except:type:gsm', config)
+            self.assertIn('unmanaged-devices=*,except:interface-name:wlan0,except:interface-name:ril_0', config)
+            self.assertIn('[device-sargo-ofono2mm]\nmatch-device=driver:binder\nmanaged=0', config)
             self.assertIn('auth-polkit=root-only', config)
             self.assertIn('enabled=false', config)
             connections = root/'etc/NetworkManager/system-connections'

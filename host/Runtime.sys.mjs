@@ -527,7 +527,7 @@ export const Runtime = {
       if (app.id !== 'homescreen' || typeof params?.bottom !== 'boolean')
         return { error: { code: 'PERMISSION_DENIED' } };
       actor.browsingContext.top.embedderElement.ownerDocument.defaultView.setHomeScrollBottom(
-        params.bottom,
+        params.bottom, params.editing === true,
       );
       return { result: null };
     }

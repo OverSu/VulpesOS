@@ -24,6 +24,7 @@ CODEC = '/usr/libexec/tundra-mms-codec'
 LIMIT = 600 * 1024
 WIRE_LIMIT = 2 * LIMIT
 LOCK = threading.RLock()
+WORK = threading.Condition(LOCK)
 MODEM = '/ril_0'
 
 
@@ -81,6 +82,7 @@ def request(value):
             identity=str(uuid.uuid4())
             rows.append({'id':identity,'direction':'outgoing','state':'pending','encoded':encoded,'created':time.time()})
             save(ROOT/'queue.json',rows)
+            WORK.notify()
             return {'path':identity,'state':'pending'}
         if op=='state':
             row=next((r for r in rows if r['id']==value.get('path')),None)
@@ -269,7 +271,18 @@ def process_once():
 
 def worker():
     while True:
-        if not process_once():time.sleep(1)
+        if process_once():
+            continue
+        with WORK:
+            # Recheck under the producers' lock before sleeping: a push may
+            # have arrived between process_once() and acquiring the lock.
+            retry = min((row.get('retryAt', 0) for row in records()
+                         if row['state'] == 'pending' or row.get('ackPending')), default=None)
+            if retry is None:
+                WORK.wait()
+            elif retry > time.time():
+                # Re-evaluate wall time after resume or a clock adjustment.
+                WORK.wait(min(60, max(0, retry - time.time())))
 
 
 def serve():
@@ -315,6 +328,7 @@ def agent():
                 rows=records()
                 if not any(r['id']==identity for r in rows):
                     rows.append({'id':identity,'direction':'incoming','state':'pending','notification':notification});save(ROOT/'queue.json',rows)
+                    WORK.notify()
         @dbus.service.method('org.ofono.PushNotificationAgent',in_signature='',out_signature='',sender_keyword='sender')
         def Release(self,sender=None):
             if sender==bus.get_name_owner('org.ofono'):GLib.timeout_add_seconds(3,register)

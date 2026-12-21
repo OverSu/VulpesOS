@@ -223,6 +223,9 @@ export class Platform {
   }
   async request(actor, app, operation, params) {
     authorizePlatform(app, operation, params);
+    if ((operation === 'dial' && params.emergency === true && app.id === 'emergency-call') &&
+        (Services.env.get('VULPES_DEVICE') !== 'sargo' || !actor.browsingContext.isActive))
+      throw Error('NOT_SUPPORTED');
     if (operation === 'fingerprint') {
       if (Services.env.get('VULPES_TUNDRA') !== '1' || Services.env.get('VULPES_DEVICE') !== 'sargo')
         throw Error('NOT_SUPPORTED');
@@ -246,7 +249,7 @@ export class Platform {
       if (params.action === 'cancel') return null;
       const global = actor.manager;
       const ctx = actor.browsingContext;
-      const allowed = () => ctx.currentWindowGlobal === global && global.documentPrincipal.origin === app.origin &&
+      const allowed = () => ctx.currentWindowGlobal === global && global.documentPrincipal.originNoSuffix === app.origin &&
         ctx.top.currentWindowGlobal?.documentURI.host === 'system.localhost' &&
         this.runtime.values['geolocation.enabled'] !== false && Services.prefs.getBoolPref('geo.enabled',true) &&
         Services.perms.testExactPermissionFromPrincipal(global.documentPrincipal,'geo') === Ci.nsIPermissionManager.ALLOW_ACTION;
@@ -311,7 +314,7 @@ export class Platform {
       const current = actor.manager;
       const principal = current.documentPrincipal;
       const top = actor.browsingContext.top.currentWindowGlobal;
-      if (principal.origin !== app.origin || top.documentURI.host !== 'system.localhost' ||
+      if (principal.originNoSuffix !== app.origin || top.documentURI.host !== 'system.localhost' ||
           !Services.prefs.getBoolPref('geo.enabled',true)) return false;
       const perms = Ci.nsIPermissionManager;
       const existing = Services.perms.testExactPermissionFromPrincipal(principal,'geo');
@@ -387,9 +390,11 @@ export class Platform {
       }
       if (operation === 'power') return tundraHardware({operation:'power', action:params.action});
       if (operation === 'wifi') return tundraWifi(params);
+      if (operation === 'nfc') return tundraRadio('deviceSettings', {action:'nfcPower', enabled:params.enabled});
       if (operation === 'deviceSettings') return tundraRadio('deviceSettings', params);
       if (operation === 'mobileUsage') {
-        const paths = (await IOUtils.getChildren('/sys/class/net')).filter(path=>/\/rmnet_data\d+$/.test(path));
+        const paths = params.type === 'wifi' ? ['/sys/class/net/wlan0'] :
+          (await IOUtils.getChildren('/sys/class/net')).filter(path=>/\/rmnet_data\d+$/.test(path));
         if (!paths.length) throw Error('NOT_SUPPORTED');
         let total = 0;
         for (const path of paths) {
@@ -405,7 +410,10 @@ export class Platform {
         const sim = await tundraRadio('mobileSettings', {action:'sim'});
         if (sim.present === false) return {present:false, operator:''};
         const network = await tundraRadio('mobileSettings', {action:'network'}).catch(() => ({}));
-        return {present:sim.present, operator:['registered','roaming'].includes(network.status) ? network.operator || '' : ''};
+        const registered = ['registered','roaming'].includes(network.status);
+        return {present:sim.present, online:sim.radioEnabled, registered, searching:network.status === 'searching',
+          strength:network.strength, technology:network.technology, data:network.enabled && network.attached,
+          operator:registered ? network.operator || '' : ''};
       }
       if (operation === 'carrierName') {
         const network = await tundraRadio('mobileSettings', {action:'network'});

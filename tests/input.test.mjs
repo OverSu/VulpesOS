@@ -81,3 +81,14 @@ test('only the previous keyboard owner releases its caret', () => {
   input.hide();
   assert.deepEqual(released, ['sms', 'email']);
 });
+
+test('the dictionary editor receives input while the keyboard view edits it',async()=>{
+  const {input,keyboard}=setup();
+  const dictionary={app:{id:'keyboard'},manager:{documentURI:{filePath:'/settings.html'}},
+    sendQuery:async()=>({text:'Vulpes'})};
+  input.changed(dictionary,{text:''});
+  const state=await input.request(keyboard,{operation:'state'});
+  input.changed(keyboard,null);
+  assert.equal((await input.request(keyboard,{operation:'key',id:state.id})).text,'Vulpes');
+  await assert.rejects(input.request(dictionary,{operation:'state'}),/PERMISSION_DENIED/);
+});

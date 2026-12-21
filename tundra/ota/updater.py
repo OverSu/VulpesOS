@@ -106,7 +106,9 @@ def verify_feed(envelope, policy):
                     'format':1, 'device':'sargo', 'channel':policy['channel'],
                     'version':'ram-demo', 'sequence':1}:
                 raise Failure('invalid-feed')
-            if policy.get('installed') is not False:
+            # Some P27 public images carried the trial policy even though their
+            # writable data volume was mounted. Never offer a RAM demo there.
+            if policy.get('installed') is not False or os.path.ismount('/run/tundra-state'):
                 return None
             if not isinstance(demo, dict) or demo.get('format') not in ('ram-demo-1','ram-wallpaper-1'):
                 raise Failure('invalid-feed')

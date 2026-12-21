@@ -18,6 +18,16 @@ export async function tundraSnapshot() {
     if (value.schema !== 1 || !Number.isFinite(age) || age < -5 || age > 20)
       throw Error('STALE_HARDWARE_STATE');
     const battery = value.battery;
+    if (battery && Services.env.get('VULPES_DEVICE') === 'sargo') {
+      // A cable event can arrive before the next periodic hardware snapshot.
+      try {
+        const status = (await IOUtils.readUTF8('/sys/class/power_supply/battery/status')).trim();
+        if (['Charging', 'Full', 'Discharging', 'Not charging'].includes(status)) {
+          battery.status = status;
+          battery.charging = status === 'Charging' || status === 'Full';
+        }
+      } catch { /* Retain the last valid hardware reading. */ }
+    }
     return {
       battery:
         battery &&

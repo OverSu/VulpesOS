@@ -159,3 +159,21 @@ const viewerBroker=new Activities({identity:p=>p.app,apps:()=>[sms,galleryViewer
 assert.equal(isGaiaActivity(imageSource),true);
 assert.equal(viewerBroker.route(imageSource,sms).url.pathname,'/open.html');
 assert.equal(isGaiaActivity({name:'open',data:{type:'image/jpeg'}}),false);
+
+const bookmarkManifest=JSON.parse((await import('node:fs')).readFileSync(
+  new URL('../assets/webapps/bookmark.gaiamobile.org/manifest.webapp',import.meta.url)));
+const bookmarkApp={id:'bookmark',origin:'http://bookmark.localhost',manifest:bookmarkManifest};
+apps.push(bookmarkApp);
+for (const [action,page] of [['save-bookmark','save'],['remove-bookmark','remove']]) {
+  const request={name:action,data:{type:'url',url:'https://example.org/'}};
+  assert.equal(isGaiaActivity(request),true);
+  assert.equal(isGaiaActivity({...request,data:{type:'url',url:'javascript:void(0)'}}),false);
+  const home={app:{id:'homescreen',origin:'http://homescreen.localhost'},manager:{documentURI:{spec:'http://homescreen.localhost/'}}};
+  const result=broker.start(home,request);
+  assert.equal(new URL(launches.at(-1)[1]).pathname,'/'+page+'.html');
+  const dialog={app:bookmarkApp,manager:{documentURI:{spec:launches.at(-1)[1]}}};
+  broker.subscribe(dialog);
+  broker.finish(dialog,{id:'request-1',result:'done'});
+  assert.equal(await result,'done');
+  broker.cleanup(dialog);
+}

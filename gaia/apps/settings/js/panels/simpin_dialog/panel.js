@@ -11,6 +11,30 @@ define(function() {
         this._method = '';
         this._simpinDialog = null;
         elements.panel = panel;
+        // Filter before Gaia updates the Done button, including edits from an IME.
+        panel.addEventListener('beforeinput', function(event) {
+          if (event.target.matches('.sim-code-area input') && event.data &&
+              !/[0-9]/.test(event.data) && event.inputType.startsWith('insert')) {
+            event.preventDefault();
+          }
+        });
+        panel.addEventListener('paste', function(event) {
+          if (!event.target.matches('.sim-code-area input') || !event.clipboardData) return;
+          const text = event.clipboardData.getData('text/plain');
+          if (!/[^0-9]/.test(text)) return;
+          event.preventDefault();
+          const digits = text.replace(/[^0-9]/g, '');
+          if (digits) panel.ownerDocument.execCommand('insertText', false, digits);
+        });
+        panel.addEventListener('input', function(event) {
+          const field = event.target;
+          if (!field.matches('.sim-code-area input') || !/[^0-9]/.test(field.value)) return;
+          const digits = text => text.replace(/[^0-9]/g, '');
+          const start = digits(field.value.slice(0, field.selectionStart)).length;
+          const end = digits(field.value.slice(0, field.selectionEnd)).length;
+          field.value = digits(field.value);
+          field.setSelectionRange(start, end);
+        }, true);
         elements.dialogTitle = panel.querySelector('gaia-header h1');
         elements.dialogDone = panel.querySelector('button[type="submit"]');
         elements.triesLeftMsg = panel.querySelector('.sim-triesLeft');

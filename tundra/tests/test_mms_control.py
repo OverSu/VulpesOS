@@ -47,6 +47,35 @@ class MMS(unittest.TestCase):
   m.request({'version':1,'operation':'ack','ids':['i']})
   with patch.object(m,'process',return_value={'ackPending':False}):m.process_once()
   row=m.records()[0];self.assertEqual(row['state'],'stored');self.assertFalse(row['ackPending'])
+ def test_idle_worker_wakes_on_new_message(self):
+  import threading
+  asleep=threading.Event()
+  delivered=threading.Event()
+  wait=m.WORK.wait
+  class StopWorker(Exception): pass
+  def observe_wait(timeout=None):
+   if delivered.is_set(): raise StopWorker()
+   self.assertIsNone(timeout)
+   asleep.set()
+   return wait(timeout)
+  def deliver(row):
+   delivered.set()
+   return {'state':'sent'}
+  def run():
+   try: m.worker()
+   except StopWorker: pass
+  with patch.object(m.WORK,'wait',side_effect=observe_wait), patch.object(m,'process',side_effect=deliver), patch.object(m,'codec',return_value={}):
+   thread=threading.Thread(target=run,daemon=True);thread.start()
+   self.assertTrue(asleep.wait(2))
+   row=m.request({'version':1,'operation':'send','recipients':['5550199'],'parts':[{'id':'text.txt','type':'text/plain','data':'AA=='}]})
+   thread.join(2)
+   self.assertFalse(thread.is_alive())
+   self.assertEqual(m.request({'version':1,'operation':'state','path':row['path']})['state'],'sent')
+ def test_worker_waits_until_earliest_retry(self):
+  m.save(m.ROOT/'queue.json',[{'state':'received','ackPending':True,'retryAt':125},{'state':'pending','retryAt':150}])
+  with patch.object(m.time,'time',return_value=100), patch.object(m.WORK,'wait',side_effect=InterruptedError) as wait:
+   with self.assertRaises(InterruptedError):m.worker()
+   wait.assert_called_once_with(25)
  def test_connection_failure_closes_http_socket(self):
   from unittest.mock import Mock
   sock=Mock();sock.connect.side_effect=OSError('network unavailable')

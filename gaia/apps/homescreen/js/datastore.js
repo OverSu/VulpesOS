@@ -201,11 +201,19 @@
       }
     },
 
-    onChange: function(e) {
-      this.synchronise().then(() => {},
-      (error) => {
-        console.error('Failed to handle ' + this.name + ' change', error);
-      });
+    onChange: function(event) {
+      // A label or favicon update must preserve the other icons and their order.
+      if (event.id == null ||
+          !['add', 'added', 'update', 'updated', 'remove', 'removed'].includes(event.operation)) {
+        return this.synchronise();
+      }
+      const refresh = async () => {
+        const record = await this.datastore.get(event.id);
+        if (record) await this.set(record);
+        else await this.remove(event.id);
+      };
+      this._syncQueue = (this._syncQueue || Promise.resolve()).then(refresh, refresh);
+      this._syncQueue.catch(error => console.error('Cannot update ' + this.name, error));
     },
 
     get: function(id) {

@@ -120,9 +120,30 @@
     if (typeof enabled !== 'boolean') return unavailable();
     return {enabled};
   };
-  // Fixed-dialling changes, PIN operations and SIM contacts are not ported.
+  icc.getCardLockRetryCount = async name => {
+    const {retries} = await read('sim');
+    return {retryCount:retries?.[name] ?? null};
+  };
+  async function submitPin(command, pin, newPin) {
+    const result = await call('platform.mobileSettings', {action:'simPin', command, pin, ...(newPin ? {newPin} : {})});
+    await refresh();
+    if (!result.accepted) {
+      const {retryCount} = await icc.getCardLockRetryCount(command === 'unblock' ? 'puk' : 'pin');
+      if (retryCount == null) throw Error('SIM_PIN_FAILED');
+      throw Object.assign(new Error('SIM_PIN_FAILED'), {name:'IncorrectPassword', retryCount});
+    }
+    return {};
+  }
+  icc.unlockCardLock = options => options.lockType === 'pin' ? submitPin('enter',options.pin) :
+    options.lockType === 'puk' ? submitPin('unblock',options.puk,options.newPin) : unavailable();
+  icc.setCardLock = options => {
+    if (options.lockType !== 'pin') return unavailable();
+    if (options.newPin) return submitPin('change', options.pin, options.newPin);
+    if (typeof options.enabled !== 'boolean') return unavailable();
+    return submitPin(options.enabled ? 'enable':'disable',options.pin);
+  };
   icc.getServiceState = () => Promise.resolve(false);
-  for (const method of ['unlockCardLock','setCardLock','getCardLockRetryCount','readContacts','updateContact']) icc[method] = unavailable;
+  for (const method of ['readContacts','updateContact']) icc[method] = unavailable;
   // Supplementary services can fail independently of reading the SIM itself.
   // Do not pretend a modem query is a successful preference change.
   conn.getCallingLineIdRestriction = unavailable;
@@ -144,7 +165,7 @@
     const previous = conn.iccId;
     conn.radioState = state.radioEnabled ? 'enabled' : 'disabled';
     conn.dispatchEvent(new Event('radiostatechange'));
-    conn.iccId = state.present ? state.id : null;
+    conn.iccId = state.present ? (state.id || 'tundra-slot-0') : null;
     fixedDialing = state.fixedDialing; pinEnabled = state.pinEnabled;
     manager.iccIds = conn.iccId ? [conn.iccId] : [];
     icc.cardState = !state.present ? 'absent' : state.pin === 'none' ? 'ready' : state.pin === 'pin' ? 'pinRequired' : state.pin === 'puk' ? 'pukRequired' : 'unknown';

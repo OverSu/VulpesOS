@@ -93,6 +93,11 @@
 
         return height;
       }
+      // The search keyboard belongs to System; keep the grid behind it at full height.
+      if (currentWindow && currentWindow.isHomescreen && this.keyboardEnabled &&
+          document.getElementById('rocketbar').classList.contains('active')) {
+        ignoreKeyboard = true;
+      }
       if (ignoreKeyboard) {
         return this.height() +
           (Service.query('InputWindowManager.getHeight') || 0);

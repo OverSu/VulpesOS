@@ -39,7 +39,7 @@
           ports.forEach(function(port) {
             this._port = port;
           }.bind(this));
-          this.connected = true;
+          this.connected = !!this._port;
           if (this.pendingRender) {
             this.open();
           }
@@ -54,14 +54,17 @@
      */
     open: function openRocketbar(e) {
       window.scrollTo(0, 0);
-      e.stopPropagation();
-      e.preventDefault();
+      if (e) {
+        e.stopPropagation();
+        e.preventDefault();
+      }
 
       if (!this.connected) {
         this.pendingRender = true;
         return;
       }
 
+      this.pendingRender = false;
       this._port.postMessage({action: 'render'});
     }
   };

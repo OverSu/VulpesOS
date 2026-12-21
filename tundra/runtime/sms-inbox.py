@@ -11,13 +11,22 @@ import uuid
 ROOT = Path('/var/lib/tundra/sms')
 
 
-def transaction(change, root=ROOT, filename="inbox.json"):
+def read_rows(path):
+    # Writers replace the complete file atomically, so readers need no lock.
+    try:
+        return json.loads(path.read_text())
+    except FileNotFoundError:
+        return []
+
+
+def transaction(change, filename="inbox.json"):
+    root = ROOT
     if filename not in ("inbox.json", "outgoing.json"): raise ValueError("INVALID_SMS_STORE")
     root.mkdir(parents=True, mode=0o700, exist_ok=True)
     with (root/'lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         path = root/filename
-        rows = json.loads(path.read_text()) if path.exists() else []
+        rows = read_rows(path)
         result = change(rows)
         temporary = path.with_suffix('.tmp')
         with open(temporary, 'w', opener=lambda p, f: os.open(p, f, 0o600)) as stream:
@@ -29,7 +38,7 @@ def transaction(change, root=ROOT, filename="inbox.json"):
 
 
 def pending():
-    return transaction(lambda rows: rows[:100])
+    return read_rows(ROOT/'inbox.json')[:100]
 
 
 def acknowledge(ids):
@@ -42,7 +51,7 @@ def acknowledge(ids):
 
 
 def outgoing_state(path):
-    rows = transaction(lambda rows: list(rows), filename='outgoing.json')
+    rows = read_rows(ROOT/'outgoing.json')
     return next((row['state'] for row in reversed(rows) if row['path'] == path), None)
 
 

@@ -254,6 +254,10 @@ class Server(socketserver.ThreadingUnixStreamServer):
 
 if __name__ == "__main__":
     os.umask(0o077)
+    # The HAL unit can start before its vendor data directory is available.
+    deadline = time.monotonic() + 30
+    while not STORE.parent.is_dir() and time.monotonic() < deadline:
+        time.sleep(0.25)
     STORE.mkdir(mode=0o711, exist_ok=True)
     STORE.chmod(0o711)
     RUN.mkdir(mode=0o750, exist_ok=True)

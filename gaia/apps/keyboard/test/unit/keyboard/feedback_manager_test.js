@@ -45,6 +45,8 @@ suite('VibrationFeedback', function() {
     setup(function(done) {
       var req = lock.get.getCall(0).returnValue;
       req.fireSuccess({ 'keyboard.vibration': true });
+      lock.get.getCall(1).returnValue.fireSuccess({ 'audio.volume.notification': 5 });
+      lock.get.getCall(2).returnValue.fireSuccess({ 'vibration.enabled': false });
 
       feedback.settings.initSettings().then(function() {
       }).then(done, done);
@@ -55,6 +57,20 @@ suite('VibrationFeedback', function() {
 
       feedback.triggerFeedback();
       assert.isTrue(navigator.vibrate.calledOnce);
+    });
+
+    test('updates feedback as the ringer mode changes', function() {
+      var vibrate = this.sinon.stub(navigator, 'vibrate');
+      mozSettings.dispatchSettingChange('audio.volume.notification', 0);
+      feedback.triggerFeedback();
+      assert.equal(vibrate.callCount, 0);
+      mozSettings.dispatchSettingChange('vibration.enabled', true);
+      feedback.triggerFeedback();
+      assert.equal(vibrate.callCount, 1);
+      mozSettings.dispatchSettingChange('keyboard.vibration', false);
+      mozSettings.dispatchSettingChange('audio.volume.notification', 5);
+      feedback.triggerFeedback();
+      assert.equal(vibrate.callCount, 1);
     });
 
     test('change to vibrate=false', function() {
@@ -71,6 +87,8 @@ suite('VibrationFeedback', function() {
     setup(function(done) {
       var req = lock.get.getCall(0).returnValue;
       req.fireSuccess({ 'keyboard.vibration': false });
+      lock.get.getCall(1).returnValue.fireSuccess({ 'audio.volume.notification': 5 });
+      lock.get.getCall(2).returnValue.fireSuccess({ 'vibration.enabled': false });
 
       feedback.settings.initSettings().then(function() {
       }).then(done, done);
@@ -289,9 +307,11 @@ suite('FeedbackManager', function() {
 
     var req = lock.get.getCall(0).returnValue;
     req.fireSuccess({ 'keyboard.vibration': true });
-    var req1 = lock.get.getCall(1).returnValue;
+    lock.get.getCall(1).returnValue.fireSuccess({ 'audio.volume.notification': 10 });
+    lock.get.getCall(2).returnValue.fireSuccess({ 'vibration.enabled': true });
+    var req1 = lock.get.getCall(3).returnValue;
     req1.fireSuccess({ 'keyboard.clicksound': true });
-    var req2 = lock.get.getCall(2).returnValue;
+    var req2 = lock.get.getCall(4).returnValue;
     req2.fireSuccess({ 'audio.volume.notification': 10 });
 
     feedbackManager.soundFeedback.settings.initSettings().then(function() {

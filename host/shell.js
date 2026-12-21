@@ -54,7 +54,12 @@ window.addEventListener('load', async () => {
           }
           else if (Date.now()/1000-state.recordedAt < 5) {
             for (const event of state.events) if (event.id > sequence) {
-              Runtime.broadcast('hardware-key', {type:event.type}, 'system');
+              if (event.type === 'power-supply') {
+                if (Date.now() / 1000 - event.at < 5)
+                  Runtime.broadcast('power-supply', {attached:event.attached}, 'system');
+              } else {
+                Runtime.broadcast('hardware-key', {type:event.type}, 'system');
+              }
               sequence = event.id;
             }
           }
@@ -74,6 +79,12 @@ window.addEventListener('load', async () => {
       matches: Runtime.apps.filter(app=>!app.installed).map((app) => 'http://' + Services.io.newURI(app.origin).host + '/*'),
     });
     if (Services.env.get('VULPES_DEVICE') === 'sargo' && Services.env.get('VULPES_TUNDRA') === '1') {
+      ChromeUtils.registerWindowActor('PackageMotion', {
+        parent: {esModuleURI: 'resource://vulpes/host/actors/PackageMotionParent.sys.mjs'},
+        child: {esModuleURI: 'resource://vulpes/host/actors/PackageMotionChild.sys.mjs',
+          events: {pageshow: {capture: true}, pagehide: {capture: true}}},
+        matches: ['http://*.localhost/*'], allFrames: true, safeForUntrustedWebProcess: true,
+      });
       ChromeUtils.registerWindowActor('PackageLocation', {
         parent:{esModuleURI:'resource://vulpes/host/actors/PackageLocationParent.sys.mjs'},
         child:{esModuleURI:'resource://vulpes/host/actors/PackageLocationChild.sys.mjs',
@@ -182,7 +193,8 @@ window.addEventListener('load', async () => {
         }
         resize();
       };
-      window.setHomeScrollBottom = (bottom) => {
+      window.setHomeScrollBottom = (bottom, editing) => {
+        document.documentElement.toggleAttribute('home-editing', editing);
         document.documentElement.toggleAttribute('home-at-bottom', bottom);
       };
       if (Services.env.get('VULPES_FULLSCREEN') === '1') window.fullScreen = true;

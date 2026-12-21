@@ -258,7 +258,7 @@ public final class MainActivity extends Activity {
 
   private GeckoSession createBrowserSession(boolean isPrivate) {
     String version = BuildConfig.GECKO_UA_VERSION;
-    String userAgent = "Mozilla/5.0 (VulpesOS; Mobile; rv:" + version +
+    String userAgent = "Mozilla/5.0 (Linux; VulpesOS; Mobile; rv:" + version +
       ") Gecko/" + version + " Firefox/" + version;
     GeckoSession session = new GeckoSession(new GeckoSessionSettings.Builder().usePrivateMode(isPrivate)
       .userAgentOverride(userAgent)
@@ -365,6 +365,7 @@ public final class MainActivity extends Activity {
       home.setVisibility(app.navigationHidden ? View.GONE : View.VISIBLE);
       if (app.trayOpen) home.setBackgroundColor(Color.rgb(51, 51, 51));
       else if (keyboard) home.setBackgroundColor(Color.rgb(82, 92, 94));
+      else if (overlay && app.homeEditing && !app.recents) home.setBackgroundColor(Color.argb(89, 0, 0, 0));
       else if (overlay && app.homeAtBottom) home.setBackgroundColor(Color.TRANSPARENT);
       else if (overlay) home.setBackground(
         new android.graphics.drawable.GradientDrawable(

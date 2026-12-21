@@ -9,15 +9,16 @@ export function authorizePlatform(app, operation, params = {}) {
     capabilities: true,
     notificationEvent: app.id === 'system',
     systemReady: app.id === 'system',
+    nfc: app.id === 'system' && typeof params.enabled === 'boolean',
     power: app.id === 'system',
     callScreenClosed: app.id === 'callscreen',
     settings: ['settings', 'system', 'costcontrol'].includes(app.id),
     snapshot: ['settings', 'system', 'costcontrol'].includes(app.id),
     wifi: ['settings', 'system'].includes(app.id),
     radioPower: ['system', 'settings'].includes(app.id),
-    carrierStatus: app.id === 'system',
+    carrierStatus: ['system','costcontrol'].includes(app.id),
     carrierName: app.id === 'system',
-    mobileSettings: app.id === 'settings' || (app.id === 'system' && ['network','dataEnabled'].includes(params.action)),
+    mobileSettings: app.id === 'settings' || (app.id === 'system' && ['network','dataEnabled','flightMode'].includes(params.action)),
     mobileUsage: app.id === 'costcontrol',
     fingerprint: (app.id === 'settings' && ['start','status','cancel','list','configure','delete'].includes(params.action)) ||
       (app.id === 'system' && ['verify','status','cancel'].includes(params.action)),
@@ -32,7 +33,7 @@ export function authorizePlatform(app, operation, params = {}) {
     pick: writeMedia(params.type),
     contact: !!permissions.contacts?.access?.includes('write'),
     imei: app.id === 'communications',
-    dial: app.id === 'communications',
+    dial: app.id === 'communications' || (app.id === 'emergency-call' && params.emergency === true),
     calls: ['system', 'communications', 'callscreen'].includes(app.id),
     callHistory: app.id === 'communications',
     ackCallHistory: app.id === 'communications',
@@ -46,8 +47,8 @@ export function authorizePlatform(app, operation, params = {}) {
   if (!allowed[operation]) throw Error('PERMISSION_DENIED');
   if (operation === 'wifi' && ['hotspotStatus','hotspotSave','hotspotPower'].includes(params.operation) && app.id !== 'settings') throw Error('PERMISSION_DENIED');
   if (operation === 'radioPower' && (!Number.isInteger(params.slot) || ![0,1].includes(params.slot) || typeof params.enabled !== 'boolean')) throw Error('INVALID_VALUE');
-  if (operation === 'mobileSettings' && !['sim','smsc','calls','messages','deliveryReports','network','dataEnabled','roaming','radioMode','setRadioMode','apns','editApn','setCallWaiting','setCallerId','forwarding','setForwarding'].includes(params.action)) throw Error('INVALID_VALUE');
-  if (operation === 'mobileSettings' && ['deliveryReports','dataEnabled','roaming','setCallWaiting','setForwarding'].includes(params.action) && typeof params.enabled !== 'boolean') throw Error('INVALID_VALUE');
+  if (operation === 'mobileSettings' && !['sim','simPin','smsc','calls','messages','deliveryReports','network','dataEnabled','roaming','flightMode','radioMode','setRadioMode','apns','editApn','setCallWaiting','setCallerId','forwarding','setForwarding'].includes(params.action)) throw Error('INVALID_VALUE');
+  if (operation === 'mobileSettings' && ['deliveryReports','dataEnabled','roaming','flightMode','setCallWaiting','setForwarding'].includes(params.action) && typeof params.enabled !== 'boolean') throw Error('INVALID_VALUE');
   if (operation === 'mobileSettings' && JSON.stringify(params).length > 6144) throw Error('INVALID_VALUE');
   if (operation === 'deviceSettings' && (!['clock','setTime','setTimezone','setAutomatic'].includes(params.action) || JSON.stringify(params).length > 1024)) throw Error('INVALID_VALUE');
   if (operation === 'cameraPreview' &&

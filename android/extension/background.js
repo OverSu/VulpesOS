@@ -446,7 +446,7 @@ async function handle(peer, request) {
   }
   if (method === 'desktop.homeScroll') {
     if (app.id !== 'homescreen' || typeof params?.bottom !== 'boolean') throw Error('PERMISSION_DENIED');
-    return browser.runtime.sendNativeMessage('vulpes', { type: 'homeScroll', bottom: params.bottom });
+    return browser.runtime.sendNativeMessage('vulpes', { type: 'homeScroll', bottom: params.bottom, editing: params.editing === true });
   }
   if (method === 'desktop.navigation') {
     if (app.id !== 'system' || typeof params?.home !== 'boolean') throw Error('PERMISSION_DENIED');
@@ -498,7 +498,7 @@ browser.runtime.onConnect.addListener((port) => {
     peer = {
       port,
       app,
-      manager: { documentURI: { spec: url.href } },
+      manager: { documentURI: { spec: url.href, filePath: url.pathname } },
       sendAsyncMessage: (_, event) => notify(peer, event.type, event.data),
       edits: new Map(),
       sendQuery(_, params) {

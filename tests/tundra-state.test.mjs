@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { tundraSnapshot, tundraCapabilities, tundraRadio, tundraCallAudio } from '../host/Tundra.sys.mjs';
 
 test('Tundra rejects missing/stale status and preserves the real battery value', async () => {
+  globalThis.Services = {env: {get: () => 'sargo'}};
   globalThis.IOUtils = {
     readJSON: async () => {
       throw Error('missing');
@@ -18,6 +19,10 @@ test('Tundra rejects missing/stale status and preserves the real battery value',
   assert.equal((await tundraSnapshot()).available, false);
   data.recordedAt = Date.now() / 1000;
   assert.equal((await tundraSnapshot()).battery.level, 0.73);
+  IOUtils.readUTF8 = async () => 'Charging\n';
+  assert.equal((await tundraSnapshot()).battery.charging, true);
+  IOUtils.readUTF8 = async () => 'Discharging\n';
+  assert.equal((await tundraSnapshot()).battery.charging, false);
   data.battery.level = 2;
   assert.equal((await tundraSnapshot()).battery, null);
 });

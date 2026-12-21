@@ -2,6 +2,15 @@
 (() => {
   'use strict';
   let sequence = 0;
+  if (window.VulpesNativeNfc && ['system.localhost', 'settings.localhost'].includes(location.hostname)) {
+    const nfc = new EventTarget();
+    if (location.hostname === 'system.localhost') {
+      nfc.startPoll = () => call('platform.nfc', {enabled:true});
+      nfc.stopPoll = nfc.powerOff = () => call('platform.nfc', {enabled:false});
+      nfc.checkP2PRegistration = async () => false;
+    }
+    Object.defineProperty(navigator, 'mozNfc', {value:nfc});
+  }
   window.__vulpesDiagnostics = [];
   function record(kind, values) {
     window.__vulpesDiagnostics.push({
@@ -49,7 +58,7 @@
     addEventListener('DOMContentLoaded', () => { refreshBattery(); setInterval(refreshBattery, 5000); }, {once:true});
   }
 
-  if (['system','communications','callscreen'].includes(location.hostname.split('.')[0]) && window.VulpesNativeTelephony) {
+  if (['system','communications','callscreen','emergency-call'].includes(location.hostname.split('.')[0]) && window.VulpesNativeTelephony) {
     // Callscreen only needs the SIM count and CDMA classification here. SIM
     // provisioning and registration remain unavailable until their own API exists.
     if (location.hostname === 'callscreen.localhost') {
@@ -85,8 +94,8 @@
         answer:()=>call('platform.answer',{path:item.path}),hangUp:()=>call('platform.hangup',{path:item.path}),
         hold:unsupported,resume:unsupported});
     }
-    telephony.dial = async number => {
-      const result = await call('platform.dial',{number});
+    async function dial(number, emergency) {
+      const result = await call('platform.dial',{number, ...(emergency ? {emergency:true} : {})});
       let current = telephony.calls.find(c=>c.path===result.path);
       if (!current) {
         current = makeCall({path:result.path,number,state:'dialing'});
@@ -95,7 +104,8 @@
       }
       return current;
     };
-    telephony.dialEmergency = unsupported;
+    telephony.dial = number => dial(number, ['112','911'].includes(String(number)));
+    telephony.dialEmergency = number => dial(number,true);
     telephony.sendTones = unsupported;
     telephony.startTone = unsupported;
     telephony.stopTone = () => {};
@@ -257,6 +267,11 @@
       settings.onsettingchange?.(change);
     }
     if (type === 'callscreen-closed') document.querySelector('iframe[name="call_screen"]')?.dispatchEvent(new CustomEvent('mozbrowserclose',{bubbles:true}));
+    if (type === 'power-supply' && location.hostname === 'system.localhost') {
+      if (data.attached && window.ScreenManager?.screenEnabled === false)
+        window.Service?.request('turnScreenOn');
+      refreshBattery();
+    }
     if (type === 'hardware-key') dispatchEvent(new CustomEvent('softwareButtonEvent', {detail:data}));
     if (type === 'keypad-notifications' && location.hostname === 'system.localhost') {
       const tray = window.UtilityTray;

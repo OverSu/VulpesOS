@@ -6,6 +6,110 @@
   },
   "entries": [
     {
+      "id": "2.7-preview.28",
+      "metadata": {
+        "kind": "version",
+        "status": "published",
+        "platforms": [
+          "pc",
+          "apk",
+          "models"
+        ],
+        "models": [
+          "sargo"
+        ]
+      },
+      "text": {
+        "fr": "## 21/12/2026 · 2.7-preview.28 · Version publiée\n\n[Release](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.28)\n\n### ![Toutes les plateformes](https://img.shields.io/badge/Toutes%20les%20plateformes-2563EB?style=flat-square)\n\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La recherche conserve les colonnes et la taille des icônes de l’accueil. (#142)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le clavier respecte le mode silencieux. (#174)\n\n### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)\n\n- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) La P28 prépare les mises à jour OTA à partir de la P29.\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les services MMS et Bluetooth travaillent moins en veille. (#35)\n- ![Test](https://img.shields.io/badge/Test-8250DF?style=flat-square) Mise à jour P27 → P28 testée sur le Pixel 3a, données conservées.\n",
+        "en": "## 21/12/2026 · 2.7-preview.28 · Published release\n\n[Release](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.28)\n\n### ![All Platforms](https://img.shields.io/badge/All%20Platforms-2563EB?style=flat-square)\n\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Search preserves the Home screen columns and icon sizes. (#142)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The keyboard respects silent mode. (#174)\n\n### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)\n\n- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) P28 prepares the Pixel for OTA updates starting with P29.\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) MMS and Bluetooth do less work in standby. (#35)\n- ![Test](https://img.shields.io/badge/Test-8250DF?style=flat-square) P27 → P28 tested on a Pixel 3a with user data preserved.\n"
+      }
+    },
+    {
+      "id": "development-2026-12-21-sargo",
+      "metadata": {
+        "kind": "development",
+        "status": "development",
+        "platforms": [
+          "models"
+        ],
+        "models": [
+          "sargo"
+        ]
+      },
+      "text": {
+        "fr": "## 21/12/2026 · En développement\n\n### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)\n\n- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) La P28 prépare le Pixel 3a à recevoir sa première mise à jour système par OTA en P29.\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le clavier cesse de vibrer en mode silencieux et retrouve son réglage à la sortie de ce mode. (#174)\n",
+        "en": "## 21/12/2026 · In development\n\n### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)\n\n- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) P28 prepares the Pixel 3a for its first over-the-air system update in P29.\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Keyboard vibration pauses in silent mode and follows your keyboard preference again when you leave it. (#174)\n"
+      }
+    },
+    {
+      "id": "development-2026-12-18-sargo",
+      "metadata": {
+        "kind": "development",
+        "status": "development",
+        "platforms": [
+          "models"
+        ],
+        "models": [
+          "sargo"
+        ]
+      },
+      "text": {
+        "fr": "## 18/12/2026 · En développement\n\n### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)\n\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La recherche conserve la taille des icônes et les colonnes de l’accueil. (#142)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La barre de recherche du second écran d’accueil ouvre la recherche système. (#143)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) L’icône réseau mobile se place à gauche du Wi-Fi, y compris sans SIM. (#144)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) L’heure automatique utilise le serveur Vulpes si le modem ne fournit pas l’heure. (#145)\n",
+        "en": "## 18/12/2026 · In development\n\n### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)\n\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Opening Search keeps the Home screen icon size and column count. (#142)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The search bar on the classic Home screen opens system search. (#143)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The mobile signal icon sits to the left of Wi-Fi, including when there is no SIM. (#144)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Automatic time uses the Vulpes server when the modem cannot supply the time. (#145)\n"
+      }
+    },
+    {
+      "id": "development-2026-12-17-sargo",
+      "metadata": {
+        "kind": "development",
+        "status": "development",
+        "platforms": [
+          "models"
+        ],
+        "models": [
+          "sargo"
+        ]
+      },
+      "text": {
+        "fr": "## 17/12/2026 · En développement\n\n### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)\n\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le clavier s’ouvre pour saisir un mot dans le dictionnaire personnel. (#146)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La capture d’empreinte attend que le capteur se libère après le déverrouillage. (#147)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le clavier d’urgence transmet les numéros de secours au modem sans exiger une SIM. (#163)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Sécurité carte SIM permet de saisir le PIN et de modifier son verrouillage. (#164)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les champs PIN et PUK restent dans l’écran et acceptent uniquement les chiffres de 0 à 9. (#164)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les barres de signal et le type de réseau mobile apparaissent dans la barre d’état. (#165)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Suivi conso affiche les compteurs mobiles et Wi-Fi depuis le démarrage. (#166)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le Pixel utilise un seul port pour les données mobiles. La reprise après le mode avion reste en test. (#170)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Un appui long sur le raccourci Données mobiles ouvre Téléphonie et données. (#171)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La barre Accueil prend le fond noir translucide du menu de modification des icônes. (#172)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le mode avion attend la confirmation du modem avant de changer d’état. (#173)\n",
+        "en": "## 17/12/2026 · In development\n\n### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)\n\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The keyboard opens when entering a word in the personal dictionary. (#146)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Fingerprint setup waits for the sensor to become available after unlocking. (#147)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The emergency keypad routes emergency numbers to the modem without requiring a SIM. (#163)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) SIM security can enter the PIN and change the PIN lock. (#164)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) SIM PIN and PUK fields fit the screen and accept only digits from 0 to 9. (#164)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The status bar shows signal strength and the mobile data network type. (#165)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Usage shows mobile and Wi-Fi totals since startup. (#166)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Pixel mobile data uses one modem port. Reconnection after airplane mode is still under test. (#170)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Holding the mobile data shortcut opens Cellular & Data. (#171)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The Home bar matches the translucent black background when editing Home icons. (#172)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Airplane mode waits for confirmation from the modem before changing state. (#173)\n"
+      }
+    },
+    {
+      "id": "development-2026-12-15-sargo",
+      "metadata": {
+        "kind": "development",
+        "status": "development",
+        "platforms": [
+          "models"
+        ],
+        "models": [
+          "sargo"
+        ]
+      },
+      "text": {
+        "fr": "## 15/12/2026 · En développement\n\n### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)\n\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le catalogue Marketplace reste visible sous le tiroir de notifications. (#167)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La sonnerie des appels peut être choisie dans Paramètres → Son. (#168)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Un appel peut être supprimé du journal dès la première tentative. (#169)\n",
+        "en": "## 15/12/2026 · In development\n\n### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)\n\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The Marketplace catalogue remains visible behind the notification shade. (#167)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) You can choose a ringtone in Settings → Sound. (#168)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Deleting a call from the call log works on the first attempt. (#169)\n"
+      }
+    },
+    {
+      "id": "development-2026-12-13-sargo",
+      "metadata": {
+        "kind": "development",
+        "status": "development",
+        "platforms": [
+          "models"
+        ],
+        "models": [
+          "sargo"
+        ]
+      },
+      "text": {
+        "fr": "## 13/12/2026 · En développement\n\n### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)\n\n- ![Add](https://img.shields.io/badge/Add-287D54?style=flat-square) Le Pixel vibre à chaque nouveau passage d’une étiquette NFC. (#153)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Après une recherche OTA hors ligne, le Pixel réessaie au retour du réseau. (#148)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Dans Galerie, on peut agrandir et réduire une photo avec deux doigts. (#149)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Localiser mon appareil interroge le GPS du Pixel même si la géolocalisation web est indisponible. (#150)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Google accepte à nouveau le navigateur mobile Vulpes. (#151)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le chronomètre affiche un seul tour par appui. (#152)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) L’interrupteur NFC du Pixel apparaît sous Géolocalisation dans les Paramètres. (#153)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La piste de la barre de défilement reste transparente sur l’accueil. (#154)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La date du commit vient des sources embarquées dans l’image. (#155)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le Pixel signale à Gaia le branchement du chargeur dès l’événement matériel. (#156)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) L’accueil du navigateur passe au gris clair de la barre de navigation. La dernière ligne de l’historique reste accessible. (#157)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La liste des applications autorise le rebond en haut et en bas de l’accueil. (#158)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les applications Marketplace au premier plan peuvent recevoir les mesures de l’accéléromètre du Pixel. (#159)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les sous-titres des Paramètres se chargent dès l’ouverture. (#160)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les boutons crayon et corbeille permettent de renommer et de supprimer un site épinglé. (#161)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le clavier Gaia s’ouvre dans les champs des applications installées depuis le Marketplace. (#162)\n",
+        "en": "## 13/12/2026 · In development\n\n### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)\n\n- ![Add](https://img.shields.io/badge/Add-287D54?style=flat-square) Pixel vibrates each time an NFC tag is presented again. (#153)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Pixel retries an offline update check when connectivity returns. (#148)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Pinch a photo in Gallery to zoom in and out. (#149)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Find My Device can query the Pixel GPS even when web geolocation is unavailable. (#150)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Google recognizes the Vulpes mobile browser again. (#151)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The stopwatch shows one lap per tap. (#152)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The NFC switch appears below Geolocation in Pixel Settings. (#153)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The home screen scrollbar track stays transparent. (#154)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The commit date comes from the source revision packaged in the image. (#155)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The Pixel tells Gaia when the hardware detects a charger connection. (#156)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The browser start page matches the light grey navigation bar. The last history entry is reachable. (#157)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The home screen app list allows edge bounce at the top and bottom. (#158)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Foreground Marketplace apps can receive accelerometer readings on the Pixel. (#159)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Settings loads its secondary labels when opened. (#160)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Use the pencil and trash buttons to rename or remove a pinned website. (#161)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The Gaia keyboard opens in text fields in Marketplace apps. (#162)\n"
+      }
+    },
+    {
       "id": "2.7-preview.27",
       "metadata": {
         "kind": "version",
@@ -1380,6 +1484,13 @@
       "url": "https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.27",
       "include_entry": false,
       "summary": "# Vulpes OS · Preview 27\n\nPixel 3a (sargo) · Gaia 2.7.0 · Gecko 161.0 · Tundra 0.2.0\n\n### 🇫🇷 Français\n\n- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Déverrouillez le Pixel par empreinte, avec un code de secours à quatre chiffres.\n- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Un appui long sur un raccourci du tiroir ouvre ses paramètres.\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Ouvrez et enregistrez les photos des MMS, puis zoomez dans Galerie.\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Courriel reçoit les messages en IMAP et les envoie en SMTP avec TLS.\n- ![Test](https://img.shields.io/badge/Test-8250DF?style=flat-square) Flash photo, lampe torche et lecture de tags NFC confirmés sur le Pixel.\n- ![Note](https://img.shields.io/badge/Note-6B7280?style=flat-square) La précision GPS en extérieur reste à confirmer.\n\nDepuis la P26 officielle sur le slot A, la mise à jour conserve les données. **Une première installation complète efface le téléphone.** Les deux procédures figurent dans `INSTALL-FR-EN.txt`. Archive finale vérifiée hors ligne.\n\n### 🇬🇧 English\n\n- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Unlock the Pixel with a fingerprint or a four-digit backup code.\n- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Hold a shortcut in the notification tray to open its settings.\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Open and save MMS photos, then pinch to zoom in Gallery.\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Mail receives messages over IMAP and sends them over SMTP with TLS.\n- ![Test](https://img.shields.io/badge/Test-8250DF?style=flat-square) Camera flash, flashlight and NFC tag detection confirmed on the Pixel.\n- ![Note](https://img.shields.io/badge/Note-6B7280?style=flat-square) Outdoor GPS accuracy still needs testing.\n\nUpgrading official P26 on slot A preserves your data. **A full first install erases the phone.** Both procedures are in `INSTALL-FR-EN.txt`. The final archive was verified offline."
+    },
+    "v2.7-preview.28": {
+      "version": "2.7-preview.28",
+      "after": "2.7-preview.27",
+      "url": "https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7-preview.28",
+      "include_entry": false,
+      "summary": "# Vulpes OS · Preview 28\n\nPixel 3a · Android · Linux · Gecko 161.0 · Tundra 0.2.0\n\n### 🇫🇷 Français\n\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La recherche conserve les colonnes et la taille des icônes de l’accueil. (#142)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le clavier respecte le mode silencieux. (#174)\n- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) La P28 prépare les mises à jour OTA à partir de la P29.\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les services MMS et Bluetooth travaillent moins en veille. (#35)\n- ![Test](https://img.shields.io/badge/Test-8250DF?style=flat-square) Mise à jour P27 → P28 testée sur le Pixel 3a, données conservées.\n\n**Une première installation complète efface les données.** Voir `INSTALL-FR-EN.txt`.\n\n### 🇬🇧 English\n\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Search preserves the Home screen columns and icon sizes. (#142)\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) The keyboard respects silent mode. (#174)\n- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) P28 prepares the Pixel for OTA updates starting with P29.\n- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) MMS and Bluetooth do less work in standby. (#35)\n- ![Test](https://img.shields.io/badge/Test-8250DF?style=flat-square) P27 → P28 tested on a Pixel 3a with user data preserved.\n\n**A full first install erases user data.** See `INSTALL-FR-EN.txt`.\n"
     }
   }
 }

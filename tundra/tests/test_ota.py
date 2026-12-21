@@ -15,6 +15,19 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'ota'))
 import updater as ota
 
 
+class TestPublicPolicy(unittest.TestCase):
+    def test_sargo_bootstrap_matches_release_and_preview_key(self):
+        tundra = Path(__file__).resolve().parents[1]
+        policy = json.loads((tundra / 'devices/sargo/ota-preview.json').read_text())
+        release = json.loads((tundra.parent / 'release.json').read_text())
+        key = subprocess.check_output(['openssl', 'pkey', '-pubin', '-in',
+                                       tundra / 'ota/sargo-preview.pub', '-outform', 'DER'])
+        self.assertIs(policy['installed'], True)
+        self.assertEqual(policy['sequence'] // 100, release['revision'])
+        self.assertEqual(policy['key'], key[-32:].hex())
+        self.assertEqual(policy['feed'], 'https://update.vulpes-os.org/sargo/preview.json')
+
+
 class FakeSlots:
     def __init__(self, path):
         self.target = path
@@ -84,6 +97,14 @@ class TestUpdate(unittest.TestCase):
             self.run_step('install','demo-installed')
             self.run_step('check','up-to-date')
         self.assertEqual(self.slots.target.read_bytes(),b'old standby image')
+
+    def test_persistent_boot_with_trial_policy_ignores_demo(self):
+        self.policy['installed'] = False
+        self.m = dict(format=1, device='sargo', channel='preview', sequence=1,
+                      version='ram-demo', ramDemo={})
+        self.sign()
+        with patch.object(ota.os.path, 'ismount', return_value=True):
+            self.run_step('check', 'up-to-date')
 
     def test_wallpaper_waits_for_gaia(self):
         preset = {'file':'Illus_Flow2_Purple.jpg', 'sha256':'a' * 64}

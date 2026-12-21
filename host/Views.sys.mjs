@@ -36,8 +36,8 @@ export const Views = {
   },
   configureMobileContext(context) {
     const version = Services.appinfo.platformVersion.split('.')[0] + '.0';
-    // Use Firefox for Android’s reduced mobile identity for site compatibility.
-    context.customUserAgent = 'Mozilla/5.0 (VulpesOS; Mobile; rv:' + version +
+    // Keep the Linux platform token for mobile sites that classify browsers by OS.
+    context.customUserAgent = 'Mozilla/5.0 (Linux; VulpesOS; Mobile; rv:' + version +
       ') Gecko/' + version + ' Firefox/' + version;
     context.inRDMPane = true;
     context.touchEventsOverride = 'enabled';
@@ -64,6 +64,23 @@ export const Views = {
       entry.browser.docShellIsActive = false;
     }
   },
+  async catalogueBackdrop(entry) {
+    const page = entry.browser.browsingContext?.currentWindowGlobal;
+    if (entry.actor.manager.documentPrincipal.originNoSuffix !== 'http://marketplace.localhost:8765' ||
+        page?.documentPrincipal.originNoSuffix !== 'https://vulpes-os.org' ||
+        !page.documentURI.filePath.startsWith('/marketplace/')) return;
+    const doc = entry.browser.ownerDocument;
+    const image = await page.drawSnapshot(null, doc.defaultView.devicePixelRatio, 'white');
+    try {
+      const canvas = doc.createElementNS('http://www.w3.org/1999/xhtml', 'canvas');
+      canvas.width = image.width;
+      canvas.height = image.height;
+      canvas.getContext('2d').drawImage(image, 0, 0);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      if (blob && entry.browser.browsingContext?.currentWindowGlobal === page)
+        entry.actor.sendAsyncMessage('Vulpes:CatalogueBackdrop', {contextId:entry.context.id, blob});
+    } finally { image.close(); }
+  },
   async layout(entry) {
     const geometry=entry.geometry;
     if (!geometry) return;
@@ -87,6 +104,8 @@ export const Views = {
     const x=shell.mozInnerScreenX+bounds.left,y=shell.mozInnerScreenY+bounds.top;
     left=Math.max(x,left);top=Math.max(y,top);
     right=Math.min(x+bounds.width,right);bottom=Math.min(y+bounds.height,bottom);
+    if (!visible && entry.browser.style.visibility === 'visible')
+      this.catalogueBackdrop(entry).catch(error => console.warn('Catalogue backdrop:', error));
     Object.assign(entry.browser.style,{left:(left-x)+'px',top:(top-y)+'px',
       width:Math.max(0,right-left)+'px',height:Math.max(0,bottom-top)+'px',
       visibility:visible && right>left && bottom>top?'visible':'hidden'});

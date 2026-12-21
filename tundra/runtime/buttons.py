@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
 """Sargo key events and fixed backlight/volume controls; no general command API."""
+import errno
 import json
 import os
 from pathlib import Path
@@ -130,10 +131,26 @@ def set_session_idle(idle):
         print('TUNDRA_LOGIND_IDLE_FAILED '+str(error), file=sys.stderr, flush=True)
         return False
 
+def supply_state(root=Path('/sys/class/power_supply')):
+    try:
+        present = (root/'usb/present').read_text().strip()
+        status = (root/'battery/status').read_text().strip()
+    except OSError:
+        return None
+    if present not in ('0', '1'):
+        return None
+    return present == '1', status
+
+
 def serve():
     SOCKET.parent.mkdir(parents=True, exist_ok=True)
     SOCKET.unlink(missing_ok=True)
     state = {'session': str(uuid.uuid4()), 'sequence': 0, 'events': []}
+    def append_event(kind, **values):
+        state['sequence'] += 1
+        state['events'].append(dict(id=state['sequence'], type=kind, **values))
+        state['events'] = state['events'][-64:]
+
     def publish():
         state['recordedAt'] = time.time()
         temporary = EVENTS.with_suffix('.tmp')
@@ -146,6 +163,17 @@ def serve():
         import grp
         os.chown(SOCKET, 0, grp.getgrnam('droidian').gr_gid)
         server.listen(8); selector.register(server, selectors.EVENT_READ)
+        # NETLINK_KOBJECT_UEVENT, kernel multicast group 1.
+        supply = None
+        try:
+            supply = socket.socket(socket.AF_NETLINK, socket.SOCK_DGRAM, 15)
+            supply.bind((0, 1))
+            selector.register(supply, selectors.EVENT_READ)
+        except OSError as error:
+            if supply is not None:
+                supply.close()
+            print(f'Power-supply events unavailable: {error}', flush=True)
+        last_supply = supply_state()
         for device in Path('/sys/class/input').glob('event*'):
             if (device/'device/name').read_text().strip() not in ('qpnp_pon', 'gpio-keys'):
                 continue
@@ -167,6 +195,19 @@ def serve():
                         except Exception:
                             reply = {'ok': False, 'error': 'HARDWARE_REQUEST_FAILED'}
                         conn.sendall((json.dumps(reply)+'\n').encode())
+                elif key.fileobj is supply:
+                    try:
+                        message, sender = supply.recvfrom(16384)
+                        if sender[0] != 0 or b'SUBSYSTEM=power_supply' not in message.split(b'\0'):
+                            continue
+                    except OSError as error:
+                        if error.errno != errno.ENOBUFS:
+                            raise
+                    current = supply_state()
+                    if current is not None and current != last_supply:
+                        attached = last_supply is not None and current[0] and not last_supply[0]
+                        append_event('power-supply', attached=attached, at=time.time())
+                        last_supply = current
                 else:
                     data = os.read(key.fd, INPUT.size*64)
                     for offset in range(0, len(data), INPUT.size):
@@ -177,9 +218,7 @@ def serve():
                             # Recover independently only if its screen command never arrives.
                             if code == 116 and value == 1 and int((BACKLIGHT/'brightness').read_text()) == 0:
                                 wake_recovery.arm(time.monotonic())
-                            state['sequence'] += 1
-                            state['events'].append({'id':state['sequence'], 'type':event})
-                            state['events'] = state['events'][-64:]
+                            append_event(event)
             if vibration.deadline is not None:
                 vibration.advance(time.monotonic())
             wake_recovery.advance(time.monotonic())

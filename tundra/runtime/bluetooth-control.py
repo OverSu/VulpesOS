@@ -62,18 +62,19 @@ def serve():
     def objects():
         return interface('/', 'org.freedesktop.DBus.ObjectManager').GetManagedObjects()
 
-    def adapter():
-        for path, interfaces in objects().items():
+    def adapter(managed=None):
+        for path, interfaces in (objects() if managed is None else managed).items():
             if 'org.bluez.Adapter1' in interfaces:
                 return str(path), interfaces['org.bluez.Adapter1']
         raise ValueError('BLUETOOTH_UNAVAILABLE')
 
     def snapshot():
-        path, props = adapter()
+        managed = objects()
+        path, props = adapter(managed)
         return dict(available=True, address=str(props['Address']), name=str(props.get('Alias', 'Vulpes OS')),
                     enabled=bool(props['Powered']), discoverable=bool(props['Discoverable']),
                     discovering=bool(props['Discovering']),
-                    devices=[device_record(i['org.bluez.Device1']) for p, i in objects().items()
+                    devices=[device_record(i['org.bluez.Device1']) for p, i in managed.items()
                              if 'org.bluez.Device1' in i and str(i['org.bluez.Device1']['Adapter']) == path],
                     pairing=[p['info'] for p in pending.values()])
 
@@ -188,6 +189,9 @@ def serve():
     def dispatch(value, finish):
         try:
             op = validate(value)
+            if op == 'status':
+                finish(snapshot())
+                return False
             path, props = adapter()
             prop = interface(path, 'org.freedesktop.DBus.Properties')
             if op == 'power':

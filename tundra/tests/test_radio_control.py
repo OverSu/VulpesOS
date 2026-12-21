@@ -15,6 +15,19 @@ spec.loader.exec_module(radio)
 
 
 class RadioControlTests(unittest.TestCase):
+    def test_emergency_dial_uses_modem_without_sim_or_registration(self):
+        for number in ('112', '911'):
+            with patch.object(radio, 'bus', side_effect=[
+                [{'Online': {'data': False}}], None, ['/ril_0/voicecall01']
+            ]) as bus:
+                value = radio.request({'version':1, 'operation':'dial', 'number':number, 'emergency':True})
+                self.assertEqual(value['path'], '/ril_0/voicecall01')
+                self.assertEqual([call.args[3] for call in bus.call_args_list], ['GetProperties','SetProperty','Dial'])
+        with patch.object(radio, 'bus', return_value=[{'EmergencyNumbers':{'data':['112','911']}}]) as bus:
+            with self.assertRaisesRegex(ValueError,'INVALID_NUMBER'):
+                radio.request({'version':1,'operation':'dial','number':'456','emergency':True})
+            self.assertEqual(bus.call_count,1)
+
     def test_imei_uses_modem_without_network_registration(self):
         serial = '0' * 15
         with patch.object(radio, 'bus', return_value=[{'Serial': {'data': serial}}]) as query:

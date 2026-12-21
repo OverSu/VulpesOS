@@ -265,8 +265,8 @@ SoundFeedbackSettings.prototype.PROPERTIES = [
 
 var VibrationFeedbackSettings = function() {};
 VibrationFeedbackSettings.prototype = new SettingsManagerBase();
-VibrationFeedbackSettings.prototype.KEYS = ['keyboard.vibration'];
-VibrationFeedbackSettings.prototype.PROPERTIES = ['vibrationEnabled'];
+VibrationFeedbackSettings.prototype.KEYS = ['keyboard.vibration', 'audio.volume.notification', 'vibration.enabled'];
+VibrationFeedbackSettings.prototype.PROPERTIES = ['vibrationEnabled', 'notificationVolume', 'ringerVibrates'];
 
 var IMEngineSettings = function() { };
 IMEngineSettings.prototype = new SettingsManagerBase();

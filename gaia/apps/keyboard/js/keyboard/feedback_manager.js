@@ -39,10 +39,9 @@ VibrationFeedback.prototype.triggerFeedback = function() {
     return;
   }
 
-  var vibrationFeedbackSettingsValues =
-    this.settings.getSettingsSync();
-
-  if (!vibrationFeedbackSettingsValues.vibrationEnabled) {
+  var settings = this.settings.getSettingsSync();
+  var silent = settings.notificationVolume === 0 && settings.ringerVibrates === false;
+  if (!settings.vibrationEnabled || silent) {
     return;
   }
 

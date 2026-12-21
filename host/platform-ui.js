@@ -200,16 +200,18 @@
       };
       new MutationObserver(watchIcons).observe(document.body, { childList: true, subtree: true });
       watchIcons();
-      let previous,
+      let previous, previousEditing,
         scheduled = false;
       const update = () => {
         scheduled = false;
         const panel = document.querySelector('[aria-hidden="false"] > .scrollable');
         if (!panel || !panel.clientHeight) return;
         const bottom = panel.scrollHeight - panel.clientHeight - panel.scrollTop <= 2;
-        if (bottom === previous) return;
+        const editing = document.body.classList.contains('edit-mode');
+        if (bottom === previous && editing === previousEditing) return;
         previous = bottom;
-        call('desktop.homeScroll', { bottom }).catch(console.error);
+        previousEditing = editing;
+        call('desktop.homeScroll', { bottom, editing }).catch(console.error);
       };
       const schedule = () => {
         if (scheduled) return;
@@ -219,6 +221,7 @@
       document.addEventListener('scroll', schedule, { capture: true, passive: true });
       addEventListener('resize', schedule);
       document.addEventListener('visibilitychange', schedule);
+      new MutationObserver(schedule).observe(document.body, {attributes:true, attributeFilter:['class']});
       new MutationObserver(schedule).observe(document.body, {
         subtree: true,
         childList: true,
@@ -609,7 +612,7 @@ if (location.hostname === 'system.localhost' && window.VulpesPlatform === 'tundr
       if (detail.type === 'ota-download') followDownload(detail.data);
     });
     const lastCheck = 'vulpes-ota-last-check';
-    let timer, running = false, interval = 86400;
+    let timer, running = false, awaitingCheck = false, interval = 86400;
     async function tick() {
       if (running) return;
       running = true;
@@ -629,14 +632,23 @@ if (location.hostname === 'system.localhost' && window.VulpesPlatform === 'tundr
           localStorage.setItem(storageKey,key);
         }
         if (['installed','rolled-back'].includes(result.status)) await notify();
-        if (remaining <= 0) {
+        if (awaitingCheck && result.status !== 'checking') {
+          awaitingCheck = false;
+          if (['up-to-date','available'].includes(result.status))
+            localStorage.setItem(lastCheck,String(now));
+          delay = result.status === 'unreachable' ? 300000 : interval * 1000;
+        } else if (result.status === 'checking') {
+          awaitingCheck = true;
+          delay = 3000;
+        } else if (remaining <= 0 || result.status === 'unreachable') {
           result = await call('ota.request',{action:'scheduled-check'});
-          if (result.status === 'checking') localStorage.setItem(lastCheck,String(now));
+          awaitingCheck = result.status === 'checking';
+          delay = awaitingCheck ? 3000 : 3600000;
+        } else {
+          delay = remaining;
         }
         if (result.status === 'available') await notify();
-        if (['checking','validating'].includes(result.status)) delay = 3000;
-        else if (remaining > 0) delay = remaining;
-        else delay = 3600000;
+        if (result.status === 'validating') delay = 3000;
       } catch (error) { console.warn('OTA schedule',error); }
       finally {
         running = false;
@@ -649,6 +661,7 @@ if (location.hostname === 'system.localhost' && window.VulpesPlatform === 'tundr
       clearTimeout(timer);
       timer = setTimeout(tick,5000);
     };
+    addEventListener('online',()=>{clearTimeout(timer); tick();});
     navigator.mozSettings.addObserver('app.update.interval',event=>changeInterval(event.settingValue));
     const request = navigator.mozSettings.createLock().get('app.update.interval');
     request.onsuccess = () => changeInterval(request.result['app.update.interval']);

@@ -1,0 +1,12 @@
+[Unit]
+Description=Pixel 3a NFC polling
+After=tundra-hal.service
+ConditionPathExists=/dev/nq-nci
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/python3 /etc/tundra/sargo-nfc.py
+Restart=on-failure
+RestartSec=1
+TimeoutStartSec=4
+NoNewPrivileges=yes

@@ -13,12 +13,21 @@ class SmsStoreTests(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
         self.root=Path(self.temp.name)
-        transaction=store.transaction
-        self.override=patch.object(store,'transaction',lambda change,**kw: transaction(change,root=self.root,**kw))
+        self.override=patch.object(store, 'ROOT', self.root)
         self.override.start()
     def tearDown(self):
         self.override.stop()
         self.temp.cleanup()
+    def test_idle_reads_do_not_create_or_rewrite_the_store(self):
+        self.assertEqual(store.pending(), [])
+        self.assertIsNone(store.outgoing_state('/ril_0/messageabc'))
+        self.assertEqual(list(self.root.iterdir()), [])
+        store.transaction(lambda rows: rows.append({'receipt': 'test'}))
+        store.record_outgoing('/ril_0/messageabc', 'sent')
+        with patch.object(store.os, 'fsync', side_effect=AssertionError('unexpected write')):
+            self.assertEqual(store.pending(), [{'receipt': 'test'}])
+            self.assertEqual(store.outgoing_state('/ril_0/messageabc'), 'sent')
+
     def test_terminal_state_survives_message_removal(self):
         store.record_outgoing('/ril_0/messageabc','sent')
         self.assertEqual(store.outgoing_state('/ril_0/messageabc'),'sent')

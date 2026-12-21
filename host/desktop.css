@@ -213,8 +213,16 @@ html[data-vulpes-app='camera'], html[data-vulpes-app='camera'] body { touch-acti
 html[data-vulpes-app="homescreen"] #panels { scroll-snap-type:x mandatory; }
 html[data-vulpes-app="homescreen"] #panels > * { scroll-snap-align:start; }
 
-/* Stop the vertical edge bounce on the actual scroll surfaces. */
-html[data-vulpes-app="homescreen"] #apps-panel > .scrollable,
+/* Keep the tray fixed. Allow local edge feedback on the scrolling app list. */
+html[data-vulpes-app="homescreen"] #apps-panel > .scrollable {
+  scrollbar-color: rgba(235, 235, 235, .7) transparent;
+  overscroll-behavior-y: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-vulpes-app="homescreen"]:not([data-vulpes-motion="reduced"]) #apps-panel > .scrollable {
+    overscroll-behavior-y: contain;
+  }
+}
 html[data-vulpes-app="system"] #utility-tray-motion {
   overscroll-behavior-y: none;
 }

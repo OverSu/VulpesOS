@@ -57,6 +57,13 @@ def request(value):
         raise ValueError('INVALID_REQUEST')
     operation = value.get('operation')
     if operation == 'deviceSettings':
+        if value.get('action') == 'nfcPower':
+            enabled = value.get('enabled')
+            if not isinstance(enabled, bool) or not Path('/dev/nq-nci').is_char_device():
+                raise ValueError('NFC_UNAVAILABLE')
+            subprocess.run(['systemctl', 'start' if enabled else 'stop', 'tundra-nfc.service'],
+                           timeout=6, check=True)
+            return {'enabled': enabled}
         spec = importlib.util.spec_from_file_location('mobile_settings', Path(__file__).with_name('mobile-settings.py'))
         module = importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
         return module.device_request(value)
@@ -115,8 +122,24 @@ def request(value):
         number = str(value.get('number', '')).strip()
         if not NUMBER.fullmatch(number):
             raise ValueError('INVALID_NUMBER')
-        path = bus('org.ofono', MODEM, 'org.ofono.VoiceCallManager',
-                   'Dial', 'ss', number, 'default')
+        enabled_for_emergency = False
+        if value.get('emergency') is True:
+            # Standard emergency numbers and local numbers advertised by this modem.
+            if number not in ('112', '911'):
+                props = bus('org.ofono', MODEM, 'org.ofono.VoiceCallManager', 'GetProperties')[0]
+                if number not in props.get('EmergencyNumbers', {}).get('data', []):
+                    raise ValueError('INVALID_NUMBER')
+            modem = bus('org.ofono', MODEM, 'org.ofono.Modem', 'GetProperties')[0]
+            if not modem.get('Online', {}).get('data'):
+                bus('org.ofono', MODEM, 'org.ofono.Modem', 'SetProperty', 'sv', 'Online', 'b', 'true')
+                enabled_for_emergency = True
+        try:
+            path = bus('org.ofono', MODEM, 'org.ofono.VoiceCallManager',
+                       'Dial', 'ss', number, 'default')
+        except RuntimeError as error:
+            if enabled_for_emergency and str(error) in ('RADIO_NOT_READY', 'RADIO_NOT_REGISTERED', 'RADIO_REQUEST_FAILED'):
+                bus('org.ofono', MODEM, 'org.ofono.Modem', 'SetProperty', 'sv', 'Online', 'b', 'false')
+            raise
         return {'path': path[0] if isinstance(path, list) and path else path,
                 'startedAt': time.time()}
     if operation in ('hangup', 'answer'):

@@ -1,0 +1,8 @@
+{
+  "key": "af565dcd1116445aa2a1091aefb1f228f6095b9b2e1652adf5ff87aa4e797493",
+  "sequence": 2800,
+  "channel": "preview",
+  "base": "sargo-p26-161",
+  "feed": "https://update.vulpes-os.org/sargo/preview.json",
+  "installed": true
+}

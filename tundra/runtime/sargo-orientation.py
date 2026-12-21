@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """Derive chassis orientation from the physical BMI160 accelerometer from the Sargo sensors HAL."""
 import ctypes as C
+import json
 import math
 import time
 from pathlib import Path
@@ -63,6 +64,9 @@ def main():
     light = next((s.handle for s in sensors[:count] if s.type == 5 and not (s.flags & 1)), None)
     lease = Path('/run/user/32011/vulpes-light-request')
     lux = Path('/run/tundra/display-lux')
+    motion_lease = Path('/run/user/32011/vulpes-motion-request')
+    motion_file = Path('/run/tundra/acceleration.json')
+    motion_active = False
     light_active = False
     next_check = 0
     device = C.POINTER(Device)()
@@ -78,8 +82,23 @@ def main():
         first_sample = True
         while True:
             count = invoke(api.poll, [PTR, PTR, C.c_int], device, events, len(events))
-            if light is not None and time.monotonic() >= next_check:
-                next_check = time.monotonic() + 2
+            check_leases = time.monotonic() >= next_check
+            if check_leases:
+                next_check = time.monotonic() + 1
+                try:
+                    requested = time.time() - motion_lease.stat().st_mtime < 4
+                except FileNotFoundError:
+                    requested = False
+                if requested != motion_active:
+                    try:
+                        invoke(api.batch, [PTR, C.c_int, C.c_int, C.c_int64, C.c_int64],
+                               device, handle, 0, 40000000 if requested else 200000000, 0)
+                    except OSError as error:
+                        # Keep delivering samples at the last accepted rate.
+                        print(f'Accelerometer rate change: {error}', flush=True)
+                    motion_active = requested
+                    motion_file.unlink(missing_ok=True)
+            if light is not None and check_leases:
                 try:
                     wanted = time.time() - lease.stat().st_mtime < 15
                 except FileNotFoundError:
@@ -111,6 +130,12 @@ def main():
                 if first_sample:
                     print('BMI160 first sample (m/s²):', *event.values[:3], flush=True)
                     first_sample = False
+                if motion_active and all(math.isfinite(v) for v in event.values[:3]):
+                    sample = dict(stamp=str(event.timestamp), time=round(time.time()*1000),
+                                  x=event.values[0], y=event.values[1], z=event.values[2])
+                    tmp = motion_file.with_suffix('.tmp')
+                    tmp.write_text(json.dumps(sample))
+                    tmp.replace(motion_file)
                 value = orientation(*event.values[:3])
                 if value and value == candidate and value != last:
                     tmp = state.with_suffix('.tmp')

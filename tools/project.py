@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 import subprocess
-import time
+import re
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -44,16 +44,24 @@ def validate_assets():
     return len(manifests)
 
 
-def build_info():
-    """Read this checkout's revision; archives without .git report it as unknown."""
-    unknown = {"revision": "unknown", "timestamp": int(time.time()), "dirty": None}
-    if not (ROOT / ".git").exists():
+def build_info(root=ROOT):
+    """Use the source revision, including when running an exported build."""
+    unknown = {"revision": "unknown", "timestamp": None, "dirty": None}
+    if not (root / ".git").exists():
+        try:
+            stamp = json.loads((root / "assets/source-revision.json").read_text())
+            if (isinstance(stamp, dict) and isinstance(stamp.get("revision"), str)
+                    and re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", stamp["revision"])
+                    and type(stamp.get("timestamp")) is int and stamp["timestamp"] > 0):
+                return {key: stamp.get(key) for key in ("revision", "timestamp", "dirty")}
+        except (OSError, ValueError):
+            pass
         return unknown
     try:
         revision, timestamp = (
             subprocess.check_output(
                 ["git", "show", "-s", "--format=%H%n%ct", "HEAD"],
-                cwd=ROOT,
+                cwd=root,
                 text=True,
                 stderr=subprocess.DEVNULL,
             )
@@ -62,7 +70,7 @@ def build_info():
         )
         changes = subprocess.check_output(
             ["git", "status", "--porcelain", "--untracked-files=normal"],
-            cwd=ROOT,
+            cwd=root,
             text=True,
         )
     except (OSError, subprocess.CalledProcessError, ValueError):

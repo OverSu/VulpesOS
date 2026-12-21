@@ -102,9 +102,12 @@
       if(!viewport) {pendingState=state;return;}
       if (!state) ime.inputcontext=null;
       else {
-        const ctx=Object.assign(new EventTarget(),state);
+        // Gaia calls its digits-only password keypad “digit”. HTML uses “numeric”.
+        const keyboardState = value => value.inputType === 'password' && value.inputMode === 'numeric'
+          ? {...value, inputMode:'digit'} : value;
+        const ctx=Object.assign(new EventTarget(),keyboardState(state));
         const edit=(operation,params={})=>call('input.request',{operation,id:ctx.id,...params}).then(next=>{
-          Object.assign(ctx,next);
+          Object.assign(ctx,keyboardState(next));
           ctx.dispatchEvent(new CustomEvent('selectionchange',{detail:{ownAction:true}}));
           ctx.dispatchEvent(new CustomEvent('surroundingtextchange',{detail:{ownAction:true}}));
           return next;

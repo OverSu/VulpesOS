@@ -2592,22 +2592,22 @@
 
       <div class="sim-code-area sim-pinArea">
         <div></div>
-        <input x-inputmode="digit" size="8" maxlength="8" type="password">
+        <input x-inputmode="digit" inputmode="numeric" pattern="[0-9]*" size="8" maxlength="8" type="password">
       </div>
 
       <div class="sim-code-area sim-pukArea">
         <div></div>
-        <input x-inputmode="digit" size="8" maxlength="8" type="password">
+        <input x-inputmode="digit" inputmode="numeric" pattern="[0-9]*" size="8" maxlength="8" type="password">
       </div>
 
       <div class="sim-code-area sim-newPinArea">
         <div></div>
-        <input x-inputmode="digit" size="8" maxlength="8" type="password">
+        <input x-inputmode="digit" inputmode="numeric" pattern="[0-9]*" size="8" maxlength="8" type="password">
       </div>
 
       <div class="sim-code-area sim-confirmPinArea">
         <div></div>
-        <input x-inputmode="digit" size="8" maxlength="8" type="password">
+        <input x-inputmode="digit" inputmode="numeric" pattern="[0-9]*" size="8" maxlength="8" type="password">
       </div>
     </div>
 
@@ -4392,6 +4392,11 @@
             <label id="menuItem-gps" class="menu-item" data-icon="location" data-l10n-id="geolocation"></label>
           </gaia-switch>
         </li>
+        <li class="nfc-settings" hidden="">
+          <gaia-switch id="nfc-input" name="nfc.enabled" class="uninit">
+            <label id="menuItem-nfc" class="menu-item" data-icon="nfc" data-l10n-id="nfc"></label>
+          </gaia-switch>
+        </li>
         <li data-category="connectivity">
           <a id="menuItem-wifi" class="menu-item" data-icon="wifi-4" href="#wifi" data-l10n-id="wifiSection" aria-describedby="wifi-desc">
             <span data-l10n-id="wifi"></span>
@@ -4427,11 +4432,6 @@
             <span data-l10n-id="bluetooth"></span>
             <small class="bluetooth-desc menu-item-desc"></small>
           </a>
-        </li>
-        <li class="nfc-settings" hidden="">
-          <gaia-switch id="nfc-input" name="nfc.enabled" class="uninit">
-            <label id="menuItem-nfc" class="menu-item" data-icon="nfc" data-l10n-id="nfc"></label>
-          </gaia-switch>
         </li>
         <li>
           <a id="menuItem-internetSharing" class="menu-item" data-icon="tethering" href="#hotspot" data-l10n-id="internetSharingSection" aria-describedby="internetSharing-desc">

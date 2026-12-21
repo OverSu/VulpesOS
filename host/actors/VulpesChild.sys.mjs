@@ -148,6 +148,17 @@ export class VulpesChild extends JSWindowActorChild {
         top:top+win.mozInnerScreenY,right:Math.min(win.innerWidth,rect.right)+win.mozInnerScreenX,
         bottom:Math.min(win.innerHeight,rect.bottom)+win.mozInnerScreenY};
     }
+    if (message.name === 'Vulpes:CatalogueBackdrop') {
+      const frame = this.document.getElementById('catalogue');
+      if (this.document.location.hostname !== 'marketplace.localhost' ||
+          !frame || frame.browsingContext?.id !== message.data.contextId) return;
+      const urls = this.contentWindow.URL;
+      const url = urls.createObjectURL(message.data.blob);
+      frame.style.background = 'center / 100% 100% no-repeat url("' + url + '")';
+      if (this.catalogueBackdropURL) urls.revokeObjectURL(this.catalogueBackdropURL);
+      this.catalogueBackdropURL = url;
+      return;
+    }
     if (message.name === 'Vulpes:ViewAlive') {
       return Array.from(this.document.querySelectorAll('iframe')).some(
         (frame) => frame.isConnected && frame.browsingContext?.id === message.data.contextId,

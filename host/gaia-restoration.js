@@ -257,15 +257,37 @@
             const status = airplane ? null : await VulpesCompat.call('platform.carrierStatus', {}).catch(() => null);
             if (current !== revision || !element.isConnected) return;
             const noSim = status?.present === false;
-            let icon = document.getElementById('vulpes-no-sim');
-            if (noSim && !icon) {
-              icon = document.createElement('div');
-              icon.id = 'vulpes-no-sim';
-              icon.className = 'sb-icon sb-icon-signal active';
-              icon.setAttribute('role','img');
-              navigator.mozL10n.setAttributes(icon,'statusbarSignalNoSimCard');
-              document.getElementById('statusbar-icons')?.prepend(icon);
-            } else if (!noSim) icon?.remove();
+            let icon = document.getElementById('vulpes-cellular');
+            if (airplane || !status || status.online === false) {
+              icon?.remove();
+            } else {
+              if (!icon) {
+                icon = document.createElement('div');
+                icon.id = 'vulpes-cellular';
+                icon.className = 'sb-icon sb-icon-signal active';
+                icon.setAttribute('role','img');
+                const badge = document.createElement('small');
+                badge.style.cssText = 'position:absolute;right:100%;top:0;font: bold 0.9rem sans-serif;';
+                icon.append(badge);
+                icon.style.order = String(window.Statusbar.PRIORITIES.indexOf('mobile-connection'));
+                document.getElementById('statusbar-icons')?.append(icon);
+              }
+              const badge = icon.firstElementChild;
+              badge.textContent = status.data ? ({lte:'4G',umts:'3G',hspa:'H',edge:'E',gsm:'G'}[status.technology] || '') : '';
+              icon.style.marginInlineStart = badge.textContent ? '1.4rem' : '';
+              if (noSim) {
+                delete icon.dataset.level;
+                delete icon.dataset.searching;
+                navigator.mozL10n.setAttributes(icon,'statusbarSignalNoSimCard');
+              } else {
+                const level = Number.isFinite(status.strength) ? Math.min(5,Math.ceil(status.strength / 20)) : 0;
+                icon.dataset.level = status.registered ? level : -1;
+                icon.dataset.searching = String(status.searching);
+                navigator.mozL10n.setAttributes(icon,status.registered ? 'statusbarSignal' :
+                  status.searching ? 'statusbarSignalNoneSearching' : 'statusbarEmergencyCallsOnly',
+                  {level, operator:status.operator});
+              }
+            }
             if (airplane) navigator.mozL10n.setAttributes(line, 'airplaneMode');
             else if (noSim) {
               const reason = document.createElement('span');
@@ -285,6 +307,9 @@
         navigator.mozSettings.addObserver('ril.radio.disabled', refreshCarrier);
         addEventListener('lockscreen-appopened', refreshCarrier);
         addEventListener('screenchange', event => { if (event.detail.screenEnabled) refreshCarrier(); });
+        setInterval(() => {
+          if (!document.hidden && window.ScreenManager?.screenEnabled) refreshCarrier();
+        }, 15000);
         navigator.mozL10n.ready(refreshCarrier);
       }
       // Android reserves the edge swipe for its own shade. A tap on Gaia's
@@ -445,7 +470,7 @@
       call: !window.VulpesMobileSettings,
       messaging: !navigator.mozMobileConnections?.length,
       'sim-manager': !navigator.mozIccManager,
-      simpin: true,
+      simpin: !window.VulpesMobileSettings,
       'wifi-manageCertificates': true,
       'wifi-selectCertificateFile': true,
       hotspot: !window.VulpesWifiSettings,
@@ -523,11 +548,10 @@
             const settings = await navigator.mozSettings.createLock().get(key);
             if(id !== token) return;
             if(settings[key] === false) return finish(label('Activez la géolocalisation dans les paramètres.','Turn on location in Settings.'));
-            if(!navigator.geolocation) return finish(label('La géolocalisation est indisponible.','Location is unavailable.'));
             const allowed = await VulpesCompat.call('platform.locationPermission',{});
             if(id !== token) return;
             if(!allowed) return finish(label('Autorisation de localisation refusée.','Location permission denied.'));
-            const timeout = label('Aucune position obtenue dans le délai imparti.','No location fix was received in time.');
+            const timeout = label('Aucune position obtenue. Réessayez à ciel ouvert.', 'No location fix yet. Try again under open sky.');
             locating = true;
             const position = await VulpesCompat.call('platform.localPosition',{action:'read'});
             if (id !== token) return;

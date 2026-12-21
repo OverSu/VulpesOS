@@ -80,6 +80,18 @@ def main():
     parser.add_argument('--ota-policy', type=Path, help='Embed a signed-feed public key and release sequence')
     args = parser.parse_args(); os.umask(0o077)
     if args.local_debugger and args.no_maintenance: parser.error('Local debugger requires a private maintenance image')
+    public_installed = bool(args.no_maintenance and not args.container_trial and args.boot_control)
+    if public_installed and args.ota_policy is None:
+        args.ota_policy = ROOT / 'devices/sargo/ota-preview.json'
+    policy = None
+    if args.ota_policy:
+        policy = json.loads(args.ota_policy.read_text())
+        if policy['installed'] is not public_installed:
+            parser.error('OTA installation requires a public persistent image with boot control')
+        if public_installed:
+            release = json.loads((ROOT.parent / 'release.json').read_text())
+            if policy['sequence'] // 100 != release['revision']:
+                parser.error('OTA sequence does not match the Preview revision in release.json')
     volume = checked_volume(args.volume)
     if args.no_deadline and not args.container_trial and not args.boot_control:
         parser.error('Persistent standalone images require --boot-control')
@@ -131,9 +143,6 @@ ln -sf ../tundra-boot-success.service /newroot/etc/systemd/system/tundra.target.
         spec = spec_from_file_location('ota_package', ROOT/'ota/package.py')
         package = module_from_spec(spec)
         spec.loader.exec_module(package)
-        policy = json.loads(args.ota_policy.read_text())
-        if policy['installed'] != bool(args.no_maintenance and not args.container_trial and args.boot_control):
-            parser.error('OTA installation requires a public persistent image with boot control')
         package.add_client(files, policy)
     files['volume']={'mode':stat.S_IFDIR|0o755,'data':b''}
     entries=[]

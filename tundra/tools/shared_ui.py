@@ -3,10 +3,15 @@
 import io
 import importlib.util
 import lzma
+import json
 from pathlib import Path
 import stat
 import tarfile
 from tundra import ROOT, digest
+
+_PROJECT = importlib.util.spec_from_file_location("vulpes_project", ROOT.parent/"tools/project.py")
+project = importlib.util.module_from_spec(_PROJECT)
+_PROJECT.loader.exec_module(project)
 
 
 def differential_payload(payload, system_root):
@@ -42,9 +47,6 @@ def compress_archive(payload):
 
 
 def selected_files():
-    spec = importlib.util.spec_from_file_location('vulpes_project', ROOT.parent/'tools/project.py')
-    project = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(project)
     sources = [ROOT.parent/'gaia/apps'/app/name
                for app, names in project.SOURCE_OVERRIDES.items() for name in names]
     return [*sources,*sorted((ROOT.parent/'host').rglob('*')),
@@ -53,19 +55,34 @@ def selected_files():
                 *sorted((ROOT.parent/'assets/webapps/marketplace.gaiamobile.org').rglob('*')),
                 ROOT.parent/'assets/webapps/system.gaiamobile.org/style/system/system.css',
                 ROOT.parent/'assets/webapps/system.gaiamobile.org/style/system/initlogo.css',
+                ROOT.parent/'assets/webapps/system.gaiamobile.org/js/airplane_mode.js',
+                ROOT.parent/'assets/webapps/costcontrol.gaiamobile.org/gaia_build_defer_index.js',
+                ROOT.parent/'assets/webapps/settings.gaiamobile.org/js/panels/simpin/panel.js',
+                ROOT.parent/'assets/webapps/settings.gaiamobile.org/js/panels/simpin_dialog/panel.js',
+                ROOT.parent/'assets/webapps/settings.gaiamobile.org/style/simcard.css',
                 ROOT.parent/'tools/installed_apps.py',
                 *sorted((ROOT.parent/'gaia/shared/elements/vulpes-fonts').rglob('*')),
                 *sorted((ROOT.parent/'overrides').rglob('*')),
                 ROOT.parent/'assets/webapps/communications.gaiamobile.org/contacts/js/views/form.js',
                 ROOT.parent/'assets/webapps/communications.gaiamobile.org/contacts/js/contacts.js',
                 ROOT.parent/'assets/webapps/communications.gaiamobile.org/contacts/js/activities.js',
+                ROOT.parent/'assets/webapps/communications.gaiamobile.org/dialer/index.html',
+                ROOT.parent/'assets/webapps/settings.gaiamobile.org/js/panels/sound/panel.js',
                 ROOT.parent/'assets/webapps/communications.gaiamobile.org/dialer/js/call_log.js',
                 ROOT.parent/'assets/webapps/communications.gaiamobile.org/dialer/gaia_build_defer_index.js',
+                *(ROOT.parent/'assets/webapps/gallery.gaiamobile.org'/name for name in (
+                    'js/frame_scripts.js','gaia_build_defer_open.js','open.html',
+                    'style/open.css','shared/js/media/media_frame.js')),
                 ROOT.parent/'assets/webapps/clock.gaiamobile.org/js/panels/alarm_edit/main.js',
                 ROOT.parent/'assets/webapps/clock.gaiamobile.org/js/panels/timer/main.js',
+                ROOT.parent/'assets/webapps/clock.gaiamobile.org/js/panels/stopwatch/main.js',
                 ROOT.parent/'assets/webapps/search.gaiamobile.org/manifest.webapp',
                 ROOT.parent/'assets/webapps/homescreen.gaiamobile.org/gaia_build_defer_index.js',
                 ROOT.parent/'assets/webapps/settings.gaiamobile.org/index.html',
+                ROOT.parent/'assets/webapps/settings.gaiamobile.org/js/panels/about_more_info/panel.js',
+                ROOT.parent/'assets/webapps/settings.gaiamobile.org/js/panels/root/panel.js',
+                ROOT.parent/'assets/webapps/settings.gaiamobile.org/js/firefox_accounts/menu_loader.js',
+                ROOT.parent/'assets/webapps/settings.gaiamobile.org/js/telephony_settings.js',
                 ROOT.parent/'assets/webapps/settings.gaiamobile.org/resources/open_source_license.html',
                 ROOT.parent/'assets/webapps/settings.gaiamobile.org/resources/obtaining_source_code.html',
                 ROOT.parent/'assets/webapps/settings.gaiamobile.org/js/panels/app_permissions_list/panel.js',
@@ -93,6 +110,12 @@ def build_payload():
         info.mtime = 0
         return info
     with tarfile.open(fileobj=buffer, mode='w') as archive:
+        stamp = project.build_info(ROOT.parent)
+        if stamp["timestamp"] is not None:
+            data = json.dumps(stamp).encode()
+            info = tarfile.TarInfo("opt/vulpes/assets/source-revision.json")
+            info.size = len(data)
+            archive.addfile(owned(info), io.BytesIO(data))
         for path in selected_files():
             if not path.is_file():
                 continue

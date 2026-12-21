@@ -209,8 +209,9 @@ lxc.mount.entry = sys sys sysfs nodev,noexec,nosuid 0 0
 lxc.mount.entry = /android/data data none bind 0 0
 lxc.mount.entry = /mnt mnt none rbind 0 0
 ''')
-    for name in ('hal_policy.py','setup-hal.py','lxc-guard.py','hardware-status.py','prepare-network.py','wifi-control.py','radio-control.py','mobile-settings.py','sms-inbox.py','call-audio.py','camera-preview.py','buttons.py'):
+    for name in ('hal_policy.py','setup-hal.py','lxc-guard.py','hardware-status.py','prepare-network.py','wifi-control.py','radio-control.py','sargo-nfc.py','mobile-settings.py','sms-inbox.py','call-audio.py','camera-preview.py','buttons.py'):
         shutil.copy2(Path(__file__).parent/name,root/'etc/tundra'/name)
+    shutil.copy2(Path(__file__).with_name('tundra-nfc.service'), root/'etc/systemd/system/tundra-nfc.service')
     shutil.copy2(Path(__file__).resolve().parents[1]/'tools/inspect-hardware.py',
                   root/'etc/tundra/inspect-hardware.py')
     write('etc/systemd/system/tundra-hardware.service', '''[Unit]

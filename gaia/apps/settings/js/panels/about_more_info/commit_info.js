@@ -71,8 +71,8 @@ define(function(require) {
              * tell the browser to do it.
              */
 
-            var d = new Date(parseInt(data[1] + '000', 10));
-            this._elements.dispDate.textContent = this._dateToUTC(d);
+            var d = new Date(Number(data[1]) * 1000);
+            this._elements.dispDate.textContent = d.getTime() > 0 ? this._dateToUTC(d) : '—';
             this._elements.dispHash.textContent = data[0].substr(0, 8);
           } else {
             console.error('Failed to fetch gaia commit: ', req.statusText);

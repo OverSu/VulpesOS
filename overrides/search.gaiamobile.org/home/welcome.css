@@ -1,3 +1,26 @@
-*{box-sizing:border-box}html{min-height:100%;background:#06152d}body{margin:0;background:radial-gradient(ellipse at 50% 25%,#103d68,transparent 65%);color:#f2f9ff;font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}a{color:inherit;text-decoration:none}button,input{font:inherit}header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;max-width:960px;margin:auto}.brand{display:flex;align-items:center;font-weight:700}.brand img{margin-right:8px}header nav{display:flex;align-items:center;color:#abc4d9}header button{background:none;border:0;border-bottom:2px solid transparent;color:#abc4d9;min-width:44px;min-height:44px;cursor:pointer}header button[aria-pressed=true]{border-color:#5ddaff;color:#5ddaff}main{max-width:620px;margin:20px auto 0;padding:0 20px;text-align:center}.nivi{width:150px;height:150px;object-fit:contain;display:block;margin:0 auto}h1{font-size:2rem;line-height:1.15;letter-spacing:-.04em;margin:12px 0}.intro{color:#c1d4e5;margin:0 0 26px}form label{display:block;text-align:left;font-size:.85rem;color:#c1d4e5;margin-bottom:6px}.search{display:flex;background:#fff;border-radius:12px;padding:4px;box-shadow:0 8px 30px #020c20}.search input{min-width:0;width:100%;border:0;background:transparent;color:#06152d;padding:12px;font-size:16px}.search button{flex-shrink:0;min-width:48px;min-height:48px;background:#126186;color:#fff;border:0;border-radius:9px;font-size:1.5rem;cursor:pointer}.hint{font-size:.75rem;color:#afc7dd;text-align:left}.shortcuts{display:flex;justify-content:center;flex-wrap:wrap;margin:30px 0}.shortcuts a{flex:1;min-width:80px;margin:4px;padding:12px 4px;border:1px solid #315577;border-radius:12px;background:#0b2544}.shortcuts a:hover{background:#16416b;border-color:#5ddaff}.shortcuts span{display:block;font-size:1.5rem;color:#73defe}.shortcuts strong{font-size:.8rem;font-weight:500}footer{text-align:center;padding:24px 12px;color:#c1d4e5;font-size:.8rem}footer small{display:block;color:#aac3da;margin-top:4px}a:focus,button:focus,input:focus{outline:2px solid #55cfee;outline-offset:3px}input:focus{outline-color:#126186}a:focus:not(:focus-visible),button:focus:not(:focus-visible){outline:none}[hidden]{display:none!important}.offline{font-size:.85rem;color:#ffe3a8;border:1px solid #705733;border-radius:8px;padding:12px}@media(max-height:650px){main{margin-top:0}.nivi{width:105px;height:105px}.shortcuts{margin:20px 0}footer{padding:12px}}@media(min-width:700px){main{margin-top:45px}.nivi{width:190px;height:190px}h1{font-size:2.5rem}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
-
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #f4f4f4; color: #25292a; }
+body { font: 16px/1.45 FiraSans, system-ui, sans-serif; min-height: 100vh; }
 body.embedded { min-height: 0; display: flow-root; }
+main, footer { max-width: 38rem; margin: auto; padding: .8rem 1rem; }
+.search, .shortcuts { display: flex; align-items: center; }
+a { color: inherit; text-decoration: none; }
+button, input { font: inherit; }
+.languages { font-size: .75rem; }
+.languages button { background: transparent; color: #525c5e; border: 0; min-height: 44px; min-width: 44px; }
+.languages button[aria-pressed=true] { color: #25292a; text-decoration: underline; text-underline-offset: .3em; }
+h1 { margin: 0; font-size: clamp(1.45rem, 5vw, 2rem); }
+.intro, .hint, footer { color: #525c5e; }
+.intro { margin: .25rem 0 1rem; }
+label, .hint, footer { font-size: .85rem; }
+.search { background: white; border: 1px solid #858e90; border-radius: .35rem; padding: .2rem; }
+.search input { flex: 1; min-width: 0; border: 0; padding: .65rem; }
+.search button { min-width: 44px; min-height: 44px; border: 0; background: #525c5e; color: white; border-radius: .25rem; }
+.hint { margin: .35rem 0; }
+.shortcuts { flex-wrap: wrap; gap: .5rem; margin-top: 1rem; }
+.shortcuts a { flex: 1 1 5rem; text-align: center; padding: .6rem .25rem; background: #fff; border: 1px solid #c8cdce; border-radius: .3rem; }
+.shortcuts span { display: grid; place-items: center; height: 2rem; font-size: 1.65rem; line-height: 1; }
+footer small { display: block; }
+.shortcuts strong { font-size: .83rem; }
+footer { text-align: center; }
+:focus-visible { outline: 2px solid #006878; outline-offset: 2px; }

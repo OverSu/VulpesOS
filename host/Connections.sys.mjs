@@ -33,7 +33,7 @@ export class Connections {
       app = this.identity(actor);
     if (
       !route ||
-      route[0] !== app.id ||
+      (route[0] !== app.id && !(keyword === 'search-results' && app.id === 'verticalhome')) ||
       !apps.find((a) => a.id === route[1])?.manifest.connections?.[keyword]
     )
       throw new Error('CONNECTION_DENIED');
@@ -59,6 +59,9 @@ export class Connections {
   send(actor, { id, data }) {
     const port = this.ports.get(id);
     if (!port || (actor !== port.sender && actor !== port.receiver))
+      throw new Error('CONNECTION_DENIED');
+    if (actor === port.sender && this.identity(actor)?.id === 'verticalhome' &&
+        (data?.action !== 'render' || Object.keys(data).length !== 1))
       throw new Error('CONNECTION_DENIED');
     if ((JSON.stringify(data)?.length || 0) > 1024 * 1024) throw new Error('VALUE_TOO_LARGE');
     const target = actor === port.sender ? port.receiver : port.sender;

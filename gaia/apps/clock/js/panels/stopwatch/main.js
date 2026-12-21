@@ -90,7 +90,6 @@ define(function(require) {
 
       var node = this.nodes.laps;
       var laps = stopwatch.getLaps();
-      laps.push(stopwatch.nextLap());
       var lapnodes = node.querySelectorAll('li.lap-cell');
 
       var lapFormatter = IntlHelper.get('lap-number');
@@ -114,7 +113,6 @@ define(function(require) {
       this.nodes.time.textContent = time;
       this.nodes.time.classList.toggle(
         'over-100-minutes', e >= 1000 * 60 * 100);
-      this.activeLap(false);
     });
   };
 
@@ -158,7 +156,7 @@ define(function(require) {
     lapsUl.textContent = '';
     var laps = stopwatch.getLaps();
     for (var i = 0; i < laps.length; i++) {
-      this.onlap(laps[i]);
+      lapsUl.prepend(createLapDom.call(this, i + 1, laps[i].duration));
     }
     this.checkLapButton();
 
@@ -179,13 +177,7 @@ define(function(require) {
   Stopwatch.Panel.prototype.checkLapButton = function() {
     var swp = priv.get(this);
     var maxLaps = parseInt(this.element.dataset.maxLaps, 10);
-    // As the Stopwatch doesn't include the current "lap", we must
-    // subtract one from maxLaps when deciding whether or not we can
-    // add a lap. Using these calculations, if maxLaps is 10, the last
-    // lap visible in the UI will be "Lap 10". Additionally, this
-    // button can only be shown if the "pause" button is also visible,
-    // as it must respect the state of the other buttons.
-    var canAddLaps = (swp.stopwatch.getLaps().length < maxLaps - 1) &&
+    var canAddLaps = (swp.stopwatch.getLaps().length < maxLaps) &&
           !this.nodes.pause.classList.contains('hidden');
     this.nodes.lap.classList.toggle('hidden', !canAddLaps);
   };
@@ -223,13 +215,9 @@ define(function(require) {
       this.tick = requestAnimationFrame(tickfn);
     }).bind(this);
     tickfn();
-    //bug#983393
-    var laps = priv.get(this).stopwatch.getLaps().length+1;
-    var maxLaps = parseInt(this.element.dataset.maxLaps, 10);
-    if (laps<maxLaps) {
-      this.showButtons('pause', 'lap');
-      this.hideButtons('start', 'resume', 'reset');
-    }
+    this.showButtons('pause');
+    this.hideButtons('start', 'resume', 'reset');
+    this.checkLapButton();
     this.screenWakeLock = navigator.requestWakeLock('screen');
   };
 
@@ -266,48 +254,10 @@ define(function(require) {
     return li;
   }
 
-  function updateLapDom(num, time, li) {
-    IntlHelper.get('timer-msS').then(formatter => {
-      li.querySelector('.lap-duration').textContent = formatter.format(time);
-    });
-    var lapFormatter = IntlHelper.get('lap-number');
-    document.l10n.setAttributes(
-      li.querySelector('.lap-name'),
-      'lap-number',
-      { n: lapFormatter.format(num) }
-    );
-    return li;
-  }
-
-  Stopwatch.Panel.prototype.activeLap = function(force) {
-    var stopwatch = priv.get(this).stopwatch;
-    var num = stopwatch.getLaps().length + 1;
-    if (num === 1 && !force) {
-      return;
-    }
-    var node = this.nodes.laps;
-    var lapnodes = node.querySelectorAll('li.lap-cell');
-    var time = stopwatch.nextLap().duration;
-    if (lapnodes.length === 0) {
-      node.appendChild(createLapDom.call(this, num, time));
-    } else {
-      updateLapDom.call(this, num, time, lapnodes[0]);
-    }
-  };
-
-  Stopwatch.Panel.prototype.onlap = function(val) {
-    var stopwatch = priv.get(this).stopwatch;
-    var node = this.nodes.laps;
-    var laps = stopwatch.getLaps();
-    var num = laps.length;
-    this.activeLap(true);
-    var li = createLapDom.call(this, num, val ? val.duration : 0);
-    if (laps.length > 1) {
-      var lapnodes = node.querySelectorAll('li.lap-cell');
-      node.insertBefore(li, lapnodes[1]);
-    } else {
-      node.appendChild(li);
-    }
+  Stopwatch.Panel.prototype.onlap = function(lap) {
+    if (!lap) return;
+    var count = priv.get(this).stopwatch.getLaps().length;
+    this.nodes.laps.prepend(createLapDom.call(this, count, lap.duration));
   };
 
   Stopwatch.Panel.prototype.onreset = function() {

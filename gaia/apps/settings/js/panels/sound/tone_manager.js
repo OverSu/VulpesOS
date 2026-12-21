@@ -49,7 +49,7 @@ define(function(require) {
       }];
 
       // If we're a telephone, then show the section for ringtones, too.
-      if (navigator.mozTelephony) {
+      if (navigator.mozTelephony || window.VulpesNativeTelephony) {
         this._tones.push({
           pickType: 'ringtone',
           settingsKey: 'dialer.ringtone',

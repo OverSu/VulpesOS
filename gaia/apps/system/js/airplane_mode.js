@@ -265,8 +265,32 @@
        */
       set: function(value) {
         this.debug('current: ' + this._enabled);
-        if (value !== this._enabled) {
+        if (value !== this._enabled || (this._targetFlightMode !== undefined && value !== this._targetFlightMode)) {
           this.debug('turned to ' + value);
+          if (window.VulpesPlatform === 'tundra' && window.VulpesNativeTelephony &&
+              !window.VulpesNativeRadioStatus) {
+            if (this._targetFlightMode === value) return;
+            this._targetFlightMode = value;
+            this._radioTask = Promise.resolve(this._radioTask).then(async () => {
+              if (this._targetFlightMode !== value) return;
+              try {
+                await window.VulpesCompat.call('platform.mobileSettings', {action:'flightMode', enabled:value});
+                if (this._targetFlightMode !== value) return;
+                this._enabled = value;
+                this.watchEvents(value, this._getCheckedActions(value));
+                this.airplaneModeServiceHelper.updateStatus(value);
+              } catch (error) {
+                console.warn('Sargo flight mode:', error);
+                if (this._targetFlightMode !== value) return;
+                this._targetFlightMode = undefined;
+                if (typeof this._enabled === 'boolean') this._updateAirplaneModeStatus({});
+                else setTimeout(() => {
+                  if (this._targetFlightMode === undefined) this.enabled = value;
+                }, 5000);
+              }
+            });
+            return;
+          }
           this._enabled = value;
 
           // Desktop airplane mode affects the emulator only. Linux owns its radios.

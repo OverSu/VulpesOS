@@ -12,6 +12,19 @@ class MobileSettingsTests(unittest.TestCase):
    result=mobile.request({'version':1,'operation':'mobileSettings','action':'sim'})
   self.assertEqual(result['id'],'test-card')
   self.assertNotIn('secret',str(result));self.assertNotIn('Retries',result)
+ def test_sim_pin_dbus_commands(self):
+  from unittest.mock import MagicMock
+  fake=MagicMock()
+  interface=fake.Interface.return_value
+  with patch.dict('sys.modules',{'dbus':fake}):
+   for command,method in [('enter','EnterPin'),('enable','LockPin'),('disable','UnlockPin'),('change','ChangePin'),('unblock','ResetPin')]:
+    args={'pin':'12345678' if command=='unblock' else '1234'}
+    if command in ('change','unblock'): args['newPin']='4321'
+    self.assertTrue(mobile.request({'action':'simPin','command':command,**args})['accepted'])
+    getattr(interface,method).assert_called_once_with('puk' if command=='unblock' else 'pin',*args.values(),timeout=12)
+   with self.assertRaises(ValueError):
+    mobile.request({'action':'simPin','command':'enter','pin':'12x4'})
+   self.assertEqual(interface.EnterPin.call_count,1)
  def test_only_read_queries_allowed(self):
   for value in ({'action':'setPin'},{'action':'sim','command':'anything'},{'action':'calls','value':True}):
    with self.assertRaises(ValueError):mobile.request(value)
@@ -34,6 +47,18 @@ class MobileSettingsTests(unittest.TestCase):
    with self.assertRaisesRegex(RuntimeError,'RADIO_REQUEST_FAILED'):
     mobile.request({'action':'dataEnabled','enabled':True})
    setter.assert_called_once_with('ConnectionManager','Powered','b',True)
+ def test_flight_mode_controls_and_verifies_modem_online(self):
+  modem={'Powered':True,'Online':True}
+  def write(interface,name,signature,value):
+   self.assertEqual((interface,name,signature),('Modem','Online','b'))
+   modem[name]=value
+  with patch.object(mobile,'properties',return_value=modem),patch.object(mobile,'set_property',side_effect=write) as setter:
+   for enabled in (True,True,False):
+    self.assertEqual(mobile.request({'action':'flightMode','enabled':enabled}),{'enabled':enabled})
+   self.assertEqual(setter.call_count,2)
+  with patch.object(mobile,'properties',return_value=modem),patch.object(mobile,'set_property'):
+   with self.assertRaisesRegex(RuntimeError,'RADIO_READBACK_FAILED'):
+    mobile.request({'action':'flightMode','enabled':True})
  def test_clock_rejects_path_and_type_injection_before_execution(self):
   with patch.object(mobile.subprocess,'run') as command:
    for value in ({'action':'setTimezone','timezone':'../../etc/passwd'}, {'action':'setTimezone','timezone':'/etc/passwd'},

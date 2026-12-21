@@ -71,6 +71,10 @@
   [home-active][home-at-bottom]:not([recents], [keyboard-visible], [tray-open]) #home-bar { background:transparent; }
 }
 
+:root[home-active][home-editing]:not([recents], [keyboard-visible], [tray-open], [lock-surface]) #home-bar {
+  background: rgba(0, 0, 0, 0.35);
+}
+
 :root[keyboard-visible] #home-bar {
   background: #525c5e;
   color: #fff;

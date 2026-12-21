@@ -25,6 +25,7 @@ public final class VulpesApplication extends Application {
   int navigationRing = android.graphics.Color.WHITE;
   boolean navigationHidden, darkSurface, recents;
   boolean homeAtBottom;
+  boolean homeEditing;
   boolean trackingProtection = true;
 
   @Override
@@ -132,6 +133,7 @@ public final class VulpesApplication extends Application {
                 }
                 if (json.optString("type").equals("homeScroll")) {
                   homeAtBottom = json.optBoolean("bottom");
+                  homeEditing = json.optBoolean("editing");
                   if (activity != null) activity.setHomeSurface(homeVisible);
                   return GeckoResult.fromValue(null);
                 }

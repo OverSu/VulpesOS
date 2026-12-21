@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 """Settings-only oFono queries. Never return IMSI, PIN retries or device serials."""
 import subprocess
+from email.utils import parsedate_to_datetime
+from http.client import HTTPSConnection, HTTPException
 import json
 import re
 import time
@@ -41,15 +43,44 @@ def network_time():
         raise RuntimeError("NETWORK_TIME_UNAVAILABLE")
     return seconds
 
-def sync_network_clock():
+# Some Sargo modems do not expose oFono NetworkTime. Reuse the project's
+# HTTPS origin, with ordinary certificate validation, when NITZ is unavailable.
+_next_web_check = 0
+
+
+def web_time():
+    conn = HTTPSConnection('update.vulpes-os.org', timeout=4)
+    try:
+        conn.request('HEAD', '/sargo/preview.json', headers={'Cache-Control': 'no-cache'})
+        response = conn.getresponse()
+        if response.status != 200 or int(response.getheader('Age', '0')) > 1:
+            raise ValueError('stale response')
+        date = parsedate_to_datetime(response.getheader('Date') or '')
+        if date.tzinfo is None or not 946684800 <= date.timestamp() <= 4102444800:
+            raise ValueError('invalid date')
+        return date.timestamp()
+    except (OSError, HTTPException, ValueError, TypeError, OverflowError) as error:
+        raise RuntimeError('NETWORK_TIME_UNAVAILABLE') from error
+    finally:
+        conn.close()
+
+
+def sync_network_clock(force=False):
+    global _next_web_check
     if not clock_automatic():
         return
-    seconds = network_time()
+    try:
+        seconds = network_time()
+    except (RuntimeError, subprocess.TimeoutExpired):
+        now = time.monotonic()
+        if not force and now < _next_web_check:
+            return
+        _next_web_check = now + 300
+        seconds = web_time()
+        _next_web_check = now + 6 * 3600
     if abs(time.time() - seconds) > 2:
-        # oFono timestamps use CLOCK_MONOTONIC, not wall time or boot time.
         time.clock_settime(time.CLOCK_REALTIME, seconds)
     checkpoint_clock()
-
 
 
 def properties(interface, timeout=5):
@@ -61,7 +92,38 @@ def properties(interface, timeout=5):
     return {key: value.get('data') for key, value in json.loads(result.stdout)['data'][0].items()}
 
 
+def sim_pin(value):
+    import dbus
+    operation = value.get('command')
+    pin = value.get('pin')
+    new_pin = value.get('newPin')
+    methods = {'enter': 'EnterPin', 'enable': 'LockPin', 'disable': 'UnlockPin',
+               'change': 'ChangePin', 'unblock': 'ResetPin'}
+    if operation not in methods or not isinstance(pin, str) or not re.fullmatch(
+            r'[0-9]{8}' if operation == 'unblock' else r'[0-9]{4,8}', pin):
+        raise ValueError('INVALID_REQUEST')
+    args = ['puk' if operation == 'unblock' else 'pin', pin]
+    if operation in ('change', 'unblock'):
+        if not isinstance(new_pin, str) or not re.fullmatch(r'[0-9]{4,8}', new_pin):
+            raise ValueError('INVALID_REQUEST')
+        args.append(new_pin)
+    elif new_pin is not None:
+        raise ValueError('INVALID_REQUEST')
+    # Keep PINs out of command-line arguments and diagnostic output.
+    try:
+        interface = dbus.Interface(dbus.SystemBus().get_object('org.ofono', '/ril_0'),
+                                   'org.ofono.SimManager')
+        getattr(interface, methods[operation])(*args, timeout=12)
+    except dbus.DBusException as error:
+        if error.get_dbus_name() == 'org.ofono.Error.Failed':
+            return {'accepted': False}
+        raise RuntimeError('RADIO_REQUEST_FAILED') from None
+    return {'accepted': True}
+
+
 def request(value):
+    if value.get('action') == 'simPin':
+        return sim_pin(value)
     if value.get('action') in ('calls','setCallWaiting','setCallerId','forwarding','setForwarding'):
         return supplementary_request(value)
     if value.get('action') in ('radioMode', 'setRadioMode', 'apns', 'editApn'):
@@ -69,8 +131,17 @@ def request(value):
     if set(value) - {'version', 'operation', 'action', 'enabled'}:
         raise ValueError('INVALID_REQUEST')
     action = value.get('action')
-    if action not in ('deliveryReports','dataEnabled','roaming') and 'enabled' in value:
+    if action not in ('deliveryReports','dataEnabled','roaming','flightMode') and 'enabled' in value:
         raise ValueError('INVALID_REQUEST')
+    if action == 'flightMode':
+        if type(value.get('enabled')) is not bool:
+            raise ValueError('INVALID_REQUEST')
+        online = not value['enabled']
+        if properties('Modem').get('Online') is not online:
+            set_property('Modem', 'Online', 'b', online)
+        if properties('Modem').get('Online') is not online:
+            raise RuntimeError('RADIO_READBACK_FAILED')
+        return {'enabled': not online}
     if action in ('network', 'dataEnabled', 'roaming'):
         if action != 'network':
             if type(value.get('enabled')) is not bool:
@@ -83,13 +154,15 @@ def request(value):
         network = properties('NetworkRegistration')
         return {'enabled':data.get('Powered'), 'roaming':data.get('RoamingAllowed'),
                 'attached':data.get('Attached'), 'status':network.get('Status'),
-                'operator':network.get('Name'), 'technology':network.get('Technology'), 'mode':network.get('Mode')}
+                'strength':network.get('Strength'), 'operator':network.get('Name'), 'technology':network.get('Technology'), 'mode':network.get('Mode')}
     if action == 'sim':
         sim = properties('SimManager')
         modem = properties('Modem')
         # The slot key stays private to Gaia Settings; subscriber identity is not needed.
         return {'radioEnabled':modem.get('Powered') is True and modem.get('Online') is True,
                 'present': sim.get('Present') is True, 'id': sim.get('CardIdentifier'),
+                'retries': {key: count for key, count in sim.get('Retries', {}).items()
+                            if key in ('pin','puk') and type(count) is int},
                 'operator': sim.get('ServiceProviderName', ''), 'pin': sim.get('PinRequired'),
                 'fixedDialing': sim.get('FixedDialing'), 'pinEnabled':'pin' in sim.get('LockedPins', []), 'numbers': sim.get('SubscriberNumbers', [])}
     if action in ('smsc', 'messages'):
@@ -146,7 +219,7 @@ def device_request(value):
         save_clock_automatic(value['enabled'])
         if value['enabled']:
             try:
-                sync_network_clock()
+                sync_network_clock(force=True)
             except RuntimeError:
                 pass  # Keep the requested mode while waiting for the network.
         args = None

@@ -92,7 +92,7 @@
     }).catch(error => console.error('Gaia input configuration:', error));
   }
   function reportFocus(element) {
-    if (!gaiaKeyboard || editor.editing || location.hostname === 'keyboard.localhost') return false;
+    if (!gaiaKeyboard || editor.editing || (location.hostname === 'keyboard.localhost' && location.pathname !== '/settings.html')) return false;
     if (element?.isContentEditable) element=element.closest('[contenteditable=true]') || element;
     const editable = element?.isContentEditable ||
       (['input','textarea'].includes(element?.localName) &&
@@ -119,7 +119,7 @@
   connect();
   refreshInputConfiguration();
   for (const type of ['focusin', 'pointerdown', 'click']) addEventListener(type, event => {
-    if (!gaiaKeyboard || editor.editing || location.hostname === 'keyboard.localhost') return;
+    if (!gaiaKeyboard || editor.editing || (location.hostname === 'keyboard.localhost' && location.pathname !== '/settings.html')) return;
     if (!reportFocus(event.target) && type === 'click' &&
         !event.target?.closest?.('[data-vulpes-keep-input]')) port.postMessage({inputFocus:null});
   }, true);

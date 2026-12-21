@@ -3,8 +3,14 @@ function opensGallery(source) {
     source.data.type.startsWith('image/') && !!source.data.blob;
 }
 
+function isBookmarkActivity(source) {
+  return ['save-bookmark', 'remove-bookmark'].includes(source?.name) &&
+    source.data?.type === 'url' && typeof source.data.url === 'string' &&
+    /^(https?|rtsp|data):.{1,16384}$/.test(source.data.url);
+}
+
 export function isGaiaActivity(source) {
-  return opensGallery(source) || (source?.name === 'record' && source.data?.type === 'videos') || source?.name === 'pick' || source?.name === 'share' ||
+  return isBookmarkActivity(source) || opensGallery(source) || (source?.name === 'record' && source.data?.type === 'videos') || source?.name === 'pick' || source?.name === 'share' ||
     (source?.name === 'moz_configure_window' && source.data?.target === 'device') ||
     (source?.name === 'configure' && source.data?.target === 'device') ||
     (source?.name === 'configure' && source.data?.target === 'ringtone') ||
@@ -31,7 +37,8 @@ export class Activities {
   route(source, caller, shareProvider) {
     const types = [].concat(source?.data?.type || []), name=source?.name;
     let id = name === 'share' && ['sms','email'].includes(shareProvider) ? shareProvider : undefined;
-    if (opensGallery(source)) id='gallery';
+    if (isBookmarkActivity(source)) id='bookmark';
+    else if (opensGallery(source)) id='gallery';
     else if (name === 'record' && types.includes('videos')) id='camera';
     else if (name === 'pick') {
       if (types.some(t=>['ringtone','alerttone'].includes(t))) id='ringtones';

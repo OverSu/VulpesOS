@@ -93,28 +93,16 @@ define(function(require) {
           callItem.setAttribute('href', '#call-iccs');
         }
 
-        var idleObserver = {
-          time: 3,
-          onidle: function() {
-            navigator.removeIdleObserver(idleObserver);
-            lowPriorityRoots = queryRootForLowPriorityItems(panel);
-            initLowPriorityItems(lowPriorityRoots).then(function(items) {
-              Object.keys(items).forEach((key) => items[key].enabled = true);
-            });
-          }
-        };
-        navigator.addIdleObserver(idleObserver);
+        lowPriorityRoots = queryRootForLowPriorityItems(panel);
       },
       onShow: function rp_onShow(panel) {
         airplaneModeItem.enabled = true;
         themesItem.enabled = true;
         addonsItem.enabled = true;
 
-        if (initLowPriorityItemsPromise) {
-          initLowPriorityItemsPromise.then(function(items) {
-            Object.keys(items).forEach((key) => items[key].enabled = true);
-          });
-        }
+        initLowPriorityItems(lowPriorityRoots).then(function(items) {
+          Object.keys(items).forEach((key) => items[key].enabled = true);
+        });
       },
       onHide: function rp_onHide() {
         themesItem.enabled = false;

@@ -149,6 +149,10 @@ define(function(require) {
       var icc = this.iccManager.getIccById(iccId);
 
       switch (icc.cardState) {
+        case 'pinRequired':
+          return DialogService.show('simpin-dialog', {
+            method: 'unlock_pin', cardIndex: cardIndex
+          }).then(() => this.updateSimPinUI(cardIndex));
         case 'pukRequired':
           return DialogService.show('simpin-dialog', {
             method: 'unlock_puk',

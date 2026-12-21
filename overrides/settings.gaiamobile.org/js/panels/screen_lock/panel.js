@@ -647,7 +647,19 @@ break;case this._elements.passcodeEditButton:this._showDialog('edit');break;}}};
         }
         show('starting');
         try {
-          var result = await call('start', {name: value});
+          // Verification may still be releasing the sensor after unlocking.
+          var result;
+          var deadline = performance.now() + 10000;
+          while (!removed) {
+            try {
+              result = await call('start', {name: value});
+              break;
+            } catch (error) {
+              if (!String(error).includes('BUSY') || performance.now() >= deadline) throw error;
+              await new Promise(resolve => setTimeout(resolve, 350));
+            }
+          }
+          if (!result) return;
           token = result.token;
           if (removed) {
             await call('cancel', {token: token});

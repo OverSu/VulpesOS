@@ -45,7 +45,7 @@ for manifest in sorted(APPS.glob("*/manifest.webapp")):
 info = build_info()
 release = release_info()
 revision = info["revision"]
-commit_time = str(info["timestamp"])
+commit_time = str(info["timestamp"] or "")
 textsuffix = {".html", ".js", ".css", ".json", ".webapp", ".properties", ".svg"}
 head = b'<head><script src="/_vulpes/platform-config.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"><link rel="stylesheet" href="/_vulpes/desktop.css"><link rel="stylesheet" href="/_vulpes/android.css"><script src="/_vulpes/settings-codec.js"></script><script src="/_vulpes/gaia-compat.js"></script><script src="/_vulpes/gaia-wifi.js"></script><script src="/_vulpes/gaia-mobile-settings.js"></script><script src="/_vulpes/gaia-bluetooth.js"></script><script src="/_vulpes/gaia-input.js"></script><script src="/_vulpes/gaia-services.js"></script><script src="/_vulpes/gaia-styles.js"></script><link rel="stylesheet" href="/_vulpes/gaia-theme.css"><script src="/_vulpes/gaia-theme.js"></script><script src="/_vulpes/gaia-select.js"></script><script src="/_vulpes/android-ui.js"></script><script src="/_vulpes/gaia-restoration.js"></script><script src="/_vulpes/platform-ui.js"></script><script src="/_vulpes/gaia-camera.js"></script>'
 if "--bridge-only" not in sys.argv or not (OUT / "gaia.zip").exists():
@@ -77,7 +77,9 @@ if "--bridge-only" not in sys.argv or not (OUT / "gaia.zip").exists():
                 files[name] = ROOT / "gaia/apps" / app["id"] / name
             for name, p in files.items():
                 data = p.read_bytes()
-                if p.suffix in textsuffix:
+                if name == "resources/gaia_commit.txt":
+                    data = (revision + "\n" + commit_time + "\n").encode()
+                elif p.suffix in textsuffix:
                     text = translate(data.decode("utf8"))
                     if p.suffix in {".html", ".css", ".js"}:
                         for a, b in [
@@ -92,8 +94,6 @@ if "--bridge-only" not in sys.argv or not (OUT / "gaia.zip").exists():
                     # Clearing a media URL with null requests the literal /null path.
                     if app["id"] == "music" and p.suffix == ".js":
                         text = text.replace("audio.src=null;", "audio.removeAttribute('src');")
-                    if name == "resources/gaia_commit.txt":
-                        text = revision + "\n" + commit_time + "\n"
                     data = text.encode()
                 if p.suffix == ".html" and not (app["id"] == "search" and name.startswith("home/")):
                     data = data.replace(b"<head>", head, 1)
@@ -107,7 +107,9 @@ if "--bridge-only" not in sys.argv or not (OUT / "gaia.zip").exists():
         for p in (ROOT / "gaia/shared").rglob("*"):
             if p.is_file():
                 data = p.read_bytes()
-                if p.suffix in textsuffix:
+                if name == "resources/gaia_commit.txt":
+                    data = (revision + "\n" + commit_time + "\n").encode()
+                elif p.suffix in textsuffix:
                     data = translate(data.decode("utf8")).encode()
                 put("_shared/" + p.relative_to(ROOT / "gaia/shared").as_posix(), data)
         put("_vulpes/platform-config.js", b'window.VulpesPlatform="android";')
