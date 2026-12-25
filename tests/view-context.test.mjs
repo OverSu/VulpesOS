@@ -12,3 +12,18 @@ test('cross-site navigation replaces the allowed input context and removes stale
   Views.syncContext(entry);assert.equal(flushed,1);
   delete globalThis.Services;
 });
+
+test('the external page stays behind the notification tray until the close transition ends',async()=>{
+  let covered=false;
+  const rect={left:0,top:0,width:360,height:600};
+  const document={documentElement:{hasAttribute:()=>covered},getElementById:()=>({getBoundingClientRect:()=>rect})};
+  const browser={ownerDocument:{defaultView:{document,mozInnerScreenX:0,mozInnerScreenY:0}},
+    style:{visibility:'hidden'},isConnected:true,getBoundingClientRect:()=>rect};
+  const entry={geometry:{...rect,visible:true},browser,actor:{browsingContext:{},manager:{documentPrincipal:{originNoSuffix:'http://search.localhost:8765'}}}};
+  for (const [tray,visible] of [[false,true],[true,false],[true,false],[false,true]]) {
+    covered=tray;
+    await Views.layout(entry);
+    assert.equal(browser.docShellIsActive,visible);
+    assert.equal(browser.style.visibility,visible?'visible':'hidden');
+  }
+});

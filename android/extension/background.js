@@ -1,6 +1,6 @@
 import {AndroidPersonalData, authorizePersonal} from './personal-data.mjs';
 import {Input} from './services/input.mjs';
-import { Packages, packageURL } from './services/packages.mjs';
+import { Packages, packageURL, packageId } from './services/packages.mjs';
 import { Activities, isGaiaActivity } from './services/activities.mjs';
 import { authorizePlatform } from './services/platform.mjs';
 import { SettingsService, migrateSearchDefaults, migratePrivacyDefaults } from './services/settings.mjs';
@@ -11,6 +11,7 @@ import { Messages } from './Messages.mjs';
 import { Connections } from './Connections.mjs';
 import { Alarms } from './Alarms.mjs';
 const peers = new Set();
+const cataloguePorts = new Set();
 let activities, packages;
 const input = new Input({identity:peer=>peer.app,broadcast});
 let editSequence=0;
@@ -33,6 +34,11 @@ function grants(app) {
   ].filter(Boolean);
 }
 function broadcast(type, data, target) {
+  if (type === 'apps-installed' || type === 'apps-uninstalled') {
+    for (const port of cataloguePorts) {
+      try { port.postMessage('changed'); } catch { cataloguePorts.delete(port); }
+    }
+  }
   for (const peer of peers) {
     if (target && peer.app.id !== target) continue;
     if (type === 'settingchange' && !['language.current', 'vulpes.theme', 'vulpes.layout'].includes(data.key) && !grants(peer.app).includes('settings.read')) continue;
@@ -160,14 +166,23 @@ function deliverScreenLock() {
   broadcast('screen-off', {}, 'system');
 }
 let pendingNotification;
+let smsThreadToOpen = null;
 function deliverNotification() {
   if (!systemReady || !pendingNotification) return;
   const data = pendingNotification;
   pendingNotification = null;
-  const target = apps.find((a) => a.id === data.owner);
+  const install = data.owner === 'system' && data.tag?.startsWith('marketplace-install-');
+  const target = install ? apps.find(app => app.installed && app.id === data.data?.appId) :
+    apps.find((a) => a.id === data.owner);
   if (target) {
-    launch(target);
-    broadcast('notification-click', data, target.id);
+    if (target.id === 'sms' && (data.recipient || typeof data.shareToken === 'string' || Number.isSafeInteger(data.androidSmsThread) && data.androidSmsThread < 0)) {
+      smsThreadToOpen = data.recipient ? {recipient:data.recipient} : data.shareToken || (data.mmsId>0 ? {thread:data.androidSmsThread,mms:data.mmsId} : data.androidSmsThread);
+      launch(target);
+      broadcast('open-android-sms', {}, target.id);
+    } else {
+      launch(target);
+      broadcast('notification-click', data, target.id);
+    }
   }
 }
 function connectNative() {
@@ -186,6 +201,7 @@ function connectNative() {
       pendingScreenLock = true;
       deliverScreenLock();
     }
+    if (message.type === 'photos-changed') broadcast('photos-changed',{},'gallery');
     if (message.type === 'android-data-changed') {
       broadcast('android-data-changed', {kind:message.kind}, message.kind === 'sms' ? 'sms' : 'communications');
     }
@@ -239,10 +255,27 @@ async function handle(peer, request) {
     authorizePlatform(app, method.slice(9), params);
     method = 'android.' + method.slice(9);
   }
+  if(method==='android.photoAccess'){
+    if(app.id!=='gallery' || app.installed)throw Error('PERMISSION_DENIED');
+    return android('photoAccess',{askAgain:true});
+  }
+  if (method === 'android.composeFromCall') {
+    if(app.id!=='communications' || app.installed || !/^[+0-9*# (),.-]{1,80}$/.test(params.number)) throw Error('PERMISSION_DENIED');
+    pendingNotification={owner:'sms',recipient:params.number};deliverNotification();return null;
+  }
+  if (method === 'android.shareDraft') {
+    if (app.installed || app.id !== 'sms' || params.token !== smsThreadToOpen) throw Error('PERMISSION_DENIED');
+    return android('shareDraft',params);
+  }
+  if (method === 'android.smsNotification') {
+    if (app.id !== 'sms' || app.installed) throw Error('PERMISSION_DENIED');
+    if (params.opened === smsThreadToOpen || (params.opened?.mms && params.opened.mms === smsThreadToOpen?.mms) || (params.opened?.recipient && params.opened.recipient === smsThreadToOpen?.recipient)) smsThreadToOpen = null;
+    return smsThreadToOpen;
+  }
   if (method === 'android.personal') {
     authorizePersonal(app, params.kind, params.operation);
     if (params.operation === 'page') return personal.rows(params.kind);
-    if (!['status','permission','disconnect','open'].includes(params.operation)) throw Error('METHOD_NOT_SUPPORTED');
+    if (!['status','permission','disconnect','open','createContact','editContact'].includes(params.operation)) throw Error('METHOD_NOT_SUPPORTED');
     return android('personal', params);
   }
   if (method === 'android.capabilities') {
@@ -262,6 +295,7 @@ async function handle(peer, request) {
       notifications: true,
       dial: true,
       sms: true,
+      mms: true,
       alarms: true,
     };
   }
@@ -358,9 +392,12 @@ async function handle(peer, request) {
   if(method.startsWith('marketplace.')) {
     if(app.id!=='marketplace')throw Error('PERMISSION_DENIED');
     if(method==='marketplace.poll'){const url=marketplaceDownload;marketplaceDownload=null;return url;}
+    if(method==='marketplace.resume') {
+      await browser.runtime.sendNativeMessage('vulpes',{type:'marketplace.resume'});
+      return true;
+    }
     if(method==='marketplace.cancel'){packages.cancel();return true;}
-    if(method==='marketplace.prepare')return packages.prepare(params.url);
-    if(method==='marketplace.install'){const id=await packages.install(params.token);const installed=apps.find(a=>a.id===id);broadcast('apps-installed',installed);return installed;}
+    if(method==='marketplace.install'){const id=await packages.installFromCatalogue(params.token, notice => broadcast('marketplace-install',notice,'system'));const installed=apps.find(a=>a.id===id);broadcast('apps-installed',installed);return installed;}
     throw Error('METHOD_NOT_SUPPORTED');
   }
   if (method === 'apps.self') {
@@ -479,7 +516,10 @@ async function media(app, p) {
     !access.includes(['add', 'delete'].includes(p.operation) ? 'write' : 'read')
   )
     throw Error('PERMISSION_DENIED');
-  const result = await android('media', p);
+  const sharedPhotos = !app.installed && ['gallery','camera'].includes(app.id) && p.type === 'pictures';
+  const publishPhoto = sharedPhotos && app.id === 'camera' && p.operation === 'add';
+  if(sharedPhotos && app.id === 'gallery' && p.operation === 'enumerate') await android('photoAccess');
+  const result = await android('media', {...p,sharedPhotos,publishPhoto});
   if (['add', 'delete'].includes(p.operation))
     broadcast('mediachange', {
       type: p.type,
@@ -489,6 +529,11 @@ async function media(app, p) {
   return result;
 }
 browser.runtime.onConnect.addListener((port) => {
+  if (port.name === 'marketplace-state' && port.sender.url?.startsWith('https://vulpes-os.org/marketplace/')) {
+    cataloguePorts.add(port);
+    port.onDisconnect.addListener(()=>cataloguePorts.delete(port));
+    return;
+  }
   if (port.name !== 'gaia') return;
   let peer;
   const attached = ready.then(() => {
@@ -555,11 +600,17 @@ browser.runtime.onConnect.addListener((port) => {
 
 let marketplaceDownload=null;
 browser.runtime.onMessage.addListener(async (message,sender)=>{
-  if(!message.marketplaceDownload)return;
+  if(!message.marketplaceDownload && !message.marketplaceInstalled)return;
   const origin=new URL(sender.url);
   if(!((origin.origin==='https://vulpes-os.org' && origin.pathname.startsWith('/marketplace/')) ||
     (origin.origin==='https://ffapps.danielherr.software' && origin.pathname.startsWith('/app/'))))throw Error('PERMISSION_DENIED');
-  await ready;marketplaceDownload=packageURL(message.marketplaceDownload);
+  await ready;
+  const id = await packageId(message.marketplaceInstalled || message.marketplaceDownload);
+  const installed = apps.some(app => app.installed && app.id === id);
+  if (message.marketplaceInstalled) return installed;
+  if (installed) return 'installed';
+  const prepared = await packages.prepare(packageURL(message.marketplaceDownload));
+  marketplaceDownload = prepared;
   const app=apps.find(a=>a.id==='marketplace');launch(app);
   await browser.runtime.sendNativeMessage('vulpes',{type:'marketplace.return'});
   return true;

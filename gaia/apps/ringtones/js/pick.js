@@ -1,8 +1,16 @@
 /* global NullRingtone, Promise, ToneList, TonePlayer */
 'use strict';
 
+let closePicker;
 navigator.mozSetMessageHandler('activity', function(activity) {
+  if (closePicker) closePicker();
+  const controller = new AbortController();
+  const {signal} = controller;
   var tonePlayer = new TonePlayer();
+  closePicker = () => { controller.abort(); tonePlayer.stop(); };
+  document.getElementById('list-parent').replaceChildren();
+  document.getElementById('set').disabled = true;
+  delete document.body.dataset.ready;
 
   var toneTypes = activity.source.data.type;
   var allowNone = activity.source.data.allowNone;
@@ -24,18 +32,21 @@ navigator.mozSetMessageHandler('activity', function(activity) {
   document.getElementById('header').addEventListener('action', function() {
     tonePlayer.stop();
     activity.postError('cancelled');
-  });
+  }, {signal});
 
   document.getElementById('set').addEventListener('click', function() {
     tonePlayer.stop();
     tonePlayer.isValid(function(valid) {
+      if (signal.aborted) return;
       if (!valid) {
         // The tone couldn't be played. Just act like the user canceled.
         activity.postError('cancelled');
+        return;
       }
 
       var selectedTone = tonePlayer.currentTone;
       selectedTone.getBlob().then(function(blob) {
+        if (signal.aborted) return;
         activity.postResult({
           name: selectedTone.name,
           l10nID: selectedTone.l10nID,
@@ -44,7 +55,7 @@ navigator.mozSetMessageHandler('activity', function(activity) {
         });
       });
     });
-  });
+  }, {signal});
 
   function PickerToneList(...args) {
     ToneList.apply(this, args);
@@ -65,6 +76,7 @@ navigator.mozSetMessageHandler('activity', function(activity) {
   };
 
   navigator.mozL10n.once(function() {
+    if (signal.aborted) return;
     var promises = [];
     var listParent = document.getElementById('list-parent');
 
@@ -110,6 +122,7 @@ navigator.mozSetMessageHandler('activity', function(activity) {
 
     Promise.all(promises).then(function(listsData) {
       // This just notifies the tests that we're finished building our lists.
+      if (signal.aborted) return;
       document.querySelector('body').dataset.ready = true;
     });
   });

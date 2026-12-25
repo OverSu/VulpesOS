@@ -119,6 +119,13 @@
       }
       async function refresh() {
         busy=true;render();
+        const usb = panel.querySelector('#tethering-usb-enabled');
+        usb.disabled = true;
+        try {
+          usb.checked = (await wifi({operation:'usbStatus'})).enabled;
+          usb.disabled = false;
+          usb.closest('li').removeAttribute('aria-disabled');
+        } catch { usb.checked = false; }
         try {state=await wifi({operation:'hotspotStatus'});status.textContent='';
           await call('settings.set',{values:{'tethering.wifi.enabled':state.enabled}});
         } catch(error) {state=null;status.textContent=message('Impossible de lire le point d’accès Wi-Fi.','Cannot read Wi-Fi hotspot status.');}
@@ -127,9 +134,22 @@
       return {
         onInit(element) {
           panel=element;toggle=panel.querySelector('#tethering-wifi-enabled');link=panel.querySelector('#hotspot-settings-section a');status=note(panel);
-          const usb=panel.querySelector('#tethering-usb-enabled');usb.disabled=true;
-          const explanation=document.createElement('p');explanation.className='explanation';
-          explanation.textContent=message('Le partage par USB n’est pas encore disponible.','USB tethering is not available yet.');usb.closest('ul').append(explanation);
+          const usb=panel.querySelector('#tethering-usb-enabled');
+          usb.addEventListener('change', async () => {
+            const requested = usb.checked;
+            usb.disabled = true;
+            try {
+              usb.checked = (await wifi({operation:'usbPower',enabled:requested})).enabled;
+              usb.disabled = false;
+              status.textContent = '';
+            } catch {
+              try {
+                usb.checked = (await wifi({operation:'usbStatus'})).enabled;
+                usb.disabled = false;
+              } catch { usb.checked = false; }
+              status.textContent = message('Partage USB indisponible.', 'USB sharing unavailable.');
+            }
+          });
           link.addEventListener('click',event=>{
             event.preventDefault();event.stopImmediatePropagation();if(busy || !state || state.enabled)return;
             require(['modules/dialog_service'],DialogService=>DialogService.show('hotspot-wifiSettings',{state}).then(refresh));
@@ -187,7 +207,7 @@
     }
     window.VulpesWifiSettings={panels:{hotspot:hotspotPanel},dialogs:{'hotspot-wifiSettings':hotspotDialog}};
   }
-  let retryTimer, closed = false;
+  let retryTimer, retryDelay = 500, closed = false;
   addEventListener('pagehide', () => { closed = true; clearTimeout(retryTimer); }, {once:true});
   async function initialize() {
     let state;
@@ -195,7 +215,10 @@
       state = await call('platform.wifi',{operation:'status'});
     } catch (error) {
       // The WLAN driver may still be starting when Gaia opens.
-      if (!closed) retryTimer = setTimeout(initialize, 5000);
+      if (!closed) {
+        retryTimer = setTimeout(initialize, retryDelay);
+        retryDelay = Math.min(5000, retryDelay * 2);
+      }
       return;
     }
     if (closed) return;
@@ -247,7 +270,9 @@
         },location.hostname.startsWith('settings.') ? 2000 : 5000);
         addEventListener('pagehide',()=>clearInterval(refresh),{once:true});
       }
-      if(manager.enabled) await scan();
+      // Sargo status already includes the current association. Opening the
+      // network list will request a scan when nearby access points are needed.
+      if(manager.enabled && !state.state) await scan();
     } catch(error) { console.warn('Wi-Fi initialization failed',error); }
   }
   addEventListener('DOMContentLoaded', initialize, {once:true});

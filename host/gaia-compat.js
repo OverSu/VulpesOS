@@ -272,6 +272,8 @@
         window.Service?.request('turnScreenOn');
       refreshBattery();
     }
+    if (type === 'keypad-screenshot' && location.hostname === 'system.localhost')
+      dispatchEvent(new CustomEvent('volumedown+sleep'));
     if (type === 'hardware-key') dispatchEvent(new CustomEvent('softwareButtonEvent', {detail:data}));
     if (type === 'keypad-notifications' && location.hostname === 'system.localhost') {
       const tray = window.UtilityTray;
@@ -292,6 +294,13 @@
         dispatchEvent(new CustomEvent('secure-killapps'));
         window.Service?.request('lock').catch(console.error);
       }).catch(console.error);
+    }
+    if (type === 'screen-wake-recovered' && location.hostname === 'system.localhost') {
+      // The native fallback restored the backlight while Gaia was asleep.
+      // Reapply power even when ScreenManager already considers it on.
+      const alreadyOn = window.ScreenManager?.screenEnabled;
+      window.ScreenManager?.turnScreenOn(true); // Also cancels a pending delayed screen-off.
+      if (alreadyOn) navigator.mozPower.screenEnabled = true;
     }
     if (type === 'screen-on') window.ScreenManager?.turnScreenOn(true);
     if (type === 'home' || type === 'holdhome') {
@@ -611,10 +620,25 @@
     if (frames.has(frame)) return;
     frames.add(frame);
     // Set delegation before navigation; a MutationObserver runs too late on Android.
-    if (location.hostname === 'system.localhost')
-      frame.setAttribute('allow', 'camera http://camera.localhost:' + location.port +
+    if (location.hostname === 'system.localhost') {
+      const allow = origin => 'camera http://camera.localhost:' + location.port + (origin ? ' ' + origin : '') +
         '; microphone http://camera.localhost:' + location.port +
-        '; geolocation http://settings.localhost:' + location.port);
+        '; geolocation http://settings.localhost:' + location.port;
+      frame.setAttribute('allow', allow());
+      const setAttribute = frame.setAttribute;
+      frame.setAttribute = function(name, value) {
+        if (name === 'mozapp') {
+          let origin;
+          try {
+            const url = new URL(value);
+            if (url.protocol === 'http:' && url.port === location.port &&
+                /^user-[a-f0-9]{24}\.localhost$/.test(url.hostname)) origin = url.origin;
+          } catch { /* Gaia may clear a frame's manifest when switching views. */ }
+          setAttribute.call(this, 'allow', allow(origin));
+        }
+        return setAttribute.call(this, name, value);
+      };
+    }
     frame.addEventListener('load', () => {
       if (!frame.hasAttribute('mozbrowser')) return;
       if (webViews.has(frame)) return;

@@ -32,14 +32,16 @@ export class InputEditor {
     const text=e.isContentEditable ? editableText(e) : e.value;
     const selection=this.contentWindow.getSelection();
     let start=e.selectionStart ?? text.length, end=e.selectionEnd ?? start;
-    if(e.isContentEditable && selection.rangeCount && e.contains(selection.anchorNode)) {
+    if(e.isContentEditable && selection.rangeCount && e.contains(selection.anchorNode) && e.contains(selection.focusNode)) {
       const range=this.document.createRange();range.selectNodeContents(e);
       range.setEnd(selection.anchorNode,selection.anchorOffset);start=editableText(range.cloneContents()).length;
       range.setEnd(selection.focusNode,selection.focusOffset);end=editableText(range.cloneContents()).length;
       [start,end]=[Math.min(start,end),Math.max(start,end)];
     }
-    return {type:e.isContentEditable?'contenteditable':e.localName,inputType:e.type || (e.classList.contains('recipient')?'tel':'text'),
-      inputMode:e.inputMode || (e.classList.contains('recipient')?'tel':''),
+    const recipient = e.classList.contains('recipient');
+    const multiline = e.isContentEditable && e.getAttribute('aria-multiline') === 'true';
+    return {type:e.isContentEditable?'contenteditable':e.localName,inputType:e.type || (recipient ? 'tel' : multiline ? 'textarea' : 'text'),
+      inputMode:e.inputMode || (e.getAttribute('x-inputmode') === '-moz-sms' ? '-moz-sms' : e.classList.contains('recipient') ? 'tel' : ''),
       text:e.type==='password'?'':text,selectionStart:start,selectionEnd:end};
   }
   edit(p) {

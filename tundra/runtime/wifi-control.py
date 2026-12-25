@@ -280,7 +280,71 @@ def hotspot(request, profile_dir):
     return result
 
 
+USB_PROFILE = '04642655-916a-478a-a51c-946a60f6d790'
+
+
+def usb_tether(request):
+    operation = request['operation']
+    if set(request) - {'operation', 'version', 'enabled'}:
+        raise WifiError('WIFI_INVALID_REQUEST')
+    interface = next((name for name in ('rndis0', 'usb0')
+                      if Path('/sys/class/net', name).exists()), None)
+    if not interface:
+        raise WifiError('USB_DISCONNECTED')
+    def active():
+        status = nm('-t', '-f', 'UUID,DEVICE', 'con', 'show', '--active')
+        if status.returncode:
+            raise WifiError('WIFI_UNAVAILABLE')
+        return USB_PROFILE + ':' + interface in status.stdout.splitlines()
+    if operation == 'usbStatus':
+        return {'enabled': active()}
+    enabled = request.get('enabled')
+    if type(enabled) is not bool:
+        raise WifiError('WIFI_INVALID_REQUEST')
+    if enabled == active():
+        return {'enabled': enabled}
+
+    def restore():
+        nm('con', 'delete', 'uuid', USB_PROFILE)
+        if nm('device', 'set', interface, 'managed', 'no').returncode:
+            raise WifiError('USB_RESTORE_FAILED')
+        for args in (['link', 'set', interface, 'up'],
+                     ['address', 'replace', '10.15.19.82/24', 'dev', interface]):
+            subprocess.run(['ip', *args], check=True, timeout=5)
+
+    if enabled:
+        # A temporary profile lets NetworkManager own DHCP, DNS and forwarding
+        # only for this session. Keep the USB maintenance address reachable.
+        nm('con', 'delete', 'uuid', USB_PROFILE)
+        try:
+            if nm('device', 'set', interface, 'managed', 'yes').returncode or nm(
+                    'con', 'add', 'save', 'no', 'type', 'ethernet', 'ifname', interface,
+                    'con-name', 'Vulpes USB', 'connection.uuid', USB_PROFILE,
+                    'connection.autoconnect', 'no', 'ipv4.method', 'shared',
+                    'ipv4.addresses', '10.15.19.82/24', 'ipv4.shared-dhcp-range',
+                    '10.15.19.120,10.15.19.180', 'ipv6.method', 'disabled').returncode or nm(
+                    'con', 'up', 'uuid', USB_PROFILE, 'ifname', interface).returncode or not active():
+                raise WifiError('USB_TETHER_FAILED')
+        except Exception:
+            restore()
+            raise
+    else:
+        restore()
+    return {'enabled': active()}
+
+
 def dispatch(request, profile_dir=PROFILE_DIR):
+    if isinstance(request, dict) and request.get('operation') in ('mtpStatus', 'mtpPower'):
+        if not Path('/usr/bin/umtprd').is_file():
+            raise WifiError('MTP_UNAVAILABLE')
+        if request['operation'] == 'mtpPower':
+            if type(request.get('enabled')) is not bool:
+                raise WifiError('WIFI_INVALID_REQUEST')
+            subprocess.run(['systemctl', 'start' if request['enabled'] else 'stop',
+                            'tundra-mtp.service'], check=True, timeout=20)
+        return {'enabled': subprocess.run(['systemctl', 'is-active', '--quiet', 'tundra-mtp.service']).returncode == 0}
+    if isinstance(request,dict) and request.get('operation') in ('usbStatus','usbPower'):
+        return usb_tether(request)
     if isinstance(request,dict) and request.get('operation') in ('hotspotStatus','hotspotSave','hotspotPower'):
         return hotspot(request,profile_dir)
     if not isinstance(request, dict) or set(request) - {'operation', 'id', 'password', 'enabled', 'ssid', 'security'}:
@@ -399,7 +463,7 @@ def handle(stream):
         if uid not in (0, 32011):
             raise WifiError('PERMISSION_DENIED')
         request = receive(stream, MAX_REQUEST)
-        if isinstance(request,dict) and request.get('operation') in ('connect','connectHidden','forget','disconnect','setEnabled','hotspotSave','hotspotPower'):
+        if isinstance(request,dict) and request.get('operation') in ('connect','connectHidden','forget','disconnect','setEnabled','hotspotSave','hotspotPower','usbPower','mtpPower'):
             with MUTATION_LOCK:
                 result = {'result': dispatch(request)}
         else:

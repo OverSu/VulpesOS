@@ -61,6 +61,21 @@ class TestUpdate(unittest.TestCase):
         self.slots=FakeSlots(self.d/'slot-b')
         self.slots.target.write_bytes(b'old standby image')
         self.u=ota.Updater(self.d,self.policy,self.slots,self.fetch)
+    def test_channel_switch_resets_cached_update_and_persists(self):
+        channels = {name: 'https://test/' + name for name in ('stable', 'preview', 'arctic')}
+        policy = dict(self.policy, channels=channels)
+        client = ota.Updater(self.d, policy, self.slots, self.fetch)
+        (self.d/'boot.img').write_bytes(b'old')
+        client.set('downloaded')
+        self.assertEqual(client.request('channel-arctic'), {'status':'idle','channel':'arctic'})
+        self.assertFalse((self.d/'boot.img').exists())
+        restored = ota.Updater(self.d, policy, self.slots, self.fetch)
+        self.assertEqual(restored.policy['feed'], channels['arctic'])
+        with self.assertRaises(ota.Failure):
+            ota.verify_feed(self.fetch(self.policy['feed']).read(), restored.policy)
+        restored.set('pending')
+        self.assertEqual(restored.request('channel-stable')['channel'], 'arctic')
+
     def sign(self):
         m=json.dumps(self.m).encode()
         (self.d/'msg').write_bytes(m)

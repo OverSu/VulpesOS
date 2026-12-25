@@ -7,11 +7,32 @@ spec=importlib.util.spec_from_file_location('mobile',Path(__file__).resolve().pa
 mobile=importlib.util.module_from_spec(spec);spec.loader.exec_module(mobile)
 
 class MobileSettingsTests(unittest.TestCase):
+ def test_cell_broadcast_setting_checks_modem_readback(self):
+  with patch.object(mobile,'properties',return_value={'Powered':True}) as read, patch.object(mobile,'set_property') as write:
+   self.assertEqual(mobile.request({'action':'cellBroadcastStatus'}), {'enabled':True})
+   write.assert_not_called()
+   with self.assertRaisesRegex(RuntimeError,'RADIO_REQUEST_FAILED'):
+    mobile.request({'action':'cellBroadcast','enabled':False})
+   write.assert_called_once_with('CellBroadcast','Powered','b',False)
+   read.assert_called_with('CellBroadcast')
+   with self.assertRaises(ValueError):
+    mobile.request({'action':'cellBroadcast','enabled':'false'})
  def test_sim_result_excludes_subscriber_identity_and_pin_counters(self):
   with patch.object(mobile,'properties',return_value={'Present':True,'CardIdentifier':'test-card','SubscriberIdentity':'secret','Retries':{'pin':3},'PinRequired':'none','ServiceProviderName':'Test','FixedDialing':False}):
    result=mobile.request({'version':1,'operation':'mobileSettings','action':'sim'})
   self.assertEqual(result['id'],'test-card')
   self.assertNotIn('secret',str(result));self.assertNotIn('Retries',result)
+ def test_sim_network_name_is_optional(self):
+  props={'Modem':{'Online':True},'SimManager':{'Present':True,'ServiceProviderName':'SIM brand'}}
+  for reg,expected in [({'Status':'roaming','Name':'Visited network'},'Visited network'),
+                       ({'Status':'searching','Name':'Old network'},''),(RuntimeError('RADIO_NOT_READY'),'')]:
+   def read(interface):
+    if interface != 'NetworkRegistration': return props[interface]
+    if isinstance(reg,Exception): raise reg
+    return reg
+   with self.subTest(reg=reg), patch.object(mobile,'properties',side_effect=read):
+    result=mobile.request({'action':'sim'})
+    self.assertEqual((result['networkName'],result['operator']),(expected,'SIM brand'))
  def test_sim_pin_dbus_commands(self):
   from unittest.mock import MagicMock
   fake=MagicMock()

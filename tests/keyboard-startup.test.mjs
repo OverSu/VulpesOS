@@ -86,3 +86,22 @@ test('standalone host registers hide services without the legacy KeyboardManager
   assert.equal(s.calls.length,2);
   s.focus({id:1});assert.equal(s.states.get('getHeight').getHeight(),260);
 });
+
+test('the shipped Latin IME raises Shift for an SMS sentence, not for recipients or mid-word',()=>{
+  const context={InputMethods:{},KeyEvent:{},PromiseStorage:class {
+    start() {}
+    async getItem() {}
+  }};
+  context.window=context;
+  vm.runInNewContext(readFileSync(new URL('../assets/webapps/keyboard.gaiamobile.org/js/imes/latin/latin.js',import.meta.url),'utf8'),context);
+  let uppercase;
+  const ime=context.InputMethods.latin;
+  ime.init({setUpperCase:state=>{uppercase=state.isUpperCase;}});
+  for(const [type,mode,text,expected] of [
+    ['text','-moz-sms','',true],['text','-moz-sms','Bon',false],
+    ['text','-moz-sms','Salut ! ',true],['tel','tel','',false],['search','','',false]
+  ]){
+    ime.activate('fr',{type,inputmode:mode,text,selectionStart:text.length,selectionEnd:text.length},{});
+    assert.equal(uppercase,expected);
+  }
+});

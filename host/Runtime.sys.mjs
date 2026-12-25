@@ -292,7 +292,7 @@ export const Runtime = {
     if (method === 'ota.request') {
       if ((app.id !== 'settings' && !(app.id === 'system' && ['status','scheduled-check'].includes(params?.action))) ||
           Services.env.get('VULPES_DEVICE') !== 'sargo' ||
-          !['status','check','scheduled-check','download','install','cancel'].includes(params?.action))
+          !['status','check','scheduled-check','download','install','cancel','channel-stable','channel-preview','channel-arctic'].includes(params?.action))
         return {error:{code:'PERMISSION_DENIED'}};
       try {
         const result = await exchange('/run/tundra-ota.sock', {action:params.action}, 4096, 5000);
@@ -317,8 +317,7 @@ export const Runtime = {
       try {
         if(method==='marketplace.poll'){const url=this.marketplaceDownload;this.marketplaceDownload=null;return {result:url||null};}
         if(method==='marketplace.cancel'){this.packages.cancel();return {result:true};}
-        if(method==='marketplace.prepare')return {result:await this.packages.prepare(params.url)};
-        if(method==='marketplace.install') {const id=await this.packages.install(params.token);const installed=this.apps.find(a=>a.id===id);this.broadcast('apps-installed',installed);return {result:installed};}
+        if(method==='marketplace.install') {const id=await this.packages.installFromCatalogue(params.token, notice => this.broadcast('marketplace-install',notice,'system'));const installed=this.apps.find(a=>a.id===id);this.broadcast('apps-installed',installed);return {result:installed};}
       } catch(error) {return {error:{code:error.message}};}
       return {error:{code:'METHOD_NOT_SUPPORTED'}};
     }
@@ -467,6 +466,7 @@ export const Runtime = {
     }
     if (method === 'layout.current') return { result: {
       mode: this.values['vulpes.layout'] || 'auto',
+      fullSizeRecents: Services.env.get('VULPES_DEVICE') === 'sargo',
       homeButtonOverlay: Services.env.get('VULPES_KEYPAD') !== '1',
       compactDefault: Services.env.get('VULPES_KEYPAD') === '1',
       coverScreen: Services.env.get('VULPES_DEVICE') === 'beatles',
@@ -534,6 +534,17 @@ export const Runtime = {
     if (method === 'desktop.navigation') {
       if (app.id !== 'system' || typeof params?.home !== 'boolean')
         return { error: { code: 'PERMISSION_DENIED' } };
+      const host = actor.browsingContext.top.embedderElement.ownerDocument;
+      const covered = params.trayCover === true;
+      if (host.documentElement.hasAttribute('tray-cover') !== covered) {
+        host.documentElement.toggleAttribute('tray-cover', covered);
+        for (const entry of Views.entries.values()) {
+          if (entry.browser.ownerDocument === host) {
+            Views.trayBackdrop(entry, covered).catch(console.warn);
+            Views.layout(entry).catch(console.error);
+          }
+        }
+      }
       actor.browsingContext.top.embedderElement.ownerDocument.defaultView.setHomeSurface(
         params.home, params.powerSplash === true, params.trayOpen === true, params.recents === true, params.dark === true, typeof params.appId === 'string' ? params.appId : '', params.lockscreen === true, params.bootSplash === true, params.keyboardVisible === true, params.background, params.ring,
       );
@@ -634,6 +645,8 @@ export const Runtime = {
     return { error: { code: 'METHOD_NOT_SUPPORTED' } };
   },
   broadcast(type, data, target) {
+    if (type === 'apps-installed' || type === 'apps-uninstalled')
+      Services.obs.notifyObservers(null,'vulpes-marketplace-changed');
     for (const actor of this.actors) {
       try {
         const app = this.identity(actor);

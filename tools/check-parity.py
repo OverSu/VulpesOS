@@ -113,9 +113,14 @@ with source as archive:
         assert gaia.read("communications/" + helper) == expected, "Stale call-log dial helper"
         results["communications/" + helper] = hashlib.sha256(expected).hexdigest()
         for name in ("marketplace.js", "marketplace.css", "icon.png"):
-            expected = (ROOT / "assets/webapps/marketplace.gaiamobile.org" / name).read_bytes()
+            source = ROOT / "overrides/marketplace.gaiamobile.org" / name
+            if not source.is_file():
+                source = ROOT / "assets/webapps/marketplace.gaiamobile.org" / name
+            expected = source.read_bytes()
             if name.endswith(".js"): expected = translate(expected.decode()).encode()
             assert gaia.read("marketplace/" + name) == expected, "Stale Marketplace: " + name
+        for name in ("package-camera.js", "package-visibility.js", "package-storage.js"):
+            assert gaia.read("_vulpes/" + name) == (ROOT / "host" / name).read_bytes(), name
         for path in (ROOT / "overrides/search.gaiamobile.org/home").rglob("*"):
             if path.is_file():
                 relative = path.relative_to(ROOT / "overrides/search.gaiamobile.org")

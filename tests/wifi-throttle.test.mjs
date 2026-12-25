@@ -333,3 +333,28 @@ test('status icon resets stale bars and the connecting spinner when telemetry di
     assert.equal(icon.element.dataset.level,level);
   }
 });
+
+test('Wi-Fi startup retries early and reports a saved association without scanning', async () => {
+  const {readFile}=await import('node:fs/promises');
+  const vm=await import('node:vm');
+  const events={},timers=[],ops=[];
+  const navigator={mozSettings:{addObserver(){}}};
+  const ready={enabled:true,state:'connected',network:{ssid:'Test',security:'open'}};
+  const call=async(method,params)=>{
+    if(method==='platform.wifi'){
+      ops.push(params.operation);
+      if(ops.length===1)throw Error('WIFI_UNAVAILABLE');
+      return ready;
+    }
+    return {value:true};
+  };
+  const ctx={navigator,console,Event,EventTarget,DOMException,window:{VulpesNativeWifi:true},
+    location:{hostname:'system.localhost'},VulpesCompat:{call,request:x=>x},setInterval(){},
+    addEventListener:(key,fn)=>{events[key]=fn;},setTimeout:(fn,delay)=>timers.push({fn,delay})};
+  vm.runInNewContext(await readFile(new URL('../host/gaia-wifi.js',import.meta.url),'utf8'),ctx);
+  await events.DOMContentLoaded();
+  assert.equal(timers[0].delay,500);
+  await timers.shift().fn();
+  assert.deepEqual(ops,['status','status']);
+  assert.equal(navigator.mozWifiManager.connection.network.ssid,'Test');
+});

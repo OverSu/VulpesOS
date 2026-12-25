@@ -215,7 +215,6 @@ html[data-vulpes-app="homescreen"] #panels > * { scroll-snap-align:start; }
 
 /* Keep the tray fixed. Allow local edge feedback on the scrolling app list. */
 html[data-vulpes-app="homescreen"] #apps-panel > .scrollable {
-  scrollbar-color: rgba(235, 235, 235, .7) transparent;
   overscroll-behavior-y: none;
 }
 @media (prefers-reduced-motion: no-preference) {

@@ -68,3 +68,8 @@ for (const [label, lines, field, expected] of [
     assert.deepEqual(card[field],expected);
   });
 }
+
+test('quoted vendor parameter with semicolons does not create phone types', () => {
+  const [contact] = readVCards(wrap(['TEL;X-LABEL="desk;office";TYPE=WORK:123']));
+  assert.deepEqual(contact.tel, [{type:['work'], value:'123'}]);
+});

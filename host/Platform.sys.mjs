@@ -175,9 +175,19 @@ export class Platform {
     const actor = global.getActor('WebRTC');
     const deny = () =>
       actor.sendAsyncMessage('webrtc:Deny', { callID: request.callID, windowID: request.windowID });
-    const app = this.runtime.apps.find((a) => a.id === 'camera');
+    const app = this.runtime.apps.find(a => a.origin === global.documentPrincipal.originNoSuffix);
+    const archiveVisible = async () => {
+      const ctx = global.browsingContext;
+      if (ctx.currentWindowGlobal !== global || !ctx.isActive || ctx.parent !== ctx.top) return false;
+      try {
+        const view = await ctx.top.currentWindowGlobal.getActor('Vulpes')
+          .sendQuery('Vulpes:ViewState', {contextId:ctx.id});
+        return view.visible === true;
+      } catch { return false; }
+    };
     if (
-      global.documentPrincipal.origin !== app?.origin ||
+      !(app?.id === 'camera' || (app?.installed && app.requestsCamera &&
+        !request.audioInputDevices?.length && await archiveVisible())) ||
       !request.secure ||
       request.sharingScreen ||
       request.sharingAudio ||
@@ -206,7 +216,7 @@ export class Platform {
       }
       if (permission !== Ci.nsIPermissionManager.ALLOW_ACTION) { deny(); return; }
     }
-    if (!(await actor.checkOSPermission(!!video, !!audio, false))) { deny(); return; }
+    if ((app.installed && !await archiveVisible()) || !(await actor.checkOSPermission(!!video, !!audio, false))) { deny(); return; }
     const topPrincipal = browser.browsingContext.currentWindowGlobal.documentPrincipal;
     const devices = [];
     for (const [device, kind] of [[video, 'MediaManagerVideo'], [audio, 'MediaManagerAudio']]) {
@@ -409,6 +419,9 @@ export class Platform {
       if (operation === 'carrierStatus') {
         const sim = await tundraRadio('mobileSettings', {action:'sim'});
         if (sim.present === false) return {present:false, operator:''};
+        if (sim.pin === 'pin' || sim.pin === 'puk') {
+          return {present:sim.present, online:sim.radioEnabled, registered:false, operator:'', requiredCode:sim.pin};
+        }
         const network = await tundraRadio('mobileSettings', {action:'network'}).catch(() => ({}));
         const registered = ['registered','roaming'].includes(network.status);
         return {present:sim.present, online:sim.radioEnabled, registered, searching:network.status === 'searching',
@@ -641,7 +654,10 @@ export class Platform {
     if (p.type === 'desktop-notification-show') return null;
     if (p.type === 'desktop-notification-click') {
       const app = this.runtime.apps.find(app=>app.id===row.owner);
-      if (row.owner === 'system' && row.tag === 'vulpes-ota') {
+      if (row.owner === 'system' && row.tag.startsWith('marketplace-install-')) {
+        const target = this.runtime.apps.find(candidate => candidate.installed && candidate.id === row.data?.appId);
+        if (target) this.runtime.broadcast('launch',{...notificationLaunch(target),timestamp:Date.now()},'system');
+      } else if (row.owner === 'system' && row.tag === 'vulpes-ota') {
         const settings = this.runtime.apps.find(candidate => candidate.id === 'settings');
         if (settings) {
           this.runtime.otaPanelRequested = true;

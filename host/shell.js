@@ -54,7 +54,10 @@ window.addEventListener('load', async () => {
           }
           else if (Date.now()/1000-state.recordedAt < 5) {
             for (const event of state.events) if (event.id > sequence) {
-              if (event.type === 'power-supply') {
+              if (event.type === 'screen-wake-request' || event.type === 'screen-wake-recovered') {
+                if (Date.now() / 1000 - event.at < 5)
+                  Runtime.broadcast('screen-wake-recovered', {}, 'system');
+              } else if (event.type === 'power-supply') {
                 if (Date.now() / 1000 - event.at < 5)
                   Runtime.broadcast('power-supply', {attached:event.attached}, 'system');
               } else {
@@ -123,11 +126,18 @@ window.addEventListener('load', async () => {
     browser.setAttribute('remote', 'true');
     browser.setAttribute('remoteType', 'web');
     browser.setAttribute('maychangeremoteness', 'true');
-    browser.style.cssText = 'display:block;width:480px;height:800px';
+    const sargoViewport = Services.env.get('VULPES_DEVICE') === 'sargo';
+    document.documentElement.toggleAttribute('sargo-viewport', sargoViewport);
+    browser.style.cssText = sargoViewport ? 'display:block;width:100%;height:100%' : 'display:block;width:480px;height:800px';
     document.getElementById('screen').append(browser);
+    let keypadVolumeDown = false;
+    let keypadScreenshotHeld = false;
+    if (keypadHost) window.addEventListener('blur', () => { keypadVolumeDown = keypadScreenshotHeld = false; });
     if (keypadHost) for (const type of ['keydown','keyup']) window.addEventListener(type, event => {
       const direction = event.key === 'AudioVolumeUp' ? 'up' : event.key === 'AudioVolumeDown' ? 'down' : null;
+      if (event.isTrusted && event.key === 'F4' && type === 'keyup') keypadScreenshotHeld = false;
       if (!event.isTrusted || !direction) return;
+      if (direction === 'down') keypadVolumeDown = type === 'keydown';
       event.preventDefault(); event.stopImmediatePropagation();
       if (!event.repeat) Runtime.broadcast('hardware-key', {
         type:'volume-'+direction+'-button-'+(type === 'keydown' ? 'press' : 'release')
@@ -136,6 +146,11 @@ window.addEventListener('load', async () => {
     if (keypadHost) window.addEventListener('keydown', event => {
       if (!event.isTrusted || event.ctrlKey || event.altKey || event.metaKey || event.key === 'Shift') return;
       event.preventDefault(); event.stopPropagation();
+      if (event.key === 'F4' && (keypadVolumeDown || keypadScreenshotHeld)) {
+        if (!keypadScreenshotHeld && !event.repeat) Runtime.broadcast('keypad-screenshot', {}, 'system');
+        keypadScreenshotHeld = true;
+        return;
+      }
       browser.browsingContext.currentWindowGlobal?.getActor('Keypad').sendAsyncMessage('Vulpes:Navigate',
         {key:event.key,code:event.code,keyCode:event.keyCode,repeat:event.repeat});
     }, true);
@@ -153,16 +168,22 @@ window.addEventListener('load', async () => {
         window.addEventListener('pointerdown', wake, true);
         window.addEventListener('keydown', wake, true);
       }
+      let lastGeometry;
       const resize = () => {
         const landscape = window.innerWidth > window.innerHeight;
         const overlay = keypadHost || document.documentElement.matches('[boot-splash], [power-splash], [home-active]:not([keyboard-visible], [recents]), [lock-surface]');
         const width = Math.max(1, window.innerWidth - (landscape && !overlay ? 44 : 0));
         const height = Math.max(1, window.innerHeight - (!landscape && !overlay ? 44 : 0));
-        screen.style.width = width + 'px';
-        screen.style.height = height + 'px';
-        browser.style.width = width + 'px';
-        browser.style.height = height + 'px';
-        homeBar.style.width = landscape ? '44px' : window.innerWidth + 'px';
+        const geometry = [width, height, landscape, window.innerWidth].join('/');
+        if (geometry === lastGeometry && browser.getBoundingClientRect().width > 0) return;
+        lastGeometry = geometry;
+        if (!sargoViewport) {
+          screen.style.width = width + 'px';
+          screen.style.height = height + 'px';
+          browser.style.width = width + 'px';
+          browser.style.height = height + 'px';
+          homeBar.style.width = landscape ? '44px' : window.innerWidth + 'px';
+        }
         // Flush the embedder's layout before notifying the remote document.
         // On Wayland its initial viewport can otherwise remain 0x0 until an
         // unrelated chrome layout query, leaving Gaia and video unpainted.
@@ -170,7 +191,10 @@ window.addEventListener('load', async () => {
         browser.frameLoader?.requestUpdatePosition?.();
 
       };
-      window.addEventListener('resize', resize);
+      let resizeFrame = 0;
+      window.addEventListener('resize', () => {
+        if (!resizeFrame) resizeFrame = window.requestAnimationFrame(() => { resizeFrame = 0; resize(); });
+      });
       window.setHomeSurface = (home, powerSplash, trayOpen, recents, dark, appId, lockscreen, bootSplash, keyboardVisible, background, ring) => {
         const style = document.documentElement.style;
         style.setProperty('--nav-background', background === 'transparent' || /^#[0-9a-f]{6}$/i.test(background) ? background : '#000');

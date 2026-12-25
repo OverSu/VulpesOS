@@ -21,7 +21,7 @@ LayoutDictionaryDownloader.prototype.ENGINE_DATA_VERSIONS = Object.freeze({
 
 LayoutDictionaryDownloader.prototype.onprogress = null;
 
-LayoutDictionaryDownloader.prototype.load = function() {
+LayoutDictionaryDownloader.prototype.load = function(expectedBytes) {
   if (this._xhr) {
     throw new Error('LayoutDictionaryDownloader: Already downloading...');
   }
@@ -51,7 +51,7 @@ LayoutDictionaryDownloader.prototype.load = function() {
       // a rejected placeholder value.
       // (it doesn't really matter if you got 200/404/500
       // or anything if it's not what you are looking for right :-/?)
-      if (data && this._verifyData(data)) {
+      if (data && (!expectedBytes || data.byteLength === expectedBytes) && this._verifyData(data)) {
         if (typeof this.onprogress === 'function') {
           this.onprogress(data.byteLength, data.byteLength);
         }
@@ -82,21 +82,15 @@ LayoutDictionaryDownloader.prototype.abort = function() {
 LayoutDictionaryDownloader.prototype._verifyData = function(buffer) {
   switch (this.imEngineId) {
     case 'latin':
-      // There is only first 8 bytes to check -- we can't be sure if the data
-      // is truncated. However that shouldn't happen since our CDN sends out
-      // Content-Length header.
-      //
-      // TODO: Harden the verification here in some way.
-      //
-      if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < 8) {
+      if (!(buffer instanceof ArrayBuffer) || buffer.byteLength <= 12 ||
+          new DataView(buffer).getUint32(8) !== this.ENGINE_DATA_VERSIONS.latin) {
         return false;
       }
       var view = new Uint8Array(buffer, 0, 8);
       return (String.fromCharCode.apply(String, view) === 'FxOSDICT');
 
     default:
-      throw new Error('LayoutDictionaryDownloader: ' +
-        'No verify method available for this imEngine.');
+      return false;
   }
 };
 

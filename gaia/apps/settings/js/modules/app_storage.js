@@ -72,11 +72,14 @@ define(function(require) {
     }
     deviceStorage.freeSpace().onsuccess = (e) => {
       this._freeSize = e.target.result;
-      deviceStorage.usedSpace().onsuccess = (e) => {
+      deviceStorage.usedSpace().onsuccess = async (e) => {
         this._usedSize = e.target.result;
         // calculate the percentage to show a space usage bar
-        this._totalSize =
-          this._usedSize + this._freeSize;
+        var capacity;
+        try {
+          capacity = deviceStorage.volumeCapacity && await deviceStorage.volumeCapacity();
+        } catch (e) { /* Legacy storage providers only report usage. */ }
+        this._totalSize = capacity > 0 ? capacity : this._usedSize + this._freeSize;
         var usedPercentage = (this._totalSize === 0) ?
           0 : (this._usedSize * 100 / this._totalSize);
         if (usedPercentage > 100) {

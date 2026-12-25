@@ -84,3 +84,45 @@ test('desktop carrier panel follows local airplane mode without a modem', async 
   await observe({settingValue:'disabled'});
   assert.equal(operator['data-l10n-id'], 'noSimCard');
 });
+
+test('Settings recovers when the first SIM read precedes radio startup', async () => {
+  const timers = [];
+  let reads = 0;
+  const navigator = {mozSettings:{addObserver(){}}};
+  const window = {VulpesNativeTelephony:true};
+  const call = async (_, {action}) => {
+    if (action !== 'sim') return {};
+    if (++reads === 1) throw Error('RADIO_NOT_READY');
+    return {present:true,id:'test-slot',radioEnabled:true,pin:'none',operator:'Test'};
+  };
+  vm.runInNewContext(source,Object.assign(window,{window,navigator,location:{hostname:'settings.localhost'},
+    VulpesCompat:{call}, EventTarget,Event,DOMException,console,addEventListener(){},
+    setTimeout(fn,ms){timers.push({fn,ms});}}));
+  await new Promise(setImmediate);
+  assert.equal(timers[0].ms,500);
+  timers.shift().fn();
+  await window.VulpesMobileSettings.ready;
+  assert.equal(navigator.mozMobileConnections[0].iccId,'test-slot');
+  assert.equal(reads,2);
+  assert.equal(timers.length,0);
+});
+
+test('SIM security prompts only for a required code and never submits a code itself', async () => {
+  const events={},shown=[];
+  let pin='none';
+  const window={VulpesNativeTelephony:true};
+  const navigator={mozSettings:{addObserver(){}}};
+  const call=async (_, {action})=>{
+    if(action==='clock')return {};
+    assert.equal(action,'sim');
+    return {present:true,id:'test-slot',radioEnabled:true,pin,pinEnabled:true};
+  };
+  vm.runInNewContext(source,Object.assign(window,{window,navigator,location:{hostname:'settings.localhost'},
+    document:{querySelector:()=>({})},VulpesCompat:{call},EventTarget,Event,DOMException,console,
+    addEventListener:(name,fn)=>events[name]=fn,
+    require:(_,ready)=>ready({show:async (panel,params)=>shown.push([panel,params.method])})}));
+  await window.VulpesMobileSettings.ready;
+  const open=()=>events.panelready({detail:{current:'#simpin'}});
+  await open();pin='pin';await open();await open();pin='puk';await open();
+  assert.deepEqual(shown,[['simpin-dialog','unlock_pin'],['simpin-dialog','unlock_puk']]);
+});

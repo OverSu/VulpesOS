@@ -7,6 +7,11 @@ import subprocess
 import uuid
 from pathlib import Path
 
+# MiB rounded down from the inventoried Sargo userdata partition (53,648,801,280 bytes).
+SARGO_VOLUME_MIB = 51163
+# Leave space for the read-only system, vendor, modem and both ext4 filesystems.
+SARGO_DATA_MIB = 43 * 1024
+
 FEATURES = 'none,has_journal,ext_attr,dir_index,filetype,extent,sparse_super,large_file,uninit_bg,dir_nlink,extra_isize'
 
 
@@ -40,7 +45,7 @@ def validate_manifest(path):
     if value.get('image') != identifier+'.ext4':
         raise ValueError('Data image filename does not match its UUID')
     size = value.get('bytes')
-    if type(size) is not int or not 512*1024**2 <= size <= 8*1024**3 or size % 4096:
+    if type(size) is not int or not 512*1024**2 <= size <= SARGO_DATA_MIB*1024**2 or size % 4096:
         raise ValueError('Invalid data image size')
     for name in ('imageSha256', 'systemImageSha256'):
         if not re.fullmatch('[a-f0-9]{64}', str(value.get(name, ''))):

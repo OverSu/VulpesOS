@@ -4,7 +4,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 source=(ROOT/'gaia/apps/keyboard/js/settings/layout_dictionary_downloader.js').read_text()
 path=ROOT/'assets/webapps/keyboard.gaiamobile.org/gaia_build_defer_settings.js'
-bundle=path.read_text()
+bundle=path.read_text().replace('this._downloader.load()', 'this._downloader.load(this.fileSize)')
 start=bundle.index('(function(exports){var LayoutDictionaryDownloader=')
 end=bundle.index('exports.LayoutDictionaryDownloader=LayoutDictionaryDownloader;}(window));',start)
 end+=len('exports.LayoutDictionaryDownloader=LayoutDictionaryDownloader;}(window));')

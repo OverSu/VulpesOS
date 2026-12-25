@@ -211,7 +211,61 @@ public final class MainActivity extends Activity {
   @Override
   public void onWindowFocusChanged(boolean focused) {
     super.onWindowFocusChanged(focused);
-    if (focused) immersive();
+    if (focused) {
+      immersive();
+      if (resumed && app.services != null) requestLauncherPermissions();
+    }
+  }
+
+  private static final int LAUNCHER_PERMISSIONS = 4100;
+  private static final String[] PERSONAL_KINDS = {"contacts", "sms", "calls"};
+
+  private void requestLauncherPermissions() {
+    SharedPreferences prefs = getSharedPreferences("personal-data", MODE_PRIVATE);
+    if (prefs.getBoolean("launcherPermissionsRequested", false)) {
+      // Recover a grant if Android recreated the activity while its dialog was open.
+      for (String kind : PERSONAL_KINDS) {
+        if (prefs.getBoolean("launcherPending." + kind, false) &&
+            checkSelfPermission(AndroidPersonalData.permission(kind)) == PackageManager.PERMISSION_GRANTED)
+          finishLauncherPermission(prefs, kind, true);
+      }
+      if (app.services.personal.granted("sms") && !prefs.contains("launcherSmsReceiveRequested")) {
+        prefs.edit().putBoolean("launcherSmsReceiveRequested", true).apply();
+        permission(new String[]{android.Manifest.permission.RECEIVE_SMS}, granted -> {});
+      }
+      return;
+    }
+
+    ArrayList<String> missing = new ArrayList<>();
+    SharedPreferences.Editor choices = prefs.edit().putBoolean("launcherPermissionsRequested", true);
+    for (String kind : PERSONAL_KINDS) {
+      if (prefs.contains(kind)) continue; // Preserve choices made in an earlier APK.
+      String name = AndroidPersonalData.permission(kind);
+      if (checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED)
+        app.services.personal.enable(kind, true);
+      else {
+        missing.add(name);
+        choices.putBoolean("launcherPending." + kind, true);
+      }
+    }
+    if (Build.VERSION.SDK_INT >= 33 &&
+        checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+      missing.add(android.Manifest.permission.POST_NOTIFICATIONS);
+    if (missing.contains(android.Manifest.permission.READ_CALL_LOG) && checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE)!=PackageManager.PERMISSION_GRANTED)
+      missing.add(android.Manifest.permission.READ_PHONE_STATE);
+    if (missing.contains(android.Manifest.permission.READ_SMS) || app.services.personal.granted("sms")) {
+      choices.putBoolean("launcherSmsReceiveRequested", true);
+      if (checkSelfPermission(android.Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED)
+        missing.add(android.Manifest.permission.RECEIVE_SMS);
+    }
+    choices.apply();
+    if (!missing.isEmpty()) requestPermissions(missing.toArray(new String[0]), LAUNCHER_PERMISSIONS);
+  }
+
+  private void finishLauncherPermission(SharedPreferences prefs, String kind, boolean granted) {
+    if (!prefs.getBoolean("launcherPending." + kind, false)) return;
+    if (!prefs.contains(kind)) app.services.personal.enable(kind, granted);
+    prefs.edit().remove("launcherPending." + kind).apply();
   }
 
   private int dp(int value) {
@@ -358,9 +412,10 @@ public final class MainActivity extends Activity {
       params.leftMargin = landscape && overlay ? -dp(44) : 0;
       home.setLayoutParams(params);
       boolean browsing = webPanel.getVisibility() == View.VISIBLE;
+      boolean privateTab = browsing && web != null && web.getSettings().getUsePrivateMode();
       root.setBackgroundColor(app.recents ? Color.rgb(51, 51, 51) :
         app.darkSurface ? Color.rgb(24, 35, 46) : Color.rgb(244, 244, 244));
-      home.setTextColor(app.trayOpen || keyboard ? Color.WHITE : browsing ?
+      home.setTextColor(app.trayOpen || keyboard || privateTab ? Color.WHITE : browsing ?
         (app.darkSurface ? Color.WHITE : Color.rgb(101, 112, 115)) : app.navigationRing);
       home.setVisibility(app.navigationHidden ? View.GONE : View.VISIBLE);
       if (app.trayOpen) home.setBackgroundColor(Color.rgb(51, 51, 51));
@@ -374,6 +429,7 @@ public final class MainActivity extends Activity {
           new int[] { Color.argb(204, 0, 0, 0), Color.TRANSPARENT }
         )
       );
+      else if (privateTab) home.setBackgroundColor(Color.rgb(57, 46, 84));
       else home.setBackgroundColor(browsing ? Color.TRANSPARENT : app.navigationBackground);
     });
   }
@@ -384,7 +440,28 @@ public final class MainActivity extends Activity {
     setHomeSurface(app.homeVisible);
   }
 
+  private GeckoSession catalogueSession;
+
+  void showInstallDialog() {
+    catalogueSession = webPanel.getVisibility() == View.VISIBLE ? web : null;
+    webPanel.setVisibility(View.GONE);
+    gaiaView.setVisibility(View.VISIBLE);
+    setHomeSurface(false);
+    syncActive();
+  }
+
+  void resumeCatalogue() {
+    if (catalogueSession != null && catalogueSession == web) {
+      gaiaView.setVisibility(View.GONE);
+      webPanel.setVisibility(View.VISIBLE);
+      setHomeSurface(false);
+      syncActive();
+    }
+    catalogueSession = null;
+  }
+
   void closeBrowser() {
+    catalogueSession = null;
     boolean wasVisible = webPanel.getVisibility() == View.VISIBLE;
     webPanel.setVisibility(View.GONE);
     gaiaView.setVisibility(View.VISIBLE);
@@ -512,7 +589,7 @@ public final class MainActivity extends Activity {
     super.onNewIntent(intent);
     setIntent(intent);
     if (intent.hasCategory(Intent.CATEGORY_HOME)) { closeBrowser(); app.home(false); }
-    if ("org.vulpes_os.preview.LOCAL_NOTIFICATION".equals(intent.getAction())) closeBrowser();
+    if ("org.vulpes_os.preview.LOCAL_NOTIFICATION".equals(intent.getAction()) || IncomingSmsReceiver.OPEN.equals(intent.getAction()) || Intent.ACTION_SEND.equals(intent.getAction())) closeBrowser();
     if (app.notifications != null) app.notifications.click(intent);
   }
 
@@ -586,6 +663,13 @@ public final class MainActivity extends Activity {
   @Override
   public void onRequestPermissionsResult(int code, String[] names, int[] grants) {
     super.onRequestPermissionsResult(code, names, grants);
+    if (code == LAUNCHER_PERMISSIONS) {
+      SharedPreferences prefs = getSharedPreferences("personal-data", MODE_PRIVATE);
+      for (String kind : PERSONAL_KINDS)
+        finishLauncherPermission(prefs, kind,
+          checkSelfPermission(AndroidPersonalData.permission(kind)) == PackageManager.PERMISSION_GRANTED);
+      return;
+    }
     java.util.function.Consumer<Boolean> callback = permissionResults.remove(code);
     if (callback != null) {
       boolean granted = grants.length > 0;
@@ -652,17 +736,34 @@ public final class MainActivity extends Activity {
           origin.getPort() == 18765;
         boolean hasVideo = video != null && video.length > 0;
         boolean hasAudio = audio != null && audio.length > 0;
-        if (!camera || (!hasVideo && !hasAudio)) {
+        String host = origin.getHost();
+        String id = host != null && host.endsWith(".localhost")
+          ? host.substring(0, host.length() - ".localhost".length()) : "";
+        boolean archived = session == gaia && "http".equals(origin.getScheme()) &&
+          origin.getPort() == GaiaServer.PORT && InstalledApps.valid(id) &&
+          app.server.installed.requestsCamera(id) && hasVideo && !hasAudio;
+        if ((!camera && !archived) || (!hasVideo && !hasAudio)) {
           callback.reject();
           return;
         }
         java.util.ArrayList<String> requested = new java.util.ArrayList<>();
         if (hasVideo) requested.add(android.Manifest.permission.CAMERA);
         if (hasAudio) requested.add(android.Manifest.permission.RECORD_AUDIO);
-        permission(requested.toArray(new String[0]), granted -> {
-          if (granted) callback.grant(hasVideo ? video[0] : null, hasAudio ? audio[0] : null);
+        Runnable ask = () -> permission(requested.toArray(new String[0]), granted -> {
+          if (granted && (!archived || app.server.installed.requestsCamera(id)))
+            callback.grant(hasVideo ? video[0] : null, hasAudio ? audio[0] : null);
           else callback.reject();
         });
+        if (archived) {
+          boolean fr = "fr".equals(java.util.Locale.getDefault().getLanguage());
+          new AlertDialog.Builder(MainActivity.this)
+            .setTitle(fr ? "Appareil photo" : "Camera")
+            .setMessage(app.server.installed.displayName(id) +
+              (fr ? " souhaite utiliser votre appareil photo." : " wants to use your camera."))
+            .setPositiveButton(fr ? "Autoriser" : "Allow", (dialog, button) -> ask.run())
+            .setNegativeButton(fr ? "Refuser" : "Deny", (dialog, button) -> callback.reject())
+            .setOnCancelListener(dialog -> callback.reject()).show();
+        } else ask.run();
       }
 
       @Override

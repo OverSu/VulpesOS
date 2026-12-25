@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import uuid
 from tundra import digest
+from persistent_state import SARGO_VOLUME_MIB
 
 
 def checked_volume(path, verify_image=True):
@@ -21,7 +22,7 @@ def checked_volume(path, verify_image=True):
     for key in ('imageSha256', 'systemImageSha256'):
         if not re.fullmatch(r'[a-f0-9]{64}', value.get(key, '')):
             raise ValueError('Invalid '+key)
-    if type(value.get('bytes')) is not int or not 5*1024**3 <= value['bytes'] <= 32*1024**3:
+    if type(value.get('bytes')) is not int or not 5*1024**3 <= value['bytes'] <= SARGO_VOLUME_MIB*1024**2:
         raise ValueError('Invalid standalone filesystem size')
     hardware = value.get('hardwareImages', {})
     if hardware:

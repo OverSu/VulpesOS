@@ -247,6 +247,8 @@ NoNewPrivileges=yes
     (wants/'tundra-buttons.service').symlink_to('../tundra-buttons.service')
     # Older immutable images may not contain the networking packages yet.
     if network:
+        shutil.copy2(Path(__file__).with_name('usb-mtp.py'), root/'etc/tundra/usb-mtp.py')
+        write('etc/systemd/system/tundra-mtp.service', Path(__file__).with_name('tundra-mtp.service').read_text())
         write('etc/NetworkManager/conf.d/80-vulpes-hotspot.conf',Path(__file__).with_name('hotspot-firewall.conf').read_text())
         for name in ('iptables','ip6tables'):
             alias=root/'usr/sbin'/name

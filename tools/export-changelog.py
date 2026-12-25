@@ -73,9 +73,9 @@ def group_scope(name):
     if common:
         return label, ['pc', 'apk', 'models'], True
     scope = []
-    if re.search(r'\bPC\b|Desktop', label): scope.append('pc')
+    if re.search(r'\b(?:PC|Desktop|Bureau)\b', label): scope.append('pc')
     if 'Android' in label: scope.append('apk')
-    if any(name in label for name in ('Sargo', 'Pixel 3a', 'Tundra')): scope.append('models')
+    if any(name in label for name in ('Sargo', 'Pixel 3a', 'Tundra', 'Nokia 2720 Flip', 'modèles', 'devices', 'models')): scope.append('models')
     if label == 'Web': scope.append('web')
     if not scope:
         raise ValueError('Unknown platform group: ' + label)

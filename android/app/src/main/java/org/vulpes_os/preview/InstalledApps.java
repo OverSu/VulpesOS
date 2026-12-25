@@ -24,11 +24,28 @@ final class InstalledApps {
   synchronized JSONArray list() throws Exception {JSONArray result=new JSONArray();for(JSONObject item:items.values())result.put(record(item));return result;}
   synchronized void save(JSONObject item) throws Exception {
     String id=item.getString("id");if(!valid(id) || !item.has("files"))throw new IOException("INVALID_PACKAGE");
-    byte[] data=item.toString().getBytes(StandardCharsets.UTF_8);if(data.length>70*1024*1024)throw new IOException("PACKAGE_TOO_LARGE");
+    byte[] data=item.toString().getBytes(StandardCharsets.UTF_8);if(data.length>80*1024*1024)throw new IOException("PACKAGE_TOO_LARGE");
     File stage=new File(root,id+".tmp");try(FileOutputStream out=new FileOutputStream(stage)){out.write(data);out.getFD().sync();}
     Files.move(stage.toPath(),new File(root,id+".json").toPath(),StandardCopyOption.REPLACE_EXISTING);items.put(id,item);
   }
   synchronized void remove(String id) throws Exception {if(!valid(id))throw new IOException("NOT_REMOVABLE");Files.deleteIfExists(new File(root,id+".json").toPath());items.remove(id);}
+  synchronized String displayName(String id) {
+    JSONObject item = items.get(id);
+    return item == null ? id : item.optJSONObject("manifest").optString("name", id);
+  }
+  synchronized boolean requestsCamera(String id) {
+    JSONObject item = items.get(id);
+    JSONArray names = item == null ? null : item.optJSONArray("requestedPermissions");
+    if (names != null) for (int i = 0; i < names.length(); i++)
+      if ("camera".equals(names.optString(i))) return true;
+    return false;
+  }
+  synchronized String storageConfig(String id) {
+    JSONObject item = items.get(id);
+    JSONObject storage = item == null ? null : item.optJSONObject("manifest").optJSONObject("vulpesPrivateStorage");
+    return storage == null ? "" : android.util.Base64.encodeToString(
+        storage.toString().getBytes(StandardCharsets.UTF_8), android.util.Base64.NO_WRAP);
+  }
   synchronized byte[] read(String id,String path) throws Exception {
     JSONObject item=items.get(id);if(item==null)return null;
     if(path.equals("manifest.webapp"))return record(item).getJSONObject("manifest").toString().getBytes(StandardCharsets.UTF_8);

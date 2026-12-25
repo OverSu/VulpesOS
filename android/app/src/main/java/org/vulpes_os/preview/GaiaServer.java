@@ -111,7 +111,7 @@ final class GaiaServer implements Closeable {
         return;
       }
       if (path.endsWith("/")) path += "index.html";
-      if (InstalledApps.valid(app) && !path.equals("/_vulpes/package-visibility.js")) {
+      if (InstalledApps.valid(app) && !path.equals("/_vulpes/package-visibility.js") && !path.equals("/_vulpes/package-storage.js") && !path.equals("/_vulpes/package-camera.js")) {
         byte[] body=installed.read(app,path.substring(1));
         if(body==null){error(out,404);return;}
         String ext=path.substring(path.lastIndexOf('.')+1).toLowerCase(Locale.ROOT);
@@ -121,7 +121,10 @@ final class GaiaServer implements Closeable {
           java.util.regex.Matcher head = java.util.regex.Pattern.compile("(?i)<head(?:\\s[^>]*)?>").matcher(html);
           java.util.regex.Matcher doctype = java.util.regex.Pattern.compile("(?i)^\\s*<!doctype[^>]*>").matcher(html);
           int at = head.find() ? head.end() : doctype.find() ? doctype.end() : 0;
-          body = (html.substring(0, at) + "<script src=\"/_vulpes/package-visibility.js\"></script>" +
+          String config = installed.storageConfig(app);
+          String storageScript = config.isEmpty() ? "" : "<script src=\"/_vulpes/package-storage.js\" data-storage=\"" + config + "\"></script>";
+          if (installed.requestsCamera(app)) storageScript += "<script src=\"/_vulpes/package-camera.js\"></script>";
+          body = (html.substring(0, at) + "<script src=\"/_vulpes/package-visibility.js\"></script>" + storageScript +
             html.substring(at)).getBytes(StandardCharsets.ISO_8859_1);
         }
         String mime=MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);

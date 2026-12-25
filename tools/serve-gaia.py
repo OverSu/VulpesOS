@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Serve packaged Gaia with a distinct loopback origin for every installed app."""
 import argparse
+import base64
 import json
 import mimetypes
 import os
@@ -80,7 +81,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(403); return
         try:
             length = int(self.headers.get('Content-Length', '0'))
-            if not 0 < length <= 70*1024*1024: raise ValueError('INVALID_SIZE')
+            if not 0 < length <= 80*1024*1024: raise ValueError('INVALID_SIZE')
             data = json.loads(self.rfile.read(length))
             if self.path == '/_vulpes/packages/save': INSTALLED.save(data)
             elif self.path == '/_vulpes/packages/remove': INSTALLED.remove(data['id'])
@@ -97,12 +98,18 @@ class Handler(BaseHTTPRequestHandler):
             path = unquote(urlsplit(self.path).path).lstrip('/') or 'index.html'
             if path == '_vulpes/package-location.js':
                 data = (ROOT / 'host/package-location.js').read_bytes()
-            elif path == '_vulpes/package-visibility.js':
-                data = (ROOT / 'host/package-visibility.js').read_bytes()
+            elif path in ('_vulpes/package-visibility.js', '_vulpes/package-storage.js', '_vulpes/package-camera.js'):
+                data = (ROOT / 'host' / Path(path).name).read_bytes()
             else:
                 data = INSTALLED.read(app_id, path)
                 if data and Path(path).suffix.lower() in ('.html', '.htm'):
                     tag = b'<script src="/_vulpes/package-visibility.js"></script>'
+                    if 'camera' in INSTALLED.items[app_id].get('requestedPermissions', []):
+                        tag += b'<script src="/_vulpes/package-camera.js"></script>'
+                    storage = INSTALLED.items[app_id]['manifest'].get('vulpesPrivateStorage', {})
+                    if storage:
+                        config = base64.b64encode(json.dumps(storage).encode())
+                        tag += b'<script src="/_vulpes/package-storage.js" data-storage="' + config + b'"></script>'
                     if INSTALLED.items.get(app_id, {}).get('requestedPermissions', []).count('geolocation'):
                         tag += b'<script src="/_vulpes/package-location.js"></script>'
                     head = re.search(rb'<head(?:\s[^>]*)?>', data, re.I)

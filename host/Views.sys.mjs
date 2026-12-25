@@ -50,6 +50,7 @@ export const Views = {
     try {
       entry.browser.removeProgressListener(entry.listener);
     } catch (_) {} // Teardown may have detached its loader.
+    if (entry.traySerial) this.trayBackdrop(entry, false).catch(console.warn);
     entry.browser.remove();
     this.entries.delete(id);
     Services.ppmm.sharedData.set(
@@ -81,11 +82,45 @@ export const Views = {
         entry.actor.sendAsyncMessage('Vulpes:CatalogueBackdrop', {contextId:entry.context.id, blob});
     } finally { image.close(); }
   },
+  async trayBackdrop(entry, covered) {
+    const top = entry.actor.browsingContext.top;
+    const owner = top.currentWindowGlobal;
+    if (entry.actor.browsingContext !== top || owner?.documentPrincipal.originNoSuffix !== 'http://system.localhost:8765' ||
+        owner.documentURI.filePath !== '/index.html') return;
+    const system = owner.getActor('Vulpes');
+    const serial = entry.traySerial = (entry.traySerial || 0) + 1;
+    const contextId = entry.context.id;
+    if (!covered) {
+      system.sendAsyncMessage('Vulpes:TrayBackdrop', {contextId});
+      return;
+    }
+    const browser = entry.browser;
+    const page = browser.browsingContext?.currentWindowGlobal;
+    if (!page || !['https','http'].includes(page.documentURI.scheme)) return;
+    const rect = browser.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const doc = browser.ownerDocument;
+    if (!await system.sendQuery('Vulpes:TrayBackdropTarget', {contextId}) || entry.traySerial !== serial) return;
+    const bitmap = await page.drawSnapshot(null, 1, 'white');
+    try {
+      const canvas = doc.createElementNS('http://www.w3.org/1999/xhtml','canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      canvas.getContext('2d').drawImage(bitmap, 0, 0);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      if (blob && entry.traySerial === serial && browser.isConnected &&
+          browser.browsingContext?.currentWindowGlobal === page && top.currentWindowGlobal === owner &&
+          doc.documentElement.hasAttribute('tray-cover')) {
+        system.sendAsyncMessage('Vulpes:TrayBackdrop', {contextId, blob,
+          left:rect.left, top:rect.top, width:rect.width, height:rect.height});
+      }
+    } finally { bitmap.close(); }
+  },
   async layout(entry) {
     const geometry=entry.geometry;
     if (!geometry) return;
     let {left,top,width,height,visible}=geometry;
-    let right=left+width,bottom=top+height;
+    let right=left+width,bottom=top+height,toastBottom=0;
     try {
       // A child document can remain visible while its owning Gaia app is hidden.
       // Check every embedding frame in its own process, up to the system app.
@@ -94,6 +129,7 @@ export const Views = {
           'Vulpes:ViewState',{contextId:child.id});
         visible=visible && state.visible;
         if (!visible) break;
+        toastBottom=Math.max(toastBottom,state.toastBottom || 0);
         left=Math.max(left,state.left);top=Math.max(top,state.top);
         right=Math.min(right,state.right);bottom=Math.min(bottom,state.bottom);
       }
@@ -104,10 +140,12 @@ export const Views = {
     const x=shell.mozInnerScreenX+bounds.left,y=shell.mozInnerScreenY+bounds.top;
     left=Math.max(x,left);top=Math.max(y,top);
     right=Math.min(x+bounds.width,right);bottom=Math.min(y+bounds.height,bottom);
+    if (shell.document.documentElement.hasAttribute('tray-cover')) visible = false;
     if (!visible && entry.browser.style.visibility === 'visible')
       this.catalogueBackdrop(entry).catch(error => console.warn('Catalogue backdrop:', error));
     Object.assign(entry.browser.style,{left:(left-x)+'px',top:(top-y)+'px',
       width:Math.max(0,right-left)+'px',height:Math.max(0,bottom-top)+'px',
+      clipPath:toastBottom>top ? 'inset('+Math.min(bottom-top,toastBottom-top)+'px 0 0)' : '',
       visibility:visible && right>left && bottom>top?'visible':'hidden'});
     const active = entry.browser.style.visibility === 'visible';
     if (entry.browser.docShellIsActive !== active) entry.browser.docShellIsActive = active;
@@ -218,7 +256,10 @@ export const Views = {
           ]),
           onLocationChange(progress, request, location) {
             if (!progress.isTopLevel) return;
-            if (entry) Views.syncContext(entry);
+            if (entry) {
+              Views.syncContext(entry);
+              if (entry.traySerial) Views.trayBackdrop(entry, false).catch(console.warn);
+            }
             if (location.spec === 'about:blank') return; // Initial, uncommitted context.
             emit('locationchange', {
               url: location.spec,

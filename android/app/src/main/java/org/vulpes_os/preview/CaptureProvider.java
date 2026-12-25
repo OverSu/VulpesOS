@@ -16,16 +16,22 @@ public final class CaptureProvider extends ContentProvider {
   }
 
   private File file(Uri uri) throws FileNotFoundException {
+    if (uri.getPath() != null && uri.getPath().matches("/mms/[a-f0-9-]{36}\\.[a-z0-9]{1,10}"))
+      return new File(new File(getContext().getCacheDir(), "mms"), uri.getLastPathSegment());
     if (!"/capture.jpg".equals(uri.getPath())) throw new FileNotFoundException();
     return new File(getContext().getCacheDir(), "capture.jpg");
   }
 
   public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
+    if (!"/capture.jpg".equals(uri.getPath()) && !"r".equals(mode)) throw new FileNotFoundException();
     return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.parseMode(mode));
   }
 
   public String getType(Uri uri) {
-    return "image/jpeg";
+    if ("/capture.jpg".equals(uri.getPath())) return "image/jpeg";
+    String extension = android.webkit.MimeTypeMap.getFileExtensionFromUrl(uri.toString());
+    String type = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
+    return type == null ? "application/octet-stream" : type;
   }
 
   public Cursor query(Uri uri, String[] columns, String selection, String[] args, String order) {

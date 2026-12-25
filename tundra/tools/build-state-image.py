@@ -9,19 +9,19 @@ import shlex
 import shutil
 import subprocess
 import uuid
-from persistent_state import FEATURES, digest
+from persistent_state import FEATURES, SARGO_DATA_MIB, digest
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--system-image', type=Path, required=True)
-    parser.add_argument('--size-mib', type=int, default=2048)
+    parser.add_argument('--size-mib', type=int, default=SARGO_DATA_MIB)
     parser.add_argument('--profile-dir', type=Path,
                         help='Copy an existing droidian-trial browser profile into a fresh P23 state')
     args = parser.parse_args()
-    if args.size_mib < 512 or args.size_mib > 8192:
-        parser.error('Choose 512–8192 MiB')
+    if args.size_mib < 512 or args.size_mib > SARGO_DATA_MIB:
+        parser.error(f'Choose 512–{SARGO_DATA_MIB} MiB')
     system = json.loads(args.system_image.read_text())
     base = args.system_image.parent/system['image']
     if system.get('device') != 'sargo' or not system.get('filesystemCheckPassed') or digest(base) != system['imageSha256']:

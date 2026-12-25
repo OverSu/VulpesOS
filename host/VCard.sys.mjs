@@ -41,7 +41,7 @@ export function readVCards(raw) {
     }
     const field = /^((?:[^":]|"[^"]*")*):(.*)$/.exec(line);
     if (!field || !field[2]) continue;
-    const [property, ...params] = field[1].split(';');
+    const [property, ...params] = field[1].match(/(?:[^";]|"[^"]*")+/g);
     const key = property.split('.').pop().toUpperCase();
     const value = unescapeText(field[2]);
     if (key === 'FN') card.name = [value];

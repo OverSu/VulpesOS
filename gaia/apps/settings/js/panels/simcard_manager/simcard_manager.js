@@ -483,10 +483,11 @@ define(function(require) {
      */
     _addVoiceChangeEventOnConns: function scm__addVoiceChangeEventOnConns() {
       var conns = window.navigator.mozMobileConnections;
-      for (var i = 0; i < conns.length; i++) {
-        var iccId = conns[i].iccId;
-        conns[i].addEventListener('voicechange',
-          this._updateCardStateWithUI.bind(this, i, iccId));
+      for (let i = 0; i < conns.length; i++) {
+        const connection = conns[i];
+        connection.addEventListener('voicechange', () => {
+          this._updateCardStateWithUI(i, connection.iccId);
+        });
       }
     },
 

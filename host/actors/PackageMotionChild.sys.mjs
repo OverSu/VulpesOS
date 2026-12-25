@@ -10,9 +10,11 @@ export class PackageMotionChild extends JSWindowActorChild {
   async poll(generation) {
     const win = this.contentWindow;
     let delay = 1000;
-    if (!this.document.hidden && Services.els.hasListenersFor(win, 'devicemotion')) {
+    const listens = type => Services.els.hasListenersFor(win, type);
+    const compass = listens('deviceorientation') || listens('deviceorientationabsolute');
+    if (!this.document.hidden && (compass || listens('devicemotion'))) {
       try {
-        const sample = await this.sendQuery('Motion:Read');
+        const sample = await this.sendQuery('Motion:Read', {compass});
         if (generation !== this.generation) return;
         if (sample) {
           delay = 40;
@@ -21,7 +23,14 @@ export class PackageMotionChild extends JSWindowActorChild {
             const delta = (Number(sample.stamp) - Number(this.lastStamp)) / 1e6;
             // Pedometer+ derives its sample window from the interval in ms.
             const interval = delta > 0 && delta < 1000 ? delta : 40;
-            win.dispatchEvent(new win.DeviceMotionEvent('devicemotion', {
+            if (compass && sample.orientation) {
+              for (const type of ['deviceorientation', 'deviceorientationabsolute']) {
+                if (listens(type)) win.dispatchEvent(new win.DeviceOrientationEvent(type, {
+                  ...sample.orientation, absolute: true,
+                }));
+              }
+            }
+            if (listens('devicemotion')) win.dispatchEvent(new win.DeviceMotionEvent('devicemotion', {
               accelerationIncludingGravity: {x, y, z}, interval,
             }));
             this.lastStamp = sample.stamp;

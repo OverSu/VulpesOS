@@ -244,6 +244,7 @@
           });
         }
         let revision = 0;
+        let promptedCode;
         const refreshCarrier = async () => {
           const element = document.getElementById('lockscreen-conn-states');
           const current = ++revision;
@@ -256,6 +257,14 @@
             const airplane = Boolean(request.result[key]);
             const status = airplane ? null : await VulpesCompat.call('platform.carrierStatus', {}).catch(() => null);
             if (current !== revision || !element.isConnected) return;
+            if (status) {
+              if (!status.requiredCode) promptedCode = null;
+              else if (status.online && status.requiredCode !== promptedCode && !document.hidden &&
+                       !document.querySelector('#screen.locked, .lockScreenWindow.active, .attentionWindow.active')) {
+                promptedCode = status.requiredCode;
+                new MozActivity({name:'configure', data:{target:'device', section:'simpin'}});
+              }
+            }
             const noSim = status?.present === false;
             let icon = document.getElementById('vulpes-cellular');
             if (airplane || !status || status.online === false) {
@@ -306,6 +315,7 @@
         });
         navigator.mozSettings.addObserver('ril.radio.disabled', refreshCarrier);
         addEventListener('lockscreen-appopened', refreshCarrier);
+        addEventListener('lockscreen-appclosed', refreshCarrier);
         addEventListener('screenchange', event => { if (event.detail.screenEnabled) refreshCarrier(); });
         setInterval(() => {
           if (!document.hidden && window.ScreenManager?.screenEnabled) refreshCarrier();
@@ -412,7 +422,8 @@
       }, true);
     }
     if (app === 'sms' && window.VulpesPlatform === 'android') {
-      document.addEventListener('click', event => {
+      let composing = false;
+      document.addEventListener('click', async event => {
         if (!event.target.closest('#messages-send-button')) return;
         event.preventDefault(); event.stopImmediatePropagation();
         // Android owns final confirmation and delivery. Do not fabricate a sent SMS.
@@ -421,11 +432,21 @@
         const numbers = window.Navigation?.isCurrentPanel('composer') ?
           view?.recipients?.numbers : view?.activeThread?.participants;
         const body = window.Compose?.getText?.() || '';
-        if (!numbers?.length || !body) return;
-        if (window.Compose.type !== 'sms') { notice(unavailable()); return; }
-        VulpesCompat.call('platform.sms', {
-          number:numbers.join(';'), body
-        }).catch(() => notice(unavailable()));
+        if (composing || !numbers?.length) return;
+        composing = true;
+        try {
+          const compose = window.Compose;
+          const files = compose.getContent().filter(item => typeof item !== 'string');
+          const subject = compose.getSubject() || '';
+          if (!body && !files.length && !subject) return;
+          const attachments = [];
+          for (const file of files) {
+            if (!(file.blob instanceof Blob)) throw Error('INVALID_ATTACHMENT');
+            attachments.push(await window.VulpesSettingsCodec.encode(file.blob));
+          }
+          await VulpesCompat.call('platform.sms', {number:numbers.join(';'), body, subject, attachments});
+        } catch { notice(unavailable()); }
+        finally { composing = false; }
       }, true);
     }
     const mediaType = {gallery:'pictures', music:'music', video:'videos'}[app];
@@ -504,6 +525,49 @@
     };
     function preservePanel(panel) {
       const content = panel.querySelector(':scope > div') || panel;
+      if (panel.id === 'usbStorage' && window.VulpesPlatform === 'tundra') {
+        const toggle = content.querySelector('.ums-switch');
+        let detail = content.querySelector('.ums-switch-desc');
+        if (!toggle || !detail || toggle.dataset.mtpBusy) return;
+        const request = (operation, params = {}) => VulpesCompat.call('platform.wifi', {operation, ...params});
+        const update = async (change) => {
+          if (toggle.dataset.mtpBusy) return;
+          toggle.dataset.mtpBusy = 'true';
+          toggle.disabled = true;
+          try {
+            const state = change ? await request('mtpPower', {enabled:toggle.checked}) : await request('mtpStatus');
+            toggle.checked = state.enabled;
+            localize(detail, state.enabled ? 'Dossier partagé : Téléchargements/USB' : 'Désactivé',
+              state.enabled ? 'Shared folder: Downloads/USB' : 'Disabled');
+          } catch (error) {
+            console.warn('Vulpes MTP:', error.message);
+            try { toggle.checked = (await request('mtpStatus')).enabled; } catch { toggle.checked = false; }
+            localize(detail, 'Échec du transfert USB. Vérifiez le câble et réessayez.',
+              'USB file sharing failed. Check the cable and try again.');
+          } finally {
+            delete toggle.dataset.mtpBusy;
+            toggle.disabled = false;
+          }
+        };
+        if (!toggle.dataset.vulpesMtp) {
+          // A native details element hides its text behind a disclosure arrow.
+          // Keep the Gaia switch label and put its status in the same list row.
+          const status = document.createElement('small');
+          status.className = 'ums-switch-desc';
+          status.setAttribute('role', 'status');
+          detail.remove();
+          toggle.after(status);
+          detail = status;
+          toggle.dataset.vulpesMtp = 'true';
+          for (const radio of content.querySelectorAll('gaia-radio')) {
+            radio.checked = radio.getAttribute('value') === '1';
+            radio.disabled = true;
+          }
+          toggle.addEventListener('change', () => update(true));
+        }
+        update(false);
+        return;
+      }
       if (content.querySelector('[data-vulpes-unavailable]')) return;
       if (panel.id === 'findmydevice' && ['desktop','tundra'].includes(window.VulpesPlatform)) {
         const view = panel.querySelector('.findmydevice-settings');
@@ -724,7 +788,7 @@
         const panel = document.querySelector('#messaging > div');
         if (panel && !panel.querySelector('[data-vulpes-message-limit]')) {
           const p = document.createElement('p'); p.className = 'explanation'; p.dataset.vulpesMessageLimit = '';
-          localize(p, 'Les accusés de réception SMS sont reliés au modem. Les autres options grisées ne sont pas encore prises en charge.', 'SMS delivery reports are connected to the modem. The other greyed-out options are not supported yet.'); panel.prepend(p);
+          localize(p, 'Les options disponibles dépendent du modem et de la carte SIM.', 'Available options depend on the modem and SIM card.'); panel.prepend(p);
         }
         if (panel) VulpesMobileSettings.messaging(panel);
         for (const control of panel?.querySelectorAll('gaia-switch,select') || []) {

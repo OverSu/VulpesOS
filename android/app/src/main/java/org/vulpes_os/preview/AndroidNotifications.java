@@ -136,6 +136,27 @@ final class AndroidNotifications implements WebNotificationDelegate {
   }
 
   void click(Intent intent) {
+    if (intent != null && Intent.ACTION_SEND.equals(intent.getAction())) {
+      if (app.port == null || intent == app.services.incomingShare) return;
+      String token = java.util.UUID.randomUUID().toString();
+      app.services.incomingShare = intent;
+      app.services.shareToken = token;
+      try {
+        app.port.postMessage(new JSONObject().put("type","notification-click").put("data",
+          new JSONObject().put("owner","sms").put("shareToken",token)));
+      } catch (JSONException e) { throw new IllegalStateException(e); }
+      return;
+    }
+    if (intent != null && IncomingSmsReceiver.OPEN.equals(intent.getAction())) {
+      if (app.port == null) return;
+      long thread = intent.getLongExtra("smsThread", 0);
+      if (thread > 0 && app.services.personal.granted("sms")) try {
+        app.port.postMessage(new JSONObject().put("type","notification-click").put("data",
+          new JSONObject().put("owner","sms").put("androidSmsThread",-thread).put("mmsId",intent.getLongExtra("mmsId",0))));
+      } catch (JSONException e) { throw new IllegalStateException(e); }
+      intent.removeExtra("smsThread");
+      return;
+    }
     if (intent != null && "org.vulpes_os.preview.LOCAL_NOTIFICATION".equals(intent.getAction())) {
       int id = intent.getIntExtra("localNotification", -1);
       SharedPreferences store = app.getSharedPreferences("notifications", 0);

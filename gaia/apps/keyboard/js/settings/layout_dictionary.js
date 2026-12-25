@@ -254,7 +254,7 @@ LayoutDictionary.prototype._startInstall = function() {
     new LayoutDictionaryDownloader(this.imEngineId, this.filename);
   this._downloader.onprogress = this._updateProgress.bind(this);
 
-  this._installingPromise = this._downloader.load()
+  this._installingPromise = this._downloader.load(this.fileSize)
     .then(function(data) {
       this._downloader = null;
       this.state = this.STATE_INSTALLING;

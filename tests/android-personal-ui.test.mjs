@@ -9,7 +9,7 @@ function setup(app,path,call){
   document:{hidden:false,documentElement:{lang:'en'},readyState:'complete',addEventListener:(type,fn)=>events.set('document-'+type,fn),querySelectorAll(){return[];}},
   MutationObserver:class{observe(){}},addEventListener:(type,fn)=>events.set(type,fn),
   VulpesCompat:{call},VulpesGaiaUI:{notice:value=>notices.push(value)}};
- context.window=context;vm.runInNewContext(readFileSync('android/ui/android-ui.js','utf8'),context);
+ context.VulpesSettingsCodec={decode:value=>value};context.window=context;vm.runInNewContext(readFileSync('android/ui/android-ui.js','utf8'),context);
  return {context,events,notices};
 }
 test('native call rows use Gaia grouping and expose details without changing the local DB',async()=>{
@@ -82,4 +82,35 @@ test('revoked native contact details close when the hidden app becomes visible',
    await new Promise(resolve=>setImmediate(resolve));
    assert.equal(closed,1);
  } finally{s.events.get('pagehide')();}
+});
+
+test('Gaia Add opens Android creation only when the address book is connected',async()=>{
+ for(const connected of [true,false]){
+  const calls=[];
+  const s=setup('communications','/contacts/index.html',async(_method,params)=>{
+   calls.push(params.operation);
+   if(params.operation==='status')return {contacts:connected};
+  });
+  let local=0;
+  try {
+   s.context.Contacts={showForm(){local++;}};
+   const target={closest:selector=>selector==='#add-contact-button'?{}:null};
+   s.events.get('document-click')({target,preventDefault(){},stopImmediatePropagation(){}});
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.deepEqual(calls,connected?['status','createContact']:['status']);
+   assert.equal(local,connected?0:1);
+  } finally{s.events.get('pagehide')();}
+ }
+});
+
+test('cold SMS notification waits for Gaia, navigates to the Android thread and acknowledges after opening', async()=>{
+ const calls=[];let ready;
+ const s=setup('sms','/index.html',async(method,p)=>{
+   assert.equal(method,'android.smsNotification');calls.push(p.opened || 'pending');return p.opened ? null : -12;
+ });
+ s.context.App={whenReady:()=>new Promise(resolve=>{ready=resolve;})};
+ s.context.Navigation={toPanel:async(panel,args)=>{calls.push([panel,args.id]);}};
+ s.events.get('load')();await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(calls,['pending']);ready();await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(calls,['pending',['thread',-12],-12]);
 });

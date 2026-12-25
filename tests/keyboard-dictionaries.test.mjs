@@ -22,3 +22,16 @@ test('adding a language reads and verifies its local dictionary',async()=>{
   const data=await new window.LayoutDictionaryDownloader('latin','it.dict').load();
   assert.equal(requested,'/js/imes/latin/dictionaries/it.dict');assert.ok(data.byteLength>8);assert.equal(aborted,false);
 });
+test('a clipped dictionary is rejected even when its header is intact', async()=>{
+  const bytes=readFileSync(new URL('gaia/apps/keyboard/js/imes/latin/dictionaries/it.dict',root));
+  class XHR {
+    open(){}
+    send(){
+      this.response=Uint8Array.from(bytes.subarray(0,100)).buffer;
+      this.onloadend();
+    }
+  }
+  const window={};vm.runInNewContext(source,{window,XMLHttpRequest:XHR,ArrayBuffer,Uint8Array,DataView,Promise});
+  const downloader=new window.LayoutDictionaryDownloader('latin','it.dict');
+  await assert.rejects(downloader.load(bytes.length));
+});

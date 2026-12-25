@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 import uuid
-from persistent_state import FEATURES
+from persistent_state import FEATURES, SARGO_VOLUME_MIB
 from tundra import digest
 from standalone_volume import checked_volume
 
@@ -20,10 +20,10 @@ def main():
     parser.add_argument('--prepared', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
     parser.add_argument('--hardware', type=Path, help='Locally supplied pinned vendor/modem images')
-    parser.add_argument('--size-mib', type=int, default=8192)
+    parser.add_argument('--size-mib', type=int, default=SARGO_VOLUME_MIB)
     args = parser.parse_args()
-    if not 5120 <= args.size_mib <= 32768:
-        parser.error('Choose 5120–32768 MiB')
+    if not 5120 <= args.size_mib <= SARGO_VOLUME_MIB:
+        parser.error(f'Choose 5120–{SARGO_VOLUME_MIB} MiB')
     spec = importlib.util.spec_from_file_location('stage', Path(__file__).with_name('stage-sargo-files.py'))
     stage = importlib.util.module_from_spec(spec); spec.loader.exec_module(stage)
     files = stage.inputs(args.prepared)

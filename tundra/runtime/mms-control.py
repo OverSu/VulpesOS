@@ -255,7 +255,13 @@ def process_once():
     except Exception as e:
         code=str(e) if re.fullmatch(r'MMS_[A-Z_]+',str(e)) else 'MMS_TRANSPORT_ERROR'
         result={'error':code}
-        if pending['direction']=='outgoing':result['state']='failed'
+        if pending['direction']=='outgoing':
+            # Only bearer setup raises this error, before any POST to the MMSC.
+            attempts = pending.get('attempts', 0) + 1
+            if code == 'MMS_DATA_UNAVAILABLE' and attempts <= 3:
+                result.update(state='pending', attempts=attempts, retryAt=time.time()+5*attempts)
+            else:
+                result['state']='failed'
         else:
             attempts=pending.get('attempts',0)+1
             result.update(attempts=attempts,retryAt=time.time()+min(3600,30*2**min(attempts,7)))

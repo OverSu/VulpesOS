@@ -14,7 +14,7 @@ async function setup(){
  const storage={run:async(name,op,args)=>{if(op==='get')return {value:structuredClone(data.get(name))};data.set(name,structuredClone(args[0]));}};
  const contacts=new Contacts(storage,()=>{});await contacts.init();
  const calls=[];let allowed=true;
- const service=new AndroidPersonalData(async p=>{calls.push(p);if(p.operation==='status')return {contacts:allowed,sms:allowed};return {rows:p.kind==='contacts'?[{_id:1,display_name:'Android',tel:[{value:'5550199'}]}]:[{_id:1,thread_id:2,address:'5550199',body:'Android SMS',date:2,type:1,read:0,status:-1}],next:null};},contacts,new Messages(storage),storage);
+ const service=new AndroidPersonalData(async p=>{calls.push(p);if(p.operation==='status')return {contacts:allowed,sms:allowed};return {rows:p.kind==='contacts'?[{_id:1,display_name:'Android',tel:[{value:'5550199'}]}]:p.transport==='mms'?[]:[{_id:1,thread_id:2,address:'5550199',body:'Android SMS',date:2,type:1,read:0,status:-1}],next:null};},contacts,new Messages(storage),storage);
  return {service,data,calls,revoke(){allowed=false;}};
 }
 test('native contact reads preserve the local address book and search phone numbers',async()=>{
@@ -56,4 +56,34 @@ test('provider errors and stalled page cursors are surfaced, not presented as an
 test('SMS mapping does not turn pending or failed sends into delivered messages',()=>{
  for(const [type,delivery] of [[1,'received'],[2,'sent'],[4,'sending'],[5,'error'],[6,'sending']])assert.equal(smsFromAndroid({_id:1,thread_id:1,type}).delivery,delivery);
  assert.throws(()=>smsFromAndroid({_id:Infinity,thread_id:1}),/INVALID_ANDROID_ID/);
+});
+test('only the built-in Contacts app can launch the system contact editors', () => {
+ for (const op of ['createContact','editContact']) {
+  assert.doesNotThrow(()=>authorizePersonal(app,'contacts',op));
+  for (const denied of [smsApp,{...app,installed:true},{...app,manifest:{permissions:{contacts:{access:'readonly'}}}}])
+   assert.throws(()=>authorizePersonal(denied,'contacts',op),/PERMISSION/);
+  assert.throws(()=>authorizePersonal(app,'calls',op),/PERMISSION/);
+ }
+});
+
+test('SMS and MMS can share Android row and thread IDs; only the opened MMS reads media', async()=>{
+ const s=await setup();
+ const provider=s.service.native;
+ s.service.native=async p=>{
+   if(p.operation==='mmsPart'){s.calls.push(p);return {base64:'AQID'};}
+   if(p.transport!=='mms')return provider(p);
+   return {rows:[{_id:1,thread_id:2,msg_box:1,read:0,date:10,sender:'5550199',receivers:[],
+     parts:[{part:1,type:'text/plain',text:'Hi'},{part:2,type:'application/smil',text:'<smil/>'},
+       {part:3,type:'image/png',location:'photo.png'}]}],next:null};
+ };
+ const [thread]=await s.service.messageRequest(smsApp,{operation:'getThreads'});
+ assert.equal(thread.id,-2);assert.equal(thread.lastMessageType,'mms');assert.equal(thread.timestamp,10000);
+ const [sms,mms]=await s.service.messageRequest(smsApp,{operation:'getMessages',args:[{threadId:-2}]});
+ assert.notEqual(sms.id,mms.id);assert.equal(mms.body,'Hi');
+ assert.equal(s.calls.filter(p=>p.operation==='mmsPart').length,0);
+ const full=await s.service.messageRequest(smsApp,{operation:'getMessage',args:[mms.id]});
+ assert.equal(full.smil,'<smil/>');assert.equal(full.attachments.length,2);
+ assert.equal(full.attachments[1].content.base64,'AQID');
+ s.revoke();
+ await assert.rejects(s.service.messageRequest(smsApp,{operation:'getMessage',args:[mms.id]}),/NotFound/);
 });

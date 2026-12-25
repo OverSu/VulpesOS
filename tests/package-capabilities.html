@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Archived application capability checks</title>
+<script src="/host/package-storage.js" data-storage="eyJtdXNpYyI6InJlYWR3cml0ZSIsInNkY2FyZCI6InJlYWRvbmx5IiwicGljdHVyZXMiOiJjcmVhdGVvbmx5In0="></script>
+<script src="/host/package-camera.js"></script>
+<pre id="result">Running</pre>
+<script>
+  const wait = request => new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  async function expectError(request, name) {
+    try { await wait(request); } catch (error) {
+      if (error.name === name) return;
+      throw error;
+    }
+    throw Error('Expected ' + name);
+  }
+  async function check() {
+    // Serve this fixture on localhost. Use a Gecko test profile with fake media devices for ?camera.
+    if (location.search === '?camera') {
+      const {camera} = await navigator.mozCameras.getCamera('back');
+      try {
+        const image = await camera.takePicture();
+        if (!image.size || image.type !== 'image/jpeg') throw Error('Missing JPEG');
+      } finally { await camera.release(); }
+      if (camera.getTracks().some(track => track.readyState !== 'ended')) throw Error('Camera remained active');
+      return;
+    }
+    const music = navigator.getDeviceStorage('music');
+    const directory = 'checks/' + crypto.randomUUID();
+    const name = directory + '/one';
+    const blob = new Blob(['track']);
+    await wait(music.addNamed(blob, name));
+    try {
+      if (await (await wait(music.get(name))).text() !== 'track') throw Error('File contents changed');
+      await expectError(music.addNamed(blob, name), 'ConstraintError');
+      await expectError(navigator.getDeviceStorage('sdcard').addNamed(blob, name), 'SecurityError');
+      await expectError(navigator.getDeviceStorage('pictures').get(name), 'SecurityError');
+      const files = await new Promise((resolve, reject) => {
+        const list = [], cursor = music.enumerate(directory);
+        cursor.onerror = () => reject(cursor.error);
+        cursor.onsuccess = () => {
+          if (!cursor.result) return resolve(list);
+          list.push(cursor.result.name);
+          cursor.continue();
+        };
+      });
+      if (files.length !== 1 || files[0] !== name) throw Error('Unexpected directory contents');
+    } finally { await wait(music.delete(name)); }
+    await expectError(music.get(name), 'NotFoundError');
+  }
+  check().then(() => result.textContent = 'OK', error => result.textContent = String(error));
+</script>

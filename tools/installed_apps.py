@@ -56,6 +56,7 @@ class InstalledApps:
         manifest = {**item['manifest'], 'permissions': {}, 'type': 'web'}
         return dict(id=item['id'], origin=origin, manifestURL=origin+'/manifest.webapp',
                     manifest=manifest, removable=True, installed=True,
+                    requestsCamera='camera' in item.get('requestedPermissions', []),
                     requestsLocation='geolocation' in item.get('requestedPermissions', []))
 
     def validate(self, item):

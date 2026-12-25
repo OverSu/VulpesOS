@@ -46,3 +46,12 @@ test('parameterized SMIL is presentation metadata in new and previously stored M
  assert.deepEqual(saved.attachments,[part]);
  assert.deepEqual((await storage.run('','get')).value[0],saved);
 });
+
+test('outgoing MMS accepts contact formatting and parameterized attachment MIME types',()=>{
+ const result=mmsPayload({...payload,receivers:['+33 6 00 00 00 00'],attachments:[{
+   ...part,content:{...part.content,type:'image/jpeg; charset=binary'}
+ }]});
+ assert.deepEqual(result.recipients,['+33600000000']);
+ assert.equal(result.parts[0].type,'image/jpeg');
+ assert.throws(()=>mmsPayload({...payload,receivers:['1234 ext. 5']}),/INVALID_NUMBER/);
+});

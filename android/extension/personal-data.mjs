@@ -10,6 +10,9 @@ export function authorizePersonal(app, kind, operation) {
     if (app.id !== 'settings') throw Error('PERMISSION_DENIED');
     return;
   }
+  if (['createContact','editContact'].includes(operation) &&
+      (kind !== 'contacts' || app.id !== 'communications' || !app.manifest.permissions?.contacts?.access?.includes('write')))
+    throw Error('PERMISSION_DENIED');
   if (kind === 'contacts' && !app.manifest.permissions?.contacts?.access?.includes('read')) throw Error('PERMISSION_DENIED');
   if (kind === 'sms' && app.id !== 'sms') throw Error('PERMISSION_DENIED');
   if (kind === 'calls' && app.id !== 'communications') throw Error('PERMISSION_DENIED');
@@ -31,17 +34,29 @@ export function smsFromAndroid(row) {
     deliveryStatus:row.status === 0 ? 'success' : row.status >= 64 ? 'error' : 'not-applicable'};
 }
 
+const mmsOffset = 2 ** 52;
+function mmsFromAndroid(row) {
+  if (![row._id, row.thread_id].every(n => Number.isSafeInteger(n) && n > 0 && n < mmsOffset))
+    throw Error('INVALID_ANDROID_ID');
+  const incoming = row.msg_box === 1;
+  return {id:-(mmsOffset + row._id), threadId:-row.thread_id, type:'mms', androidParts:true,
+    sender:incoming ? row.sender : null, receivers:row.receivers, timestamp:row.date * 1000,
+    body:row.parts.filter(p => p.type === 'text/plain').map(p => p.text || '').join(''),
+    subject:row.sub || '', read:!!row.read, delivery:incoming ? 'received' : row.msg_box === 2 ? 'sent' : 'sending',
+    deliveryInfo:row.receivers.map(receiver => ({receiver, deliveryStatus:'not-applicable',readStatus:'not-applicable'}))};
+}
+
 export class AndroidPersonalData {
   constructor(native, contacts, messages, storage) {
     Object.assign(this, {native, contacts, messages, storage});
   }
-  async rows(kind) {
+  async rows(kind, transport, selection = {}) {
     const status = await this.native({operation:'status'});
     if (!status[kind]) return [];
     const rows = [];
     let after = 0;
     do {
-      const page = await this.native({operation:'page', kind, after});
+      const page = await this.native({operation:'page', kind, after, transport, ...selection});
       rows.push(...page.rows);
       if (rows.length > 100000) throw Error('ANDROID_DATA_TOO_LARGE');
       if (page.next === null) break;
@@ -77,12 +92,48 @@ export class AndroidPersonalData {
     if (['delete','markMessageRead'].includes(operation) && [args[0]].flat().some(id => id < 0))
       throw Error('ANDROID_DATA_READ_ONLY');
     if (!['getMessages','getThreads','getMessage'].includes(operation)) return this.messages.request(app, params);
-    const remote = (await this.rows('sms')).filter(row => row.type !== 3).map(smsFromAndroid);
+    const id = args[0];
+    const thread = operation === 'getMessages' && Number.isSafeInteger(args[0]?.threadId) ? args[0].threadId : undefined;
+    if (operation === 'getMessage' && id >= 0 || thread >= 0) return this.messages.request(app, params);
+    const selection = thread < 0 ? {thread:-thread} : {};
+    const smsRows = operation === 'getMessage' && id <= -mmsOffset ? [] :
+      await this.rows('sms', 'sms', operation === 'getMessage' ? {id:-id} : selection);
+    const remote = smsRows.filter(row => row.type !== 3).map(smsFromAndroid);
+    const mms = operation === 'getMessage' && id > -mmsOffset ? [] :
+      await this.rows('sms', 'mms', operation === 'getMessage' ? {id:-id-mmsOffset} : {...selection,participants:operation==='getThreads'});
+    for (const row of mms) {
+      const record = mmsFromAndroid(row);
+      if (operation === 'getMessage' && record.id === args[0]) {
+        record.attachments = [];
+        record.smil = '';
+        for (const part of row.parts) {
+          const presentation = ['application/smil','application/smil+xml'].includes(part.type);
+          if (presentation && part.text != null) { record.smil = part.text; continue; }
+          const base64 = part.text == null ?
+            (await this.native({operation:'mmsPart',kind:'sms',part:part.part})).base64 :
+            btoa(Array.from(new TextEncoder().encode(part.text), byte => String.fromCharCode(byte)).join(''));
+          if (presentation) {
+            record.smil = new TextDecoder().decode(Uint8Array.from(atob(base64), c => c.charCodeAt(0)));
+          } else {
+            const location = part.location || part.name || 'part-' + part.part;
+            record.attachments.push({id:part.id || location, location,
+              content:{__vulpesBlobV1:true,type:part.type || 'application/octet-stream',base64}});
+          }
+        }
+        delete record.androidParts;
+      }
+      remote.push(record);
+    }
     const local = await this.messages.request(app, {operation:'getMessages'});
     const view = new Messages({run:async(_store, op)=>{
       if (op !== 'get') throw Error('ANDROID_DATA_READ_ONLY');
       return {value:[...local, ...remote]};
     }});
-    return view.request(app, params);
+    const result = await view.request(app, params);
+    if (operation === 'getThreads') {
+      const groups = new Map(mms.filter(row => row.participants?.length).map(row => [-row.thread_id,row.participants]));
+      for (const thread of result) if (groups.has(thread.id)) thread.participants = groups.get(thread.id);
+    }
+    return result;
   }
 }

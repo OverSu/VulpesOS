@@ -25,6 +25,7 @@ final class AndroidServices {
   static final long MAX_MEDIA = 32L * 1024 * 1024;
   final VulpesApplication app;
   final AndroidPersonalData personal;
+  final AndroidPhotos photos;
   final ExecutorService io = Executors.newSingleThreadExecutor();
   final Handler main = new Handler(Looper.getMainLooper());
   GeckoResult<Object> pending;
@@ -33,6 +34,92 @@ final class AndroidServices {
   AndroidServices(VulpesApplication app) {
     this.app = app;
     personal = new AndroidPersonalData(app);
+    photos = new AndroidPhotos(app);
+  }
+
+  Intent messagingIntent(String numbers, String body, JSONObject draft) throws Exception {
+    JSONArray parts = draft.optJSONArray("attachments");
+    String subject = draft.optString("subject");
+    Intent intent = new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", numbers, null));
+    if (parts != null && parts.length() > 0) {
+      String target = Telephony.Sms.getDefaultSmsPackage(app);
+      if (target == null) throw new IllegalStateException("NO_SMS_APP");
+      if (parts.length() > 20) throw new IllegalArgumentException("TOO_MANY_ATTACHMENTS");
+      File dir = new File(app.getCacheDir(), "mms");
+      if (!dir.isDirectory() && !dir.mkdir()) throw new IOException("MMS_CACHE_UNAVAILABLE");
+      File[] old = dir.listFiles();
+      if (old != null) for (File file : old)
+        if (file.lastModified() < System.currentTimeMillis() - 86400000L) file.delete();
+      ArrayList<Uri> streams = new ArrayList<>();
+      String mime = null;
+      int encodedSize = 0;
+      for (int i = 0; i < parts.length(); i++) {
+        JSONObject part = parts.getJSONObject(i);
+        String data = part.getString("base64"), type = part.getString("type");
+        encodedSize += data.length();
+        if (encodedSize > 12 * 1024 * 1024) throw new IllegalArgumentException("MMS_TOO_LARGE");
+        mime = mime == null || mime.equals(type) ? type : "*/*";
+        String ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(type);
+        if (ext == null || !ext.matches("[a-z0-9]{1,10}")) ext = "bin";
+        File file = new File(dir, UUID.randomUUID().toString() + "." + ext);
+        try (FileOutputStream output = new FileOutputStream(file)) { output.write(Base64.decode(data, Base64.NO_WRAP)); }
+        streams.add(new Uri.Builder().scheme("content").authority(app.getPackageName()+".capture")
+          .appendPath("mms").appendPath(file.getName()).build());
+      }
+      intent = new Intent(streams.size()==1 ? Intent.ACTION_SEND : Intent.ACTION_SEND_MULTIPLE)
+        .setPackage(target).setType(mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      ClipData clip = ClipData.newRawUri("MMS", streams.get(0));
+      for (int i = 1; i < streams.size(); i++) clip.addItem(new ClipData.Item(streams.get(i)));
+      intent.setClipData(clip);
+      if (streams.size()==1) intent.putExtra(Intent.EXTRA_STREAM, streams.get(0));
+      else intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, streams);
+    }
+    return intent.putExtra("address", numbers).putExtra("sms_body", body).putExtra(Intent.EXTRA_TEXT, body)
+      .putExtra("subject", subject).putExtra(Intent.EXTRA_SUBJECT, subject);
+  }
+
+  Intent incomingShare;
+  String shareToken;
+
+  private JSONObject readShare(Intent intent) throws Exception {
+    JSONObject draft = new JSONObject();
+    String text = intent.getStringExtra(Intent.EXTRA_TEXT);
+    if (text != null) {
+      if (text.length() > 10000) throw new IOException("TEXT_TOO_LONG");
+      draft.put("text",text);
+    }
+    if (intent.getType()!=null && intent.getType().startsWith("image/")) {
+      Uri uri = intent.getParcelableExtra(Intent.EXTRA_STREAM);
+      if (uri==null && intent.getClipData()!=null && intent.getClipData().getItemCount()>0)
+        uri=intent.getClipData().getItemAt(0).getUri();
+      if(uri==null || !"content".equals(uri.getScheme()) || (app.getPackageName()+".capture").equals(uri.getAuthority()))
+        throw new SecurityException("SHARE_PERMISSION_DENIED");
+      // Android can omit a temporary grant when the selected media row is already readable.
+      boolean publicImage="media".equals(uri.getAuthority()) && uri.getPath()!=null
+        && uri.getPath().matches("/[a-zA-Z0-9_-]+/images/media/[0-9]+") && photos.readable();
+      if(!publicImage && app.checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),
+          Intent.FLAG_GRANT_READ_URI_PERMISSION)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+        throw new SecurityException("SHARE_PERMISSION_DENIED");
+      String type=app.getContentResolver().getType(uri);
+      if(type==null || !type.startsWith("image/")) throw new IOException("TypeMismatchError");
+      try(InputStream in=app.getContentResolver().openInputStream(uri)) {
+        draft.put("image",readBlob(in,type,8*1024*1024)).put("name",displayName(uri));
+      }
+    }
+    if (!draft.has("image") && draft.optString("text").isEmpty())throw new IOException("EMPTY_SHARE");
+    return draft;
+  }
+
+  static JSONObject readBlob(InputStream in,String type,long limit) throws Exception {
+    if(in==null)throw new FileNotFoundException();
+    ByteArrayOutputStream data=new ByteArrayOutputStream();
+    byte[] buf=new byte[32768];int n;
+    while((n=in.read(buf))!=-1) {
+      if(data.size()+n>limit)throw new IOException("MEDIA_TOO_LARGE");
+      data.write(buf,0,n);
+    }
+    return new JSONObject().put("__vulpesBlobV1",true).put("type",type)
+      .put("base64",Base64.encodeToString(data.toByteArray(),Base64.NO_WRAP));
   }
 
   GeckoResult<Object> request(JSONObject message) {
@@ -42,25 +129,54 @@ final class AndroidServices {
       JSONObject p = message.optJSONObject("params");
       if (p == null) p = new JSONObject();
       switch (op) {
+        case "android.shareDraft":
+          if (shareToken == null || !shareToken.equals(p.getString("token"))) throw new IOException("SHARE_EXPIRED");
+          Intent shared = incomingShare;
+          if (p.optBoolean("done")) {
+            shared.setAction(Intent.ACTION_MAIN);
+            shared.removeExtra(Intent.EXTRA_STREAM);shared.removeExtra(Intent.EXTRA_TEXT);shared.setClipData(null);
+            incomingShare=null;shareToken=null;result.complete(null);
+          } else io.execute(() -> {
+            try { JSONObject draft=readShare(shared); main.post(()->result.complete(draft)); }
+            catch(Exception e){fail(result,e);}
+          });
+          break;
         case "android.personal":
           JSONObject personalParams = p;
           String operation = p.optString("operation");
           if (operation.equals("permission")) {
             String kind = p.getString("kind");
-            activity().permission(new String[]{AndroidPersonalData.permission(kind)}, granted -> {
-              try { personal.enable(kind, granted); result.complete(personal.status()); } catch (Exception e) { fail(result, e); }
+            String[] names = kind.equals("sms") ? new String[]{android.Manifest.permission.READ_SMS, android.Manifest.permission.RECEIVE_SMS}
+              : kind.equals("calls") ? new String[]{AndroidPersonalData.permission(kind),android.Manifest.permission.READ_PHONE_STATE}
+              : new String[]{AndroidPersonalData.permission(kind)};
+            activity().permission(names, granted -> {
+              try { personal.enable(kind, app.checkSelfPermission(AndroidPersonalData.permission(kind)) == android.content.pm.PackageManager.PERMISSION_GRANTED); result.complete(personal.status()); } catch (Exception e) { fail(result, e); }
             });
           } else if (operation.equals("status")) result.complete(personal.status());
           else if (operation.equals("disconnect")) {
             personal.enable(p.getString("kind"), false);
             result.complete(personal.status());
           }
+          else if (operation.equals("createContact") || operation.equals("editContact")) {
+            io.execute(() -> {
+              try {
+                Intent editor = personal.contactEditor(personalParams);
+                main.post(() -> {
+                  try {
+                    if (!personal.granted("contacts")) throw new SecurityException("ANDROID_DATA_PERMISSION_DENIED");
+                    activity().startActivity(editor);
+                    result.complete(null);
+                  } catch (Exception e) { fail(result, e); }
+                });
+              } catch (Exception e) { fail(result, e); }
+            });
+          }
           else if (operation.equals("open")) {
             activity().startActivity(personal.open(p));
             result.complete(null);
-          } else if (operation.equals("page")) io.execute(() -> {
+          } else if (operation.equals("page") || operation.equals("mmsPart")) io.execute(() -> {
             try {
-              JSONObject data = personal.page(personalParams);
+              JSONObject data = operation.equals("page") ? personal.page(personalParams) : personal.mmsPart(personalParams);
               main.post(() -> result.complete(data));
             } catch (Exception e) { fail(result, e); }
           });
@@ -110,13 +226,16 @@ final class AndroidServices {
           if (
             !numbers.matches("[+0-9*# ,;()-]{0,200}") || text.length() > 10000
           ) throw new IllegalArgumentException("INVALID_MESSAGE");
-          activity().startActivity(
-            new Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", numbers, null)).putExtra(
-              "sms_body",
-              text
-            )
-          );
-          result.complete(null);
+          JSONObject draft = p;
+          io.execute(() -> {
+            try {
+              Intent composer = messagingIntent(numbers, text, draft);
+              main.post(() -> {
+                try { activity().startActivity(composer); result.complete(null); }
+                catch (Exception e) { fail(result, e); }
+              });
+            } catch (Exception e) { fail(result, e); }
+          });
           break;
         case "android.dial":
           String number = p.getString("number");
@@ -140,8 +259,22 @@ final class AndroidServices {
             } catch (Exception e) { fail(result, e); }
           });
           break;
+        case "android.photoAccess":
+          if (photos.readable() && !p.optBoolean("askAgain")) {photos.observe();result.complete(true);break;}
+          android.content.SharedPreferences prefs=app.getSharedPreferences("photos",0);
+          if (!p.optBoolean("askAgain") && prefs.getBoolean("asked",false)) {result.complete(false);break;}
+          prefs.edit().putBoolean("asked",true).apply();
+          activity().permission(Build.VERSION.SDK_INT>=34 ? new String[]{photos.permission(),"android.permission.READ_MEDIA_VISUAL_USER_SELECTED"}:
+            new String[]{photos.permission()}, granted->{photos.observe();result.complete(photos.readable());});
+          break;
         case "android.media":
           JSONObject params = p;
+          if (params.optBoolean("publishPhoto") && Build.VERSION.SDK_INT<=28 && !photos.writable()) {
+            activity().permission(new String[]{"android.permission.WRITE_EXTERNAL_STORAGE"},granted->{
+              io.execute(()->{try { Object value=media(params);main.post(()->result.complete(value)); }catch(Exception e){fail(result,e);}});
+            });
+            break;
+          }
           io.execute(() -> {
             try {
               Object value = media(params);
@@ -409,6 +542,12 @@ final class AndroidServices {
           if (mime == null) mime = mime(name);
           if (!mime.startsWith(prefix(type))) throw new IOException("TypeMismatchError");
           name = UUID.randomUUID() + "-" + name.replaceAll("[^a-zA-Z0-9._-]", "_");
+          if (code==CAPTURE && photos.writable()) {
+            File photo=new File(uri.getPath());
+            if(photo.length()>MAX_MEDIA)throw new IOException("MEDIA_TOO_LARGE");
+            names.put(photos.save(name,mime,Files.readAllBytes(photo.toPath())));
+            continue;
+          }
           File target = path(type, name);
           try (
             InputStream in = code == CAPTURE
@@ -519,9 +658,13 @@ final class AndroidServices {
           ) rows.put(info(root, f));
         }
       }
+      if (p.optBoolean("sharedPhotos") && op.equals("enumerate") && (Build.VERSION.SDK_INT>=29 || photos.readable())) photos.list(rows,p.optString("name","").replaceFirst("^/sdcard/",""),p.optLong("since",0));
       return op.equals("usedSpace") ? used : rows;
     }
     File f = path(type, p.getString("name"));
+    String relative=root.toPath().relativize(f.toPath()).toString();
+    if (p.optBoolean("sharedPhotos") && !f.isFile() && (op.equals("get") || op.equals("delete")))
+      return photos.readOrDelete(op,relative);
     if (op.equals("get")) {
       if (!f.isFile()) throw new IOException("NotFoundError");
       if (f.length() > MAX_MEDIA) throw new IOException("MEDIA_TOO_LARGE_32_MIB");
@@ -547,7 +690,10 @@ final class AndroidServices {
       if (encoded.length() > (MAX_MEDIA * 4) / 3 + 4) throw new IOException(
         "MEDIA_TOO_LARGE_32_MIB"
       );
-      copy(new ByteArrayInputStream(Base64.decode(encoded, Base64.DEFAULT)), f);
+      byte[] bytes=Base64.decode(encoded, Base64.DEFAULT);
+      if (p.optBoolean("publishPhoto") && photos.writable() && !relative.startsWith(".") && !relative.contains("/."))
+        return photos.save(relative,blob.getString("type"),bytes);
+      copy(new ByteArrayInputStream(bytes), f);
       return "/sdcard/" + root.toPath().relativize(f.toPath());
     }
     throw new IllegalArgumentException("NotSupportedError");

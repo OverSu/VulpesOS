@@ -103,7 +103,7 @@ fullscreenButtons.info.onclick = function() {
 
 // Use the GestureDetector.js library to handle gestures.
 // This will generate tap, pan, swipe and transform events
-new GestureDetector(frames).startDetecting();
+new GestureDetector(frames, {scaleThreshold: 2}).startDetecting();
 
 var frameOffset = 0; // how far are the frames swiped side-to-side?
 

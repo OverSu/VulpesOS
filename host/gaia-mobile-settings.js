@@ -157,11 +157,12 @@
   Object.defineProperty(navigator,'mozMobileConnections',{value:[conn]});
   Object.defineProperty(navigator,'mozIccManager',{value:manager});
   Object.defineProperty(navigator,'mozMobileMessage',{value:{getSmscAddress:() => read('smsc').then(v=>({address:v.address || ''}))}});
-  let simRequest = 0;
+  let simRequest = 0, simReadSucceeded = false;
   async function refresh() {
     const revision = ++simRequest;
     const state = await read('sim');
     if (revision !== simRequest) return;
+    simReadSucceeded = true;
     const previous = conn.iccId;
     conn.radioState = state.radioEnabled ? 'enabled' : 'disabled';
     conn.dispatchEvent(new Event('radiostatechange'));
@@ -170,11 +171,42 @@
     manager.iccIds = conn.iccId ? [conn.iccId] : [];
     icc.cardState = !state.present ? 'absent' : state.pin === 'none' ? 'ready' : state.pin === 'pin' ? 'pinRequired' : state.pin === 'puk' ? 'pukRequired' : 'unknown';
     icc.iccInfo = {iccid:conn.iccId, spn:state.operator, msisdn:state.numbers?.[0] || '', iccType:'sim', isDisplaySpnRequired:true};
+    const carrier = conn.iccId && (state.networkName || state.operator);
+    conn.voice.network = carrier ? {longName:carrier} : null;
+    icc.iccInfo.isDisplaySpnRequired = !state.networkName;
+    conn.dispatchEvent(new Event('voicechange'));
     if (previous !== conn.iccId) manager.dispatchEvent(Object.assign(new Event(conn.iccId ? 'iccdetected' : 'iccundetected'),{iccId:conn.iccId || previous}));
     icc.dispatchEvent(new Event('cardstatechange')); icc.dispatchEvent(new Event('iccinfochange'));
   }
   let messageState, changing = false;
   async function messaging(panel) {
+    async function bind(selector, load, save) {
+      const field = panel.querySelector(selector);
+      if (!field || field.dataset.vulpesBound) return;
+      field.dataset.vulpesBound = 'true';
+      try {
+        let current = await load();
+        field.checked = current;
+        field.dataset.vulpesSupported = 'true';
+        field.disabled = false;
+        field.closest('li').removeAttribute('aria-disabled');
+        field.addEventListener('change', async event => {
+          event.stopImmediatePropagation();
+          field.disabled = true;
+          try { current = await save(field.checked); }
+          catch (error) { window.VulpesGaiaUI?.notice(error.message); }
+          finally { field.checked = current; field.disabled = false; }
+        }, true);
+      } catch (error) { console.warn('Message settings:', error.message); }
+    }
+    await Promise.all([
+      bind('[name="wap.push.enabled"]',
+        async () => (await call('settings.get', {key:'wap.push.enabled'})).value === true,
+        async enabled => { await call('settings.set', {values:{'wap.push.enabled':enabled}}); return enabled; }),
+      bind('#menuItem-cellBroadcast gaia-switch',
+        async () => (await read('cellBroadcastStatus')).enabled,
+        async enabled => (await call('platform.mobileSettings', {action:'cellBroadcast', enabled})).enabled)
+    ]);
     const control=panel.querySelector('[name="ril.sms.requestStatusReport.enabled"]');
     if (!control || control.dataset.vulpesBound) return;
     control.dataset.vulpesBound='true'; control.disabled=true;
@@ -535,7 +567,38 @@
     }
   });
   clock().catch(error=>console.warn('Clock settings:',error.message));
-  window.VulpesMobileSettings = {ready:refresh(), refresh, messaging, clock, panels:{call:callPanel,'call-forwarding':forwardingPanel,carrier:carrierPanel,'operator-settings':operatorPanel,'apn-settings':apnSettingsPanel,'apn-list':apnListPanel,'apn-editor':apnEditorPanel}};
+  // The radio socket may appear after Settings. Retry only the initial read,
+  // and stop once any request (including a SIM event) has supplied the state.
+  async function initialSimRead() {
+    for (const delay of [500, 1000, 2000, 4000, 5000, 5000, 5000, 5000]) {
+      try { await refresh(); } catch { /* The modem can still be starting. */ }
+      if (simReadSucceeded) return;
+      await new Promise(resolve => setTimeout(resolve, delay));
+      if (simReadSucceeded) return;
+    }
+    await refresh();
+  }
+  window.VulpesMobileSettings = {ready:initialSimRead(), refresh, messaging, clock, panels:{call:callPanel,'call-forwarding':forwardingPanel,carrier:carrierPanel,'operator-settings':operatorPanel,'apn-settings':apnSettingsPanel,'apn-list':apnListPanel,'apn-editor':apnEditorPanel}};
+  let pinDialogOpen = false, promptedCard;
+  addEventListener('panelready', async event => {
+    const panel = event.detail?.current;
+    if (panel !== '#simpin' && panel !== '#simpin-dialog') promptedCard = null;
+    if (panel !== '#sim-manager' && panel !== '#simpin') return;
+    try {
+      await refresh();
+      if (panel !== '#simpin' || !document.querySelector('#simpin.current') || pinDialogOpen) return;
+      const method = {pinRequired:'unlock_pin', pukRequired:'unlock_puk'}[icc.cardState];
+      if (!method) { promptedCard = null; return; }
+      const prompt = conn.iccId + ':' + method;
+      if (prompt === promptedCard) return;
+      promptedCard = prompt;
+      pinDialogOpen = true;
+      try {
+        const dialogs = await new Promise((resolve,reject) => require(['modules/dialog_service'],resolve,reject));
+        if (document.querySelector('#simpin.current')) await dialogs.show('simpin-dialog',{method,cardIndex:0});
+      } finally { pinDialogOpen = false; }
+    } catch (error) { console.warn('SIM settings:',error.message); }
+  });
   addEventListener('vulpes-service-event', event => {
     if (event.detail.type === 'sim-change') refresh().catch(console.warn);
   });

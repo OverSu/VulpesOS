@@ -24,3 +24,12 @@ footer small { display: block; }
 .shortcuts strong { font-size: .83rem; }
 footer { text-align: center; }
 :focus-visible { outline: 2px solid #006878; outline-offset: 2px; }
+
+:root[data-vulpes-theme="dark"] {
+  color-scheme: dark;
+  &, & body { background: #202426; color: #f0f3f4; }
+  & :is(.intro, .hint, footer, .languages button) { color: #c1ccce; }
+  & .languages button[aria-pressed=true] { color: #fff; }
+  & :is(.search, .shortcuts a, .search input) { background: #303638; color: #f0f3f4; border-color: #687578; }
+  & :focus-visible { outline-color: #74dce8; }
+}

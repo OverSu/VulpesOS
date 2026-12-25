@@ -19,13 +19,17 @@ from tundra import checked_source
 LIMIT = 64 * 1024**2
 
 
-def trust(key, seq, base, feed, installed):
+def trust(key, seq, base, feed, installed, channel='preview'):
     der = subprocess.check_output(['openssl','pkey','-pubin','-in',key,'-outform','DER'])
     if len(der) != 44 or der[:12] != bytes.fromhex('302a300506032b6570032100'):
         raise ValueError('Expected an Ed25519 public key')
     if seq < 1 or not base or urlsplit(feed).scheme != 'https':
         raise ValueError('Invalid policy')
-    return dict(key=der[12:].hex(), sequence=seq, channel='preview', base=base, feed=feed, installed=installed)
+    policy = dict(key=der[12:].hex(), sequence=seq, channel=channel, base=base, feed=feed, installed=installed)
+    feeds = {name: f'https://update.vulpes-os.org/sargo/{name}.json' for name in ('stable', 'preview', 'arctic')}
+    if feed == feeds[channel]:
+        policy['channels'] = feeds
+    return policy
 
 
 def add_client(files, policy):
@@ -73,9 +77,11 @@ def main():
     p.add_argument('--public-key',type=Path,default=HERE/'sargo-preview.pub')
     p.add_argument('--sequence',type=int,required=True)
     p.add_argument('--base',required=True,help='Immutable rootfs/engine compatibility identifier')
-    p.add_argument('--feed',default='https://update.vulpes-os.org/sargo/preview.json')
+    p.add_argument('--feed')
+    p.add_argument('--channel', choices=('stable','preview','arctic'), default='preview')
     p.add_argument('--ram-trial',action='store_true')
     empty = sub.add_parser('empty', help='Sign a catalog with no available update')
+    empty.add_argument('--channel', choices=('stable','preview','arctic'), default='preview')
     empty.add_argument('--key', type=Path, required=True)
     q = sub.add_parser('sign')
     for arg in ('image','key','output'):
@@ -84,10 +90,10 @@ def main():
     q.add_argument('--version',required=True)
     args = parser.parse_args()
     if args.command == 'empty':
-        print(signed_catalog(dict(format=1, device='sargo', channel='preview', updates=[]), args.key), end='')
+        print(signed_catalog(dict(format=1, device='sargo', channel=args.channel, updates=[]), args.key), end='')
         return
     if args.command == 'policy':
-        print(json.dumps(trust(args.public_key,args.sequence,args.base,args.feed,not args.ram_trial),indent=2))
+        print(json.dumps(trust(args.public_key,args.sequence,args.base,args.feed or f'https://update.vulpes-os.org/sargo/{args.channel}.json',not args.ram_trial,args.channel),indent=2))
         return
     if urlsplit(args.url).scheme != 'https' or not 0 < args.image.stat().st_size <= LIMIT:
         raise ValueError('Invalid image or download URL')
@@ -108,7 +114,7 @@ def main():
         catalog = signed_catalog(data, args.key)
         args.output.mkdir(parents=True,exist_ok=False)
         (args.output/'boot.img').write_bytes(img)
-        (args.output/'preview.json').write_text(catalog)
+        (args.output/(cfg['channel'] + '.json')).write_text(catalog)
 
 
 if __name__ == '__main__':

@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">Vulpes OS - Preview</string>
     <color name="launcher_background">#10243A</color>
+    <string name="sms_channel">Incoming messages</string>
+    <string name="received_mms">Multimedia message</string>
+    <string name="share_messages">Messages Vulpes</string>
 </resources>

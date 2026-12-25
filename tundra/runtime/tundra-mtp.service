@@ -1,0 +1,12 @@
+[Unit]
+Description=Vulpes USB file transfer
+
+[Service]
+Type=notify
+NotifyAccess=all
+ExecStart=/usr/bin/python3 /etc/tundra/usb-mtp.py
+RuntimeDirectory=tundra-mtp
+KillMode=mixed
+TimeoutStartSec=15
+PrivateMounts=yes
+NoNewPrivileges=yes

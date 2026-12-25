@@ -76,10 +76,15 @@ class WakeRecovery:
             self.deadline = None
             if int((BACKLIGHT/'brightness').read_text()) == 0:
                 control({'operation':'screen', 'enabled':True, 'level':0.5})
+                return True
+        return False
 
 wake_recovery = WakeRecovery()
 
+session_idle = None
+
 def control(p):
+    global session_idle
     if p.get('operation') == 'screen':
         enabled, level = p.get('enabled'), p.get('level')
         if type(enabled) is not bool or type(level) not in (int, float) or not 0 <= level <= 1:
@@ -87,7 +92,8 @@ def control(p):
         wake_recovery.deadline = None
         maximum = int((BACKLIGHT/'max_brightness').read_text())
         (BACKLIGHT/'brightness').write_text(str(max(1, round(maximum * level)) if enabled else 0))
-        set_session_idle(not enabled)
+        if session_idle != (not enabled) and set_session_idle(not enabled):
+            session_idle = not enabled
     elif p.get('operation') == 'vibrate':
         vibration.start(p.get('pattern'))
     elif p.get('operation') == 'volume':
@@ -173,6 +179,7 @@ def serve():
             if supply is not None:
                 supply.close()
             print(f'Power-supply events unavailable: {error}', flush=True)
+        wake_keys = set()
         last_supply = supply_state()
         for device in Path('/sys/class/input').glob('event*'):
             if (device/'device/name').read_text().strip() not in ('qpnp_pon', 'gpio-keys'):
@@ -194,7 +201,10 @@ def serve():
                             reply = {'ok': True, 'result': result}
                         except Exception:
                             reply = {'ok': False, 'error': 'HARDWARE_REQUEST_FAILED'}
-                        conn.sendall((json.dumps(reply)+'\n').encode())
+                        try:
+                            conn.sendall((json.dumps(reply)+'\n').encode())
+                        except (BrokenPipeError, ConnectionResetError):
+                            pass  # The Gecko request may have timed out during resume.
                 elif key.fileobj is supply:
                     try:
                         message, sender = supply.recvfrom(16384)
@@ -218,10 +228,16 @@ def serve():
                             # Recover independently only if its screen command never arrives.
                             if code == 116 and value == 1 and int((BACKLIGHT/'brightness').read_text()) == 0:
                                 wake_recovery.arm(time.monotonic())
-                            append_event(event)
+                                wake_keys.add(key.fd)
+                                append_event('screen-wake-request', at=time.time())
+                            elif code == 116 and value == 0 and key.fd in wake_keys:
+                                wake_keys.discard(key.fd)
+                            else:
+                                append_event(event)
             if vibration.deadline is not None:
                 vibration.advance(time.monotonic())
-            wake_recovery.advance(time.monotonic())
+            if wake_recovery.advance(time.monotonic()):
+                append_event('screen-wake-recovered', at=time.time())
             if previous_sequence != state['sequence']:
                 publish()
 

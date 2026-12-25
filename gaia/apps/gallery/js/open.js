@@ -172,7 +172,7 @@
                                     CONFIG_REQUIRED_EXIF_PREVIEW_HEIGHT);
       }
 
-      var gestureDetector = new GestureDetector(frame.container);
+      var gestureDetector = new GestureDetector(frame.container, {scaleThreshold: 2});
       gestureDetector.startDetecting();
       frame.container.addEventListener('dbltap', handleDoubleTap);
       frame.container.addEventListener('transform', handleTransform);

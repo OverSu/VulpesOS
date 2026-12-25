@@ -203,6 +203,13 @@ class Slots:
 class Updater:
     def __init__(self, directory, policy, slots, opener=fetch):
         self.dir, self.policy, self.slots, self.open = directory, policy, slots, opener
+        self.policy = dict(policy) if policy.get('channels') else policy
+        self.channels = policy.get('channels', {})
+        self.channel_file = directory / 'channel.json'
+        if self.channels and self.channel_file.exists():
+            channel = json.loads(self.channel_file.read_text())
+            if channel in self.channels:
+                self.policy.update(channel=channel, feed=self.channels[channel])
         self.lock = threading.RLock()
         self.cancel = threading.Event()
         self.busy = False
@@ -237,9 +244,10 @@ class Updater:
             self.state = state
 
     def snapshot(self):
+        extra = {'channel': self.policy['channel']} if self.channels else {}
         if self.content.get('sequence', 0) > self.policy['sequence']:
-            return {**self.state, 'installedVersion':self.content['version']}
-        return dict(self.state)
+            return {**self.state, **extra, 'installedVersion':self.content['version']}
+        return {**self.state, **extra}
 
     def already_applied(self, manifest):
         return manifest['sequence'] <= self.content.get('sequence', 0)
@@ -395,6 +403,16 @@ class Updater:
 
     def request(self, action):
         with self.lock:
+            if action.startswith('channel-'):
+                channel = action.removeprefix('channel-')
+                if (channel in self.channels and channel != self.policy['channel'] and not self.busy
+                        and self.state['status'] not in ('pending', 'validating', 'wallpaper-ready')):
+                    self.set('idle')
+                    for name in ('feed.json', 'boot.img', 'boot.part'):
+                        (self.dir / name).unlink(missing_ok=True)
+                    atomic(self.channel_file, channel)
+                    self.policy.update(channel=channel, feed=self.channels[channel])
+                return self.snapshot()
             if self.state['status'] == 'wallpaper-ready':
                 if action == 'install' and not self.busy:
                     if 'sequence' in self.state:
@@ -483,7 +501,7 @@ def main():
             stream.settimeout(3)
             try:
                 cmd = json.loads(stream.makefile('rb').readline(257))['action']
-                if cmd not in ('status','scheduled-check','check','download','install','cancel'):
+                if cmd not in ('status','scheduled-check','check','download','install','cancel','channel-stable','channel-preview','channel-arctic'):
                     raise ValueError()
                 result = updater.request(cmd)
                 stream.sendall(json.dumps(result).encode()+b'\n')

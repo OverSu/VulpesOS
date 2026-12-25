@@ -46,11 +46,59 @@ def invoke(address, types, *args):
 def orientation(x, y, z):
     # Reject flat poses, diagonal transitions and large transient accelerations.
     dominant, minor = max(abs(x), abs(y)), min(abs(x), abs(y))
-    if dominant < 6 or dominant < abs(z) or dominant - minor < 2 or dominant > 13:
+    if dominant < 7 or dominant < abs(z) * 1.3 or minor > dominant * 0.6 or dominant > 13:
         return None
     if abs(y) > abs(x):
         return 'normal' if y > 0 else 'bottom-up'
     return 'right-up' if x > 0 else 'left-up'
+
+
+class RotationFilter:
+    def __init__(self):
+        self.candidate = None
+        self.since = 0
+        self.previous_stamp = None
+        self.previous_orientation = None
+        self.last_change = 0
+        self.last = None
+
+    def change(self, value, timestamp):
+        gap = self.previous_stamp is None or not 0 <= timestamp - self.previous_stamp <= 3000000000
+        self.previous_stamp = timestamp
+        if value != self.candidate or gap:
+            self.candidate, self.since = value, timestamp
+        returning = value == self.previous_orientation and timestamp - self.last_change < 2500000000
+        dwell = 1000000000 if returning else 400000000
+        if value and value != self.last and timestamp - self.since >= dwell:
+            self.previous_orientation, self.last_change = self.last, timestamp
+            self.last = value
+            return value
+        return None
+
+
+def magnetic_orientation(gravity, magnetic):
+    """Gaia orientation angles relative to magnetic north (device axes)."""
+    length = math.hypot(*gravity)
+    if not 6 <= length <= 14:
+        return None
+    x, y, z = (v / length for v in gravity)
+    mx, my, mz = magnetic
+    east = (my*z - mz*y, mz*x - mx*z, mx*y - my*x)
+    norm = math.hypot(*east)
+    if not math.isfinite(norm) or norm < 1:
+        return None
+    ex, ey, ez = (v / norm for v in east)
+    north_y = z*ex - x*ez
+    if math.hypot(ey, north_y) < 0.01:
+        return None
+    alpha = math.degrees(math.atan2(-ey, north_y)) % 360
+    beta = math.degrees(math.asin(max(-1, min(1, y))))
+    gamma = math.degrees(math.atan2(-x, z))
+    if abs(gamma) > 90:
+        gamma += -180 if gamma > 0 else 180
+        beta = (180 - beta + 180) % 360 - 180
+        alpha = (alpha + 180) % 360
+    return dict(alpha=alpha, beta=beta, gamma=gamma)
 
 
 def main():
@@ -61,6 +109,9 @@ def main():
     sensors = C.POINTER(Sensor)()
     count = invoke(module.contents.get_list, [PTR, PTR], module, C.byref(sensors))
     handle = next(sensor.handle for sensor in sensors[:count] if sensor.type == ACCELEROMETER)
+    magnet = next((s.handle for s in sensors[:count] if s.type == 2 and not (s.flags & 1)), None)
+    magnetic = None
+    compass_active = False
     light = next((s.handle for s in sensors[:count] if s.type == 5 and not (s.flags & 1)), None)
     lease = Path('/run/user/32011/vulpes-light-request')
     lux = Path('/run/tundra/display-lux')
@@ -78,7 +129,7 @@ def main():
         invoke(api.activate, [PTR, C.c_int, C.c_int], device, handle, 1)
         events = (Event * 16)()
         state = Path('/run/tundra/display-orientation')
-        last = candidate = None
+        rotations = RotationFilter()
         first_sample = True
         while True:
             count = invoke(api.poll, [PTR, PTR, C.c_int], device, events, len(events))
@@ -86,7 +137,7 @@ def main():
             if check_leases:
                 next_check = time.monotonic() + 1
                 try:
-                    requested = time.time() - motion_lease.stat().st_mtime < 4
+                    requested = 0 <= time.time() - motion_lease.stat().st_mtime < 4
                 except FileNotFoundError:
                     requested = False
                 if requested != motion_active:
@@ -98,6 +149,20 @@ def main():
                         print(f'Accelerometer rate change: {error}', flush=True)
                     motion_active = requested
                     motion_file.unlink(missing_ok=True)
+            if magnet is not None and check_leases:
+                try:
+                    wanted = 0 <= time.time() - Path('/run/user/32011/vulpes-compass-request').stat().st_mtime < 4
+                except FileNotFoundError:
+                    wanted = False
+                if wanted != compass_active:
+                    try:
+                        if wanted:
+                            invoke(api.batch, [PTR, C.c_int, C.c_int, C.c_int64, C.c_int64], device, magnet, 0, 100000000, 0)
+                        invoke(api.activate, [PTR, C.c_int, C.c_int], device, magnet, int(wanted))
+                        compass_active = wanted
+                    except OSError as error:
+                        print(f'Magnetometer: {error}', flush=True)
+                    magnetic = None
             if light is not None and check_leases:
                 try:
                     wanted = time.time() - lease.stat().st_mtime < 15
@@ -118,6 +183,9 @@ def main():
                         if not wanted:
                             lux.unlink(missing_ok=True)
             for event in events[:count]:
+                if compass_active and event.handle == magnet and event.type == 2:
+                    magnetic = (event.timestamp, tuple(event.values[:3]))
+                    continue
                 if light_active and event.handle == light and event.type == 5:
                     value = event.values[0]
                     if math.isfinite(value) and value >= 0:
@@ -133,17 +201,17 @@ def main():
                 if motion_active and all(math.isfinite(v) for v in event.values[:3]):
                     sample = dict(stamp=str(event.timestamp), time=round(time.time()*1000),
                                   x=event.values[0], y=event.values[1], z=event.values[2])
+                    if magnetic and abs(event.timestamp - magnetic[0]) < 500000000:
+                        sample['orientation'] = magnetic_orientation(event.values[:3], magnetic[1])
                     tmp = motion_file.with_suffix('.tmp')
                     tmp.write_text(json.dumps(sample))
                     tmp.replace(motion_file)
                 value = orientation(*event.values[:3])
-                if value and value == candidate and value != last:
+                if rotations.change(value, event.timestamp):
                     tmp = state.with_suffix('.tmp')
                     tmp.write_text(value)
                     tmp.replace(state)
                     print(f"Orientation: {value}", flush=True)
-                    last = value
-                candidate = value
     finally:
         invoke(api.close, [PTR], device)
 

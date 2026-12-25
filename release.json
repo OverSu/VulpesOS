@@ -1,15 +1,15 @@
 {
   "gaia": "2.7.0",
   "channel": "preview",
-  "revision": 28,
-  "androidVersionCode": 28,
+  "revision": 29,
+  "androidVersionCode": 29,
   "geckoview": "161.0.20261118180411",
   "engineAlignment": {
     "family": "161",
     "patchParity": true,
     "reason": "Desktop, Sargo and Android ship Gecko 161.0."
   },
-  "version": "2.7-preview.28",
+  "version": "2.7.0-prerelease.29",
   "adapters": {
     "desktop": "0.1.0-dev",
     "android": "0.1.0-dev",

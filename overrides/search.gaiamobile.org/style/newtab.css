@@ -226,7 +226,8 @@ body:not(.private) {
   overflow: visible;
   display: flow-root;
   background: var(--primary-background-color);
-  padding: 0 0 max(1.6rem, env(safe-area-inset-bottom));
+  /* Keep the final history link above Gaia’s browser action row. */
+  padding: 0 0 calc(5rem + max(1.6rem, env(safe-area-inset-bottom)));
 }
 body:not(.private) #history-heading,
 body:not(.private) #history h3:first-child {
@@ -243,7 +244,23 @@ body:not(.private) #history .meta, body:not(.private) #history h3 { color: #525c
 body:not(.private) #history { margin-top: 0; }
 #vulpes-local-home { display: block; width: 100%; height: auto; border: 0; }
 #history { padding: 0 1rem; }
-#top-sites-header, #top-sites, body.private #vulpes-local-home,
-body.private #history, body.private #history-heading,
+body:not(.private) :is(#top-sites-header, #top-sites),
+body.private #vulpes-local-home,
+body.private:not(:has(#top-sites .top-site)) #top-sites-header,
 body:not(:has(#history .result)) #history-heading { display: none; }
 html, body { overscroll-behavior-y: contain; }
+
+html[data-vulpes-theme="dark"], html[data-vulpes-theme="dark"] body:not(.private) {
+  color-scheme: dark;
+  --primary-background-color: #202426;
+  --history-result-title-color: #f0f3f4;
+  --divider-color: #566164;
+  background: var(--primary-background-color);
+}
+html[data-vulpes-theme="dark"] body:not(.private) :is(#history-heading, #history h3, #history .meta) {
+  color: #c1ccce;
+}
+html:has(body.private), body.private { background: #392e54; --vulpes-navigation-background: #392e54; }
+
+body.private:not(:has(#top-sites .top-site, #history .result)) #private-empty { display: block; }
+#private-empty { display: none; text-align: center; padding: 2rem; color: #eee; }

@@ -4,6 +4,158 @@
 
 Les nouveautés, par date et par plateforme. Dans chaque groupe : Add, Change, Fix, Note, Test. Les entrées décrivent la situation à leur date ; une correction en développement nécessite une nouvelle version installée.
 
+<a id="2.7.0-prerelease.29"></a>
+
+## 25/12/2026 · 2.7.0-prerelease.29 · Version publiée
+
+[Release](https://nnsprod.com/git/oversu/VulpesOS/releases/tag/v2.7.0-prerelease.29)
+
+### ![Toutes les plateformes](https://img.shields.io/badge/Toutes%20les%20plateformes-2563EB?style=flat-square)
+
+- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) Le Marketplace indique les applications déjà installées.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les notifications acquittées libèrent l’indicateur bleu.
+
+### ![Android](https://img.shields.io/badge/Android-2563EB?style=flat-square)
+
+- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) Sur Android, Vulpes peut afficher les contacts et les conversations du téléphone avec les autorisations correspondantes.
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Change](https://img.shields.io/badge/Change-0366D6?style=flat-square) Le Pixel propose les canaux OTA Stable, Preview et Arctic.
+
+<a id="development-2026-12-25-shared"></a>
+
+## 25/12/2026 · En développement
+
+### ![Toutes les plateformes](https://img.shields.io/badge/Toutes%20les%20plateformes-2563EB?style=flat-square)
+
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Pixel 3a : choix du canal de mise à jour Stable, Preview ou Arctic.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Version de développement : **2.7.0-prerelease.29-dev**. À la publication : **2.7.0-prerelease.29**. Les prochaines préversions suivent la même numérotation.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Le Marketplace accepte les anciennes applications privilégiées en mode web et leur propose un stockage de fichiers privé.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Une notification reçue deux fois pouvait laisser le bandeau bleu après sa suppression.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les applications archivées qui font vibrer les touches, dont Calculator, fonctionnent aussi sur un appareil sans vibreur accessible.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) L’onglet privé affiche les sites fréquents et l’historique disponibles, ou un message si la liste est vide. (#193)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Marketplace : la barre de navigation reprend le gris des boutons Annuler et Installer.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Marketplace : vérification sur la fiche et notification du résultat de l’installation.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Marketplace : écran hors connexion au style de Gaia.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Marketplace : l’indicateur de vérification tourne après le texte du bouton.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Navigation privée : la barre d’accueil reprend le violet de l’onglet.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Marketplace : la fiche indique si l’application est déjà installée.
+- ![Change](https://img.shields.io/badge/Change-52677D?style=flat-square) Le lien Contributeurs dans Informations ouvre les crédits de Vulpes OS et de Mozilla.
+
+<a id="development-2026-12-25-sargo"></a>
+
+## 25/12/2026 · En développement
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les paramètres distinguent la capacité du volume utilisateur et l’espace disponible. (#190)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le partage USB reprend après désactivation et protège la copie pendant la veille automatique. (#188)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La fenêtre de Gaia suit de nouveau les changements d’orientation. (#185)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Téléchargements affiche les fichiers copiés par USB et permet d’ouvrir les images dans Galerie. (#188)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les photos, vidéos et morceaux copiés par USB apparaissent dans leurs applications. (#188)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le fond d’écran garde sa taille à l’ouverture des applications récentes. (#200)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le réveil de secours réactive aussi le tactile dans Gaia. (#199)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Une pression sur Marche/Arrêt lorsque l’écran est éteint demande uniquement son réveil. (#192)
+
+<a id="development-2026-12-25-host"></a>
+
+## 25/12/2026 · En développement
+
+### ![Bureau et modèles](https://img.shields.io/badge/Bureau%20et%20mod%C3%A8les-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le contenu de la page web reste visible derrière le tiroir de notifications. (#194)
+
+<a id="development-2026-12-23-sargo"></a>
+
+## 23/12/2026 · En développement
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Change](https://img.shields.io/badge/Change-64748B?style=flat-square) Stockage : la migration de 2 à 43 Gio vérifie une copie des données du Pixel. (#190)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Rotation : Gaia redimensionne sa fenêtre sans repositionnement supplémentaire. (#185)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Stockage USB : l’état apparaît sous le commutateur et le dossier partagé signale les nouveaux fichiers. (#188)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) MMS : nouvelle tentative si la connexion mobile échoue avant l’envoi.
+
+<a id="development-2026-12-23-shared"></a>
+
+## 23/12/2026 · En développement
+
+### ![Toutes les plateformes](https://img.shields.io/badge/Toutes%20les%20plateformes-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Messages : le champ multiligne conserve la majuscule de début de phrase après l’ajout d’une pièce jointe.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Accueil : la grille se redimensionne sans défilement animé à la rotation.
+
+<a id="development-2026-12-22-shared"></a>
+
+## 22/12/2026 · En développement
+
+### ![Toutes les plateformes](https://img.shields.io/badge/Toutes%20les%20plateformes-2563EB?style=flat-square)
+
+- ![Add](https://img.shields.io/badge/Add-287D58?style=flat-square) Le nouvel onglet et son historique suivent le thème clair, sombre ou système. (#15)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Une adresse IPv4 ou IPv6 saisie sur l’accueil ouvre le site.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La langue choisie dans Gaia reste prioritaire sur la page de démarrage.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Une sélection qui déborde du champ actif est ignorée par le clavier.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le clavier rejette les dictionnaires tronqués à l’installation. (#27)
+
+<a id="development-2026-12-22-host"></a>
+
+## 22/12/2026 · En développement
+
+### ![Bureau et modèles](https://img.shields.io/badge/Bureau%20et%20mod%C3%A8les-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les libellés vCard entre guillemets peuvent contenir un point-virgule.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le stockage est recalculé après un retour en arrière de l’horloge.
+
+<a id="development-2026-12-22-sargo"></a>
+
+## 22/12/2026 · En développement
+
+### ![Pixel 3a](https://img.shields.io/badge/Pixel%203a-2563EB?style=flat-square)
+
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Gestion SIM affiche le nom du réseau ou, à défaut, celui de la SIM. (#176)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La barre de navigation du Marketplace retrouve son fond noir. (#182)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les deux barres de défilement de l’accueil utilisent la même couleur. (#183)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le sélecteur de sons ne répète plus les listes à la réouverture. (#178)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le zoom à deux doigts suit les petits mouvements dans Galerie. (#179)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La barre d’état reste visible et suit la couleur de la vue dans Photo, Galerie et Vidéos. (#180)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les pages épinglées peuvent être réordonnées en mode édition. (#186)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La rotation attend une position stable du Pixel. (#185)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les nouvelles images Sargo prévoient 43 Gio pour les données. (#190)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les fichiers reçus par USB apparaissent dans Paramètres → Téléchargements. (#188)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Messages propose une majuscule au début des phrases SMS.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) MMS : les numéros de contact avec espaces sont acceptés à l’envoi.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Stockage USB affiche son état sous le commutateur. (#188)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Les aperçus des applications récentes conservent les indicateurs de la barre d’état. (#191)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Le tiroir de notifications garde la priorité pendant sa fermeture dans le Marketplace. (#181)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La recherche de l’accueil conserve le cadrage du fond d’écran à l’ouverture du clavier. (#177)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La dernière visite de l’historique défile au-dessus des commandes du navigateur. (#157)
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) Un bouton Retour est disponible dans les pages du catalogue Marketplace intégré. (#138)
+
+<a id="development-2026-12-22-beatles"></a>
+
+## 22/12/2026 · En développement
+
+### ![Nokia 2720 Flip](https://img.shields.io/badge/Nokia%202720%20Flip-2563EB?style=flat-square)
+
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Volume − puis touche rouge capture l’écran du Nokia 2720 Flip. (#52)
+
+<a id="development-2026-12-21-android-contacts"></a>
+
+## 21/12/2026 · En développement
+
+### ![Android](https://img.shields.io/badge/Android-26764a?style=flat-square)
+
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Créez ou modifiez une fiche dans le carnet Android depuis Contacts.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Les SMS et MMS Android apparaissent dans la même conversation. Envoyez une photo depuis Gaia avec votre messagerie Android.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Le launcher propose les autorisations Android au premier démarrage.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Touchez la notification Vulpes d’un SMS reçu pour ouvrir sa conversation dans Messages.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Depuis le journal Android, retrouvez le contact et la SIM, rappelez ou préparez un SMS.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Touchez la notification d’un MMS téléchargé pour retrouver sa photo dans Messages.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Partagez un lien ou une image depuis Android vers un brouillon Messages.
+- ![Add](https://img.shields.io/badge/Add-238636?style=flat-square) Galerie affiche les photos Android autorisées. Les clichés de Vulpes apparaissent aussi dans Android.
+- ![Fix](https://img.shields.io/badge/Fix-52677D?style=flat-square) La liste se rafraîchit aussi après la modification d’une fiche ouverte.
+
 <a id="2.7-preview.28"></a>
 
 ## 21/12/2026 · 2.7-preview.28 · Version publiée

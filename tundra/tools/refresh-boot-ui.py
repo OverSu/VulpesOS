@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shlex
+import runpy
 import shutil
 import stat
 import subprocess
@@ -69,20 +70,25 @@ def main():
         files['native-root.sh']['data']=script
         native_sources = {}
         if args.settings_adapters:
-            names = ['radio-control.py','sms-inbox.py','bluetooth-control.py','mms-control.py','sargo-nfc.py','wifi-control.py','mobile-settings.py','camera-preview.py']
+            names = ['sargo-orientation.py','radio-control.py','sms-inbox.py','bluetooth-control.py','mms-control.py','sargo-nfc.py','wifi-control.py','mobile-settings.py','camera-preview.py']
             native_sources = {'etc/tundra/'+name: ROOT/'runtime'/name for name in names}
+            native_sources['etc/tundra/usb-mtp.py']=ROOT/'runtime/usb-mtp.py'
+            native_sources['etc/systemd/system/tundra-mtp.service']=ROOT/'runtime/tundra-mtp.service'
             native_sources['etc/systemd/system/tundra-nfc.service']=ROOT/'runtime/tundra-nfc.service'
             native_sources['etc/NetworkManager/NetworkManager.conf']=ROOT/'runtime/sargo-network-manager.conf'
             native_sources['etc/NetworkManager/conf.d/80-vulpes-hotspot.conf']=ROOT/'runtime/hotspot-firewall.conf'
             native_sources['etc/systemd/system/tundra-radio.service.d/clock.conf']=ROOT/'runtime/clock-service.conf'
+            packages=runpy.run_path(str(ROOT/'runtime/runtime-packages.py'))
+            packages['stage'](temp/'mtp', packages=packages['MTP_PACKAGES'])
+            responder_files={path:temp/'mtp'/path for path in packages['MTP_FILES']}
             aliases={'usr/sbin/'+name:name+'-legacy' for name in ('iptables','ip6tables')}
             buffer = io.BytesIO()
             with tarfile.open(fileobj=io.BytesIO(original['native-config.tar']['data'])) as source, tarfile.open(fileobj=buffer,mode='w') as target:
                 for member in source.getmembers():
-                    if member.name in native_sources or member.name in aliases: continue
+                    if member.name in native_sources or member.name in responder_files or member.name in aliases: continue
                     target.addfile(member,source.extractfile(member) if member.isfile() else None)
-                for name,path in native_sources.items():
-                    content=path.read_bytes();info=tarfile.TarInfo(name);info.mode=0o644;info.size=len(content)
+                for name,path in (native_sources | responder_files).items():
+                    content=path.read_bytes();info=tarfile.TarInfo(name);info.mode=0o755 if name in ("usr/bin/umtprd", "usr/lib/vulpes-mtp/ld-musl-aarch64.so.1") else 0o644;info.size=len(content)
                     info.uid=info.gid=0;target.addfile(info,io.BytesIO(content))
                 for name,link in aliases.items():
                     info=tarfile.TarInfo(name);info.type=tarfile.SYMTYPE;info.linkname=link;info.mode=0o777
@@ -117,7 +123,7 @@ def main():
     for name in hashes:
         target=out/'sources'/name;target.parent.mkdir(parents=True,exist_ok=True)
         shutil.copy2(ROOT.parent/name,target)
-    for path in (Path(__file__).resolve(),ROOT/'tools/kernel_cmdline.py',ROOT/'tools/shared_ui.py',*native_sources.values(),*([ROOT/'runtime/prepare-native.py'] if args.settings_adapters else [])):
+    for path in (Path(__file__).resolve(),ROOT/'tools/kernel_cmdline.py',ROOT/'tools/shared_ui.py',*native_sources.values(),*([ROOT/'runtime/prepare-native.py',ROOT/'runtime/runtime-packages.py'] if args.settings_adapters else [])):
         target=out/'sources'/path.relative_to(ROOT.parent)
         target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(path,target)
         build['sources'][str(path.relative_to(ROOT))]=digest(path)

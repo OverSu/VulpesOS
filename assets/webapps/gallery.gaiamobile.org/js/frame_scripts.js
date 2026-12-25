@@ -582,11 +582,12 @@ var GestureDetector = (function() {
       // the transforms are too jittery even when you try to hold your
       // fingers still.
       if (!d.scaled) {
-        if (abs(distance - d.startDistance) > GD.SCALE_THRESHOLD) {
+        if (abs(distance - d.startDistance) > (d.options.scaleThreshold ?? GD.SCALE_THRESHOLD)) {
           d.scaled = true;
           d.startDistance = d.lastDistance =
-            floor(d.startDistance +
-                  GD.THRESHOLD_SMOOTHING * (distance - d.startDistance));
+            d.options.scaleThreshold == null ?
+              floor(d.startDistance + GD.THRESHOLD_SMOOTHING * (distance - d.startDistance)) :
+              Math.max(1, d.startDistance);
         } else {
           distance = d.startDistance;
         }
@@ -2313,7 +2314,7 @@ fullscreenButtons.info.onclick = function() {
 
 // Use the GestureDetector.js library to handle gestures.
 // This will generate tap, pan, swipe and transform events
-new GestureDetector(frames).startDetecting();
+new GestureDetector(frames, {scaleThreshold: 2}).startDetecting();
 
 var frameOffset = 0; // how far are the frames swiped side-to-side?
 

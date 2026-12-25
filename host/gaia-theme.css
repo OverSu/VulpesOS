@@ -376,13 +376,13 @@ html[data-vulpes-home-overlay][data-vulpes-layout="standard"][data-vulpes-app="h
 :root:is([data-vulpes-app="communications"], [data-vulpes-app="sms"], [data-vulpes-app="calendar"]) {
   --vulpes-navigation-background: #fff;
 }
-:root:is([data-vulpes-app="settings"], [data-vulpes-app="email"], [data-vulpes-app="search"], [data-vulpes-app="marketplace"]) {
+:root:is([data-vulpes-app="settings"], [data-vulpes-app="email"], [data-vulpes-app="search"]) {
   --vulpes-navigation-background: transparent;
 }
 :root[data-vulpes-app="fm"] { --vulpes-navigation-background: #2f3337; }
 :root[data-vulpes-app="costcontrol"] { --vulpes-navigation-background: #4d4d4d; }
 :root[data-vulpes-app="gallery"] { --vulpes-navigation-background: #040505; }
-:root:is([data-vulpes-app="camera"], [data-vulpes-app="clock"]) { --vulpes-navigation-background: #000; }
+:root:is([data-vulpes-app="camera"], [data-vulpes-app="clock"], [data-vulpes-app="marketplace"]) { --vulpes-navigation-background: #000; }
 :root:is([data-vulpes-app="music"], [data-vulpes-app="video"]) { --vulpes-navigation-background: #2d2d2d; }
 :root[data-vulpes-theme="dark"]:is([data-vulpes-app="communications"], [data-vulpes-app="sms"], [data-vulpes-app="calendar"]) {
   --vulpes-navigation-background: var(--vulpes-surface);
@@ -421,6 +421,20 @@ html[data-vulpes-home-overlay][data-vulpes-layout="standard"][data-vulpes-app="h
   @container home-grid (min-width: 640px) { #apps { --home-columns: 5; } }
   @container home-grid (min-width: 800px) { #apps { --home-columns: 6; } }
   @container home-grid (min-width: 960px) { #apps { --home-columns: 8; } }
+}
+
+/* The About card uses Settings colours in both themes. Gaia embeds the
+   original brand colours inline in the packaged panel. */
+:root[data-vulpes-app="settings"] #about .vulpes-brand {
+  background: var(--vulpes-surface, #f2f3f3) !important;
+  color: var(--vulpes-text, #333333) !important;
+}
+:root[data-vulpes-app="settings"] #about .vulpes-brand > h2 {
+  background: transparent !important;
+  color: inherit !important;
+}
+:root[data-vulpes-app="settings"] #about .vulpes-brand > p {
+  color: var(--vulpes-muted, #505859) !important;
 }
 
 /* Use the Settings description colours for short and multiline OTA results. */
@@ -512,4 +526,55 @@ html[data-vulpes-home-overlay][data-vulpes-layout="standard"][data-vulpes-app="h
   #lockscreen-panel-main[data-fingerprint-lock] #vulpes-lock-use-code:not([hidden]) {
     font-size: 2.4rem;
   }
+}
+
+/* A home search reserves the navigation strip when the keyboard appears.
+   Keep the wallpaper's cover rectangle anchored to the full home surface. */
+html[data-vulpes-home-overlay][data-vulpes-app="system"]
+#screen:has(#homescreen.active):has(#vulpes-gaia-keyboard:not([hidden])) {
+  isolation: isolate;
+}
+html[data-vulpes-home-overlay][data-vulpes-app="system"]
+#screen:has(#homescreen.active):has(#vulpes-gaia-keyboard:not([hidden]))::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  bottom: -44px;
+  pointer-events: none;
+  z-index: -1;
+  background: inherit;
+}
+@media (orientation: landscape) {
+  html[data-vulpes-home-overlay][data-vulpes-app="system"]
+  #screen:has(#homescreen.active):has(#vulpes-gaia-keyboard:not([hidden]))::before {
+    bottom: 0;
+    right: -44px;
+  }
+}
+
+/* Keep Gaia's status bar layer in the app surface captured by the card. */
+html[data-vulpes-app="system"] #screen.cards-view .appWindow.in-task-manager:not(.fullscreen-app) > .titlebar {
+  visibility: visible;
+  pointer-events: none;
+}
+
+/* Keep the wallpaper at the home viewport size during the cards animation.
+   Only the task manager needs to leave room for Sargo's navigation strip. */
+@media (orientation: portrait) {
+  html[data-vulpes-full-size-recents] #screen #task-manager {
+    height: calc(100% - 44px);
+    box-shadow: 0 44px #333;
+  }
+}
+@media (orientation: landscape) {
+  html[data-vulpes-full-size-recents] #screen #task-manager {
+    width: calc(100% - 44px);
+    box-shadow: 44px 0 #333;
+    height: 100%;
+  }
+}
+
+#screen.locked .vulpes-tray-backdrop,
+#screen:not(.utility-tray):not(.utility-tray-in-transition) .vulpes-tray-backdrop {
+  display: none;
 }

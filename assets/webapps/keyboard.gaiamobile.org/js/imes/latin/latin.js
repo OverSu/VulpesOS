@@ -183,6 +183,8 @@
       case 'textarea':
       case 'search':
         switch (mode) {
+          case '-moz-sms':
+            return 'latin-prose';
           case 'verbatim':
           case 'latin':
           case 'latin-prose':

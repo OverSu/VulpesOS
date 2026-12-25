@@ -1,28 +1,52 @@
-// Profile-owned desktop media. Never expose arbitrary host paths to Gaia.
+// Gaia sees the profile library and, on Sargo, media in the USB download folder.
 Cu.importGlobalProperties(['File']);
 const TYPES = { pictures: ['image/'], music: ['audio/'], videos: ['video/'] };
 const MIME = {
+  avif: 'image/avif',
   jpg: 'image/jpeg',
   jpeg: 'image/jpeg',
   png: 'image/png',
   gif: 'image/gif',
   webp: 'image/webp',
   bmp: 'image/bmp',
+  aac: 'audio/aac',
+  oga: 'audio/ogg',
   mp3: 'audio/mpeg',
   ogg: 'audio/ogg',
   opus: 'audio/ogg',
   wav: 'audio/wav',
   flac: 'audio/flac',
   m4a: 'audio/mp4',
+  m4v: 'video/mp4',
   mp4: 'video/mp4',
   webm: 'video/webm',
   ogv: 'video/ogg',
   '3gp': 'video/3gpp',
 };
+const USB_FOLDER = 'Downloads/USB';
+const USB_ROOT = '/home/droidian/' + USB_FOLDER;
+function mime(name) {
+  const ext = /\.([a-z0-9]+)$/i.exec(name)?.[1].toLowerCase();
+  return Object.hasOwn(MIME, ext) ? MIME[ext] : 'application/octet-stream';
+}
+function localFile(path) {
+  const file = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile);
+  file.initWithPath(path);
+  return file;
+}
+function isLink(path) {
+  try { return localFile(path).isSymlink(); }
+  catch (error) {
+    if (error.result === Cr.NS_ERROR_FILE_NOT_FOUND || error.result === Cr.NS_ERROR_FILE_TARGET_DOES_NOT_EXIST)
+      return false;
+    throw error;
+  }
+}
 export class Media {
   constructor(notify) {
     this.notify = notify;
     this.root = PathUtils.join(PathUtils.profileDir, 'vulpes-media');
+    this.usb = Services.env.get('VULPES_DEVICE') === 'sargo';
     this.queue = Promise.resolve();
   }
   path(type, name = '') {
@@ -35,39 +59,42 @@ export class Media {
       name.length > 512
     )
       throw new Error('SecurityError');
-    const root = PathUtils.join(this.root, type),
-      path = PathUtils.join(root, ...parts);
-    // Reject symlinks, including parent directories, on every access.
-    let current = this.root;
-    for (const part of ['', type, ...parts]) {
+    const usb = this.usb && (name === USB_FOLDER || name.startsWith(USB_FOLDER + '/'));
+    const root = usb ? USB_ROOT : PathUtils.join(this.root, type);
+    const path = usb ? PathUtils.join(root, ...parts.slice(2)) : PathUtils.join(root, ...parts);
+    let current = usb ? '/' : this.root;
+    for (const part of usb ? path.split('/').filter(Boolean) : ['', type, ...parts]) {
       if (part) current = PathUtils.join(current, part);
-      const f = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile);
-      f.initWithPath(current);
-      if (f.exists() && f.isSymlink()) throw new Error('SecurityError');
+      if (isLink(current)) throw new Error('SecurityError');
     }
-    return { root, path, name };
+    return { root, path, name, usb };
   }
   async entries(type, directory = '') {
     const base = this.path(type, directory);
-    if (!(await IOUtils.exists(base.path))) return [];
     const files = [];
-    const walk = async (path) => {
-      for (const child of await IOUtils.getChildren(path)) {
-        const name = child.slice(base.root.length + 1);
-        this.path(type, name);
-        const info = await IOUtils.stat(child);
-        if (info.type === 'directory') await walk(child);
-        else if (info.type === 'regular')
-          files.push({
-            name: '/sdcard/' + name,
-            path: child,
-            size: info.size,
-            lastModified: info.lastModified,
-            type: MIME[name.split('.').pop().toLowerCase()] || 'application/octet-stream',
-          });
+    const walk = async (path, prefix, usb) => {
+      let children;
+      try { children = await IOUtils.getChildren(path); }
+      catch (error) { if (error.name === 'NotFoundError') return; throw error; }
+      for (const child of children) {
+        const name = prefix + PathUtils.filename(child);
+        if (!usb && this.usb && name === USB_FOLDER) continue;
+        if (isLink(child)) continue;
+        let info;
+        try { info = await IOUtils.stat(child); }
+        catch (error) { if (error.name === 'NotFoundError') continue; throw error; }
+        if (info.type === 'directory') await walk(child, name + '/', usb);
+        else if (info.type === 'regular' && (!usb || TYPES[type].some(p => mime(name).startsWith(p)))) {
+          files.push({name: '/sdcard/' + name, size: info.size,
+            lastModified: info.lastModified, type: mime(name)});
+        }
       }
     };
-    await walk(base.path);
+    await walk(base.path, base.name ? base.name + '/' : '', base.usb);
+    if (this.usb && !base.usb && (!base.name || USB_FOLDER.startsWith(base.name + '/'))) {
+      const shared = this.path(type, USB_FOLDER);
+      await walk(shared.path, USB_FOLDER + '/', true);
+    }
     return files.sort((a, b) => a.name.localeCompare(b.name));
   }
   async request(app, params) {
@@ -84,7 +111,9 @@ export class Media {
   }
   async run(type, { operation, name = '', blob, since }) {
     const base = this.path(type, name);
-    await IOUtils.makeDirectory(base.root, { ignoreExisting: true });
+    if (base.usb && operation !== 'enumerate' &&
+        !TYPES[type].some(prefix => mime(base.name).startsWith(prefix))) throw new Error('TypeMismatchError');
+    if (!base.usb) await IOUtils.makeDirectory(base.root, { ignoreExisting: true });
     if (operation === 'available') return 'available';
     if (operation === 'freeSpace') {
       const f = Cc['@mozilla.org/file/local;1'].createInstance(Ci.nsIFile);
@@ -95,8 +124,7 @@ export class Media {
       return (await this.entries(type)).reduce((sum, f) => sum + f.size, 0);
     if (operation === 'enumerate')
       return (await this.entries(type, name))
-        .filter((f) => !since || f.lastModified >= since)
-        .map(({ path, ...file }) => file);
+        .filter((f) => !since || f.lastModified >= since);
     if (operation === 'get') {
       if (!name || !(await IOUtils.exists(base.path))) throw new Error('NotFoundError');
       const stat = await IOUtils.stat(base.path);
@@ -105,7 +133,7 @@ export class Media {
         blob: await File.createFromFileName(base.path),
         name: '/sdcard/' + base.name,
         lastModified: stat.lastModified,
-        type: MIME[base.name.split('.').pop().toLowerCase()] || 'application/octet-stream',
+        type: mime(base.name),
       };
     }
     if (operation === 'add') {

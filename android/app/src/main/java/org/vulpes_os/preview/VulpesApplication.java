@@ -119,7 +119,14 @@ public final class VulpesApplication extends Application {
                   if (activity != null) activity.updateTrackingProtection(trackingProtection);
                   return GeckoResult.fromValue(null);
                 }
-                if (json.optString("type").equals("marketplace.return") && activity!=null) {activity.runOnUiThread(()->activity.closeBrowser());return GeckoResult.fromValue(null);}
+                if (activity != null && json.optString("type").equals("marketplace.return")) {
+                  activity.runOnUiThread(activity::showInstallDialog);
+                  return GeckoResult.fromValue(null);
+                }
+                if (activity != null && json.optString("type").equals("marketplace.resume")) {
+                  activity.runOnUiThread(activity::resumeCatalogue);
+                  return GeckoResult.fromValue(null);
+                }
                 if (json.optString("type").startsWith("packages.")) {
                   GeckoResult<Object> result=new GeckoResult<>();
                   new Thread(()->{try {
@@ -202,7 +209,7 @@ public final class VulpesApplication extends Application {
   }
 
   void resumed() {
-    if (services != null) services.personal.observe();
+    if (services != null) { services.personal.observe(); MmsNotifications.sync(this); }
     sendScreenLock();
     if (port == null) return;
     try {

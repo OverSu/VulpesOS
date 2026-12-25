@@ -7,7 +7,7 @@
     "name": "The Gaia Team",
     "url": "https://github.com/mozilla-b2g/gaia"
   },
-  "fullscreen": true,
+  "fullscreen": false,
   "permissions": {
     "themeable": {},
     "device-storage:pictures": {

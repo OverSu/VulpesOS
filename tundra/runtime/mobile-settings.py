@@ -131,8 +131,17 @@ def request(value):
     if set(value) - {'version', 'operation', 'action', 'enabled'}:
         raise ValueError('INVALID_REQUEST')
     action = value.get('action')
-    if action not in ('deliveryReports','dataEnabled','roaming','flightMode') and 'enabled' in value:
+    if action not in ('cellBroadcast','deliveryReports','dataEnabled','roaming','flightMode') and 'enabled' in value:
         raise ValueError('INVALID_REQUEST')
+    if action in ('cellBroadcast', 'cellBroadcastStatus'):
+        if action == 'cellBroadcast':
+            if type(value.get('enabled')) is not bool:
+                raise ValueError('INVALID_REQUEST')
+            set_property('CellBroadcast', 'Powered', 'b', value['enabled'])
+        actual = properties('CellBroadcast').get('Powered')
+        if type(actual) is not bool or (action == 'cellBroadcast' and actual != value['enabled']):
+            raise RuntimeError('RADIO_REQUEST_FAILED')
+        return {'enabled': actual}
     if action == 'flightMode':
         if type(value.get('enabled')) is not bool:
             raise ValueError('INVALID_REQUEST')
@@ -158,12 +167,20 @@ def request(value):
     if action == 'sim':
         sim = properties('SimManager')
         modem = properties('Modem')
+        network_name = ''
+        if sim.get('Present') and modem.get('Online'):
+            try:
+                registration = properties('NetworkRegistration')
+                if registration.get('Status') in ('registered', 'roaming'):
+                    network_name = registration.get('Name') or ''
+            except (RuntimeError, subprocess.TimeoutExpired):
+                pass  # The SIM remains readable while network registration starts.
         # The slot key stays private to Gaia Settings; subscriber identity is not needed.
         return {'radioEnabled':modem.get('Powered') is True and modem.get('Online') is True,
                 'present': sim.get('Present') is True, 'id': sim.get('CardIdentifier'),
                 'retries': {key: count for key, count in sim.get('Retries', {}).items()
                             if key in ('pin','puk') and type(count) is int},
-                'operator': sim.get('ServiceProviderName', ''), 'pin': sim.get('PinRequired'),
+                'operator': sim.get('ServiceProviderName', ''), 'networkName': network_name, 'pin': sim.get('PinRequired'),
                 'fixedDialing': sim.get('FixedDialing'), 'pinEnabled':'pin' in sim.get('LockedPins', []), 'numbers': sim.get('SubscriberNumbers', [])}
     if action in ('smsc', 'messages'):
         props = properties('MessageManager')

@@ -124,6 +124,25 @@ export async function run(win) {
       `);
       report.checks.settingsStorage = report.persistence.found && typeof report.persistence.value === 'string';
     }
+    const storageMarker = `${root}/logs/test-storage-readout`;
+    if (await IOUtils.exists(storageMarker)) {
+      await IOUtils.remove(storageMarker);
+      try {
+        await evaluate('system', 'await VulpesCompat.call("apps.launch",{manifestURL:"http://settings.localhost:8765/manifest.webapp"});return true;');
+        await wait('settings', 'return typeof require === "function" && document.readyState === "complete";');
+        await evaluate('settings', "require(['modules/settings_service'],s=>s.navigate('applicationStorage'));return true;");
+        const readout = await wait('settings', `const panel=document.querySelector('#applicationStorage.current');
+          const label=panel?.querySelector('.apps-total-space');
+          const stats=await VulpesCompat.call('storage.stats',{});
+          const args=label?.getAttribute('data-l10n-args');
+          return args && Number(JSON.parse(args).size)>0 && {args, text:label.textContent, capacity:stats.capacity, free:stats.free};`, 15000);
+        await IOUtils.writeJSON(`${root}/logs/storage-readout.json`, readout);
+      } catch (error) {
+        await IOUtils.writeJSON(`${root}/logs/storage-readout.json`, {error:String(error)});
+      } finally {
+        win.document.getElementById('home')?.click();
+      }
+    }
     if (interactive) {
     for(const app of ['settings','clock']) {
       await evaluate('system',`await VulpesCompat.call('apps.launch',{manifestURL:'http://${app}.localhost:8765/manifest.webapp'});return true;`);

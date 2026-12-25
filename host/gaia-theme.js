@@ -3,6 +3,7 @@
   const key = 'vulpes.theme';
   const system = matchMedia('(prefers-color-scheme: dark)');
   let mode = 'light', select;
+  let preferenceChanged = false;
   function apply(value) {
     mode = ['light', 'dark', 'system'].includes(value) ? value : 'light';
     document.documentElement.dataset.vulpesTheme =
@@ -11,9 +12,14 @@
   }
   system.addEventListener('change', () => apply(mode));
   addEventListener('vulpes-service-event', ({detail}) => {
-    if (detail.type === 'settingchange' && detail.data.key === key) apply(detail.data.value);
+    if (detail.type === 'settingchange' && detail.data.key === key) {
+      preferenceChanged = true;
+      apply(detail.data.value);
+    }
   });
-  VulpesCompat.call('appearance.current', {}).then(apply).catch(console.error);
+  VulpesCompat.call('appearance.current', {}).then(value => {
+    if (!preferenceChanged) apply(value);
+  }).catch(console.error);
 
   if (location.hostname !== 'settings.localhost') return;
   function label() {
@@ -84,10 +90,34 @@
   if (parent === window) return;
   let previous = '', previousNavigation, scheduled = false;
   const palette = document.createElement('canvas').getContext('2d');
+  const mediaApp = ['camera.localhost','gallery.localhost','video.localhost'].includes(location.hostname);
+  function mediaStatusColor() {
+    // Follow the surface touching the status bar, including headers inside Gaia components.
+    const layers = document.elementsFromPoint(window.innerWidth / 2, 1);
+    for (const layer of [...layers, document.body]) {
+      if (layer.matches('gaia-header')) {
+        const inner = layer.shadowRoot?.querySelector('.inner') || layer.querySelector('.inner');
+        const style = getComputedStyle(layer);
+        const color = inner ? getComputedStyle(inner).backgroundColor :
+          (style.getPropertyValue('--header-background') || style.getPropertyValue('--background')).trim();
+        if (color && CSS.supports('color', color) && !['transparent','rgba(0, 0, 0, 0)'].includes(color)) return color;
+      }
+      if (layer.matches('video')) return '#000000';
+      if (layer.matches('section, main, header, body, #frames, #frame, #video-container, [role="region"]')) {
+        const color = getComputedStyle(layer).backgroundColor;
+        if (color.startsWith('rgb(')) return color;
+      }
+    }
+    return '';
+  }
   function notify() {
     scheduled = false;
     const panel = document.querySelector('section.current') || document.body;
-    const declared = getComputedStyle(panel).getPropertyValue('--vulpes-navigation-background').trim();
+    const confirmationFooter = location.hostname === 'marketplace.localhost' &&
+      (document.querySelector('#confirm:not([hidden]) > menu, #message:not([hidden]) > menu:not([hidden])') ||
+       document.querySelector('#message:not([hidden])'));
+    const declared = confirmationFooter ? getComputedStyle(confirmationFooter).backgroundColor :
+      getComputedStyle(panel).getPropertyValue('--vulpes-navigation-background').trim();
     let navigation = '';
     if (declared === 'transparent') navigation = declared;
     else if (declared && CSS.supports('color', declared)) {
@@ -102,8 +132,8 @@
     // Gaia's custom properties belong to the app theme, outside the system document.
     const variable = /^var\((--[\w-]+)\)$/.exec(value);
     const header = document.querySelector('section.current gaia-header, gaia-header');
-    const color = variable ? getComputedStyle(header || document.body)
-      .getPropertyValue(variable[1]).trim() : value;
+    const color = (mediaApp && mediaStatusColor()) || (variable ? getComputedStyle(header || document.body)
+      .getPropertyValue(variable[1]).trim() : value);
     if (previous === color || (color && !CSS.supports('color', color))) return;
     previous = color;
     parent.postMessage({type:'vulpes-theme-color', color}, systemOrigin);
@@ -116,12 +146,22 @@
   }
   addEventListener('DOMContentLoaded', () => {
     const observer = new MutationObserver(schedule);
+    if (location.hostname === 'marketplace.localhost') {
+      for (const element of document.querySelectorAll('#confirm, #message, #message-actions'))
+        observer.observe(element, {attributes:true, attributeFilter:['hidden']});
+    }
     observer.observe(document.head, {subtree:true, childList:true, attributes:true, attributeFilter:['content','name']});
     for (const element of [document.documentElement, document.body])
       observer.observe(element, {attributes:true, attributeFilter:['class','data-vulpes-theme']});
     new MutationObserver(records => {
-      if (records.some(({target}) => target.matches('section'))) schedule();
+      if (records.some(({target}) => target.matches(mediaApp ? 'section, gaia-header, #frames, #player-view, #video-container' : 'section'))) schedule();
     }).observe(document.body, {subtree:true, attributes:true, attributeFilter:['class','style']});
+    if (mediaApp) {
+      addEventListener('resize', schedule);
+      document.addEventListener('transitionend', event => {
+        if (event.target.matches('section, gaia-header')) schedule();
+      });
+    }
     schedule();
   }, {once:true});
   addEventListener('load', schedule);
@@ -154,6 +194,7 @@
   });
   VulpesCompat.call('layout.current', {}).then(value => {
     compactDefault = value.compactDefault;
+    document.documentElement.toggleAttribute('data-vulpes-full-size-recents', value.fullSizeRecents === true);
     document.documentElement.toggleAttribute('data-vulpes-home-overlay', value.homeButtonOverlay === true);
     document.documentElement.dataset.vulpesMotion = value.reducedMotion ? 'reduced' : 'standard';
     if (value.reducedMotion) {

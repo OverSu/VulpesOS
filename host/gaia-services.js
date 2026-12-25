@@ -84,7 +84,7 @@
       });
     };
     manager.remove=item=>call('downloads.request',{operation:'remove',id:item.id});
-    manager.clearAllDone=async()=>{for(const item of await manager.getDownloads())if(item.state==='succeeded')await manager.remove(item);};
+    manager.clearAllDone=async()=>{for(const item of await manager.getDownloads())if(!item.usb && item.state==='succeeded')await manager.remove(item);};
     Object.defineProperty(navigator,'mozDownloadManager',{value:manager});
   }
   Object.defineProperty(navigator, 'mozAlarms', {
@@ -250,10 +250,10 @@
     const messages = new EventTarget();
     for (const operation of ['getThreads', 'getMessages'])
       messages[operation] = (...args) =>
-        cursor(call('messages.request', { operation, args }), (value) => ({
-          ...value,
-          timestamp: new Date(value.timestamp),
-        }));
+        cursor(call('messages.request', { operation, args }), async value => {
+          if (value.androidParts) value = await call('messages.request', {operation:'getMessage', args:[value.id]});
+          return dated(value);
+        });
     for (const operation of [
       'getMessage',
       'send',
@@ -327,6 +327,9 @@
         return Promise.reject(new DOMException('Read-only storage statistics','NotSupportedError'));
       };
       for (const op of ['available', 'freeSpace', 'usedSpace']) s[op] = () => request(run(op));
+      if (['apps', 'sdcard'].includes(type)) {
+        s.volumeCapacity = () => call('storage.stats', {}).then(stats => stats.capacity);
+      }
       s.get = (name) =>
         request(
           run('get', { name }).then((f) => {
@@ -343,14 +346,40 @@
             crypto.randomUUID() + { pictures: '.jpg', music: '.mp3', videos: '.mp4' }[type],
         );
       s.delete = (name) => request(run('delete', { name }));
+      const usbLibrary = window.VulpesPlatform === 'tundra' &&
+        type === { gallery: 'pictures', music: 'music', video: 'videos' }[appName];
+      const usbSnapshot = rows => new Map(rows.filter(f => f.name.startsWith('/sdcard/Downloads/USB/'))
+        .map(f => [f.name, f.size + '/' + f.lastModified]));
+      let previousUsb;
+      if (usbLibrary) {
+        document.addEventListener('visibilitychange', async () => {
+          if (document.hidden || !previousUsb) return;
+          try {
+            const rows = await run('enumerate', {name: 'Downloads/USB'});
+            const current = usbSnapshot(rows);
+            const previous = previousUsb;
+            previousUsb = current;
+            for (const path of new Set([...previous.keys(), ...current.keys()])) {
+              if (previous.get(path) === current.get(path)) continue;
+              const change = Object.assign(new Event('change'), {
+                path, reason: current.has(path) ? 'modified' : 'deleted'
+              });
+              s.dispatchEvent(change);
+              s.onchange?.(change);
+            }
+          } catch (error) { console.warn('USB media refresh', error); }
+        });
+      }
       s.enumerate = (name = '', options = {}) => {
         if (typeof name === 'object') {
           options = name;
           name = '';
         }
-        return cursor(run('enumerate', { name, since: options.since ? +options.since : 0 }), (f) =>
-          s.get(f.name),
-        );
+        const rows = run('enumerate', { name, since: options.since ? +options.since : 0 });
+        return cursor(rows.then(files => {
+          if (usbLibrary && !name && !options.since) previousUsb = usbSnapshot(files);
+          return files;
+        }), f => s.get(f.name));
       };
       stores.set(type, s);
       return s;

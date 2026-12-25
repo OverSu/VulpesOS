@@ -1,7 +1,7 @@
 import {Runtime} from 'resource://vulpes/host/Runtime.sys.mjs';
 
 export class PackageMotionParent extends JSWindowActorParent {
-  async receiveMessage({name}) {
+  async receiveMessage({name, data}) {
     const ctx = this.browsingContext;
     if (name !== 'Motion:Read' || !Runtime.identity(this)?.installed ||
         ctx.parent !== ctx.top || !ctx.isActive || ctx.currentWindowGlobal !== this.manager) return null;
@@ -11,6 +11,8 @@ export class PackageMotionParent extends JSWindowActorParent {
     const now = ChromeUtils.now();
     if (this.lastLease === undefined || now - this.lastLease > 1000) {
       await IOUtils.writeUTF8('/run/user/32011/vulpes-motion-request', '1');
+      if (data?.compass === true)
+        await IOUtils.writeUTF8('/run/user/32011/vulpes-compass-request', '1');
       this.lastLease = now;
     }
     try {

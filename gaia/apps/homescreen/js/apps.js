@@ -585,7 +585,7 @@
       this.refreshGridSize();
     },
 
-    refreshGridSize: function() {
+    refreshGridSize: function(immediate) {
       var children = this.icons.children;
       var landscapeCols = parseInt(getComputedStyle(this.icons).getPropertyValue('--home-columns'), 10);
       var cols = landscapeCols || (document.documentElement.dataset.vulpesLayout === 'compact' ?
@@ -653,14 +653,14 @@
         this.icons.style.height = gridHeight + 'px';
         this.gridHeight = this.pendingGridHeight;
       };
-      if (this.pendingGridHeight > this.gridHeight) {
+      if (immediate || this.pendingGridHeight > this.gridHeight) {
         setGridHeight();
       } else if (this.pendingGridHeight !== this.gridHeight) {
         this.resizeTimeout = setTimeout(setGridHeight, RESIZE_TIMEOUT);
       }
     },
 
-    snapScrollPosition: function(bias) {
+    snapScrollPosition: function(bias, immediate) {
       bias = bias || 0;
       var gridHeight = this.pendingGridHeight;
       var currentScroll = this.scrollable.scrollTop;
@@ -678,7 +678,7 @@
       if (Math.abs(destination - currentScroll) > 1) {
         this.scrollable.style.overflow = '';
         this.scrollable.scrollTo(
-          { left: 0, top: destination, behavior: 'smooth' });
+          { left: 0, top: destination, behavior: immediate ? 'instant' : 'smooth' });
 
         if (this.autoScrollOverflowTimeout !== null) {
           clearTimeout(this.autoScrollOverflowTimeout);
@@ -1104,8 +1104,8 @@
         this.icons.synchronise();
 
         // Recalculate grid size/snap points
-        this.refreshGridSize();
-        this.snapScrollPosition();
+        this.refreshGridSize(true);
+        this.snapScrollPosition(0, true);
         break;
 
       case 'settings-changed':

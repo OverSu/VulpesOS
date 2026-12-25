@@ -20,7 +20,11 @@ UPPER=/run/native-upper
 WORK=/run/native-work
 if [ -n "${STATE_IMAGE:-}" ]; then
     test -f "$STATE_IMAGE" && test ! -L "$STATE_IMAGE"
-    test "$(stat -c %s "$STATE_IMAGE")" = "$STATE_BYTES"
+    # An offline migration preserves both the filesystem UUID and system binding.
+    case "$(stat -c %s "$STATE_IMAGE")" in
+        "$STATE_BYTES"|46170898432) ;;
+        *) exit 1 ;;
+    esac
     blkid "$STATE_IMAGE" | grep -F "UUID=\"$STATE_UUID\"" >/dev/null
     repaired=0
     e2fsck -p "$STATE_IMAGE" || repaired=$?

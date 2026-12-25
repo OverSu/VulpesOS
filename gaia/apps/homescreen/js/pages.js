@@ -8,6 +8,57 @@
    */
   const PAGES_ICON_SIZE = 30;
 
+  function enableReordering(view) {
+    const list = view.pages;
+    const key = 'vulpes-pinned-page-order';
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
+    view.pinOrder = Array.isArray(saved) ? saved : [];
+    const ordered = () => Array.from(list.children).sort((a,b) => a.style.order - b.style.order);
+    function move(card, target) {
+      const cards = ordered(), from = cards.indexOf(card), to = cards.indexOf(target);
+      if (from < 0 || to < 0 || from === to) return;
+      cards.splice(from, 1);
+      cards.splice(to, 0, card);
+      view.pinOrder = cards.map(node => node.dataset.id);
+      localStorage.setItem(key, JSON.stringify(view.pinOrder));
+      cards.forEach((node, i) => { node.style.order = i; });
+      list.synchronise();
+    }
+    view.forgetPinOrder = id => {
+      view.pinOrder = view.pinOrder.filter(url => url !== id);
+      localStorage.setItem(key, JSON.stringify(view.pinOrder));
+    };
+    document.addEventListener('places-cleared', () => {
+      view.pinOrder = [];
+      localStorage.removeItem(key);
+    });
+    let drag;
+    list.addEventListener('pointerdown', e => {
+      const card = e.target.closest('gaia-pin-card');
+      if (!view.editMode || !card || !e.isPrimary || e.button !== 0) return;
+      drag = card;
+      card.setPointerCapture(e.pointerId);
+    });
+    list.addEventListener('pointerup', e => {
+      if (drag && e.isPrimary) {
+        move(drag, document.elementFromPoint(e.clientX, e.clientY)?.closest('gaia-pin-card'));
+        drag = null;
+      }
+    });
+    list.addEventListener('pointercancel', () => { drag = null; });
+    list.addEventListener('keydown', e => {
+      if (!view.editMode || !['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) return;
+      const cards = ordered(), index = cards.indexOf(e.target);
+      if (index < 0) return;
+      e.preventDefault(); e.stopPropagation();
+      move(e.target, cards[index + (['ArrowDown','ArrowRight'].includes(e.key) ? 1 : -1)]);
+    });
+    const style = document.createElement('style');
+    style.textContent = 'body.edit-mode #pages gaia-pin-card {touch-action:none}';
+    document.head.append(style);
+  }
+
   function Pages() {
     // Element references
     this.panel = document.getElementById('pages-panel');
@@ -28,6 +79,7 @@
     this.dialogs = [];
 
     // Signal handlers
+    enableReordering(this);
     this.pages.addEventListener('click', this);
     this.pages.addEventListener('contextmenu', this);
     this.pages.addEventListener('keydown', this);
@@ -115,7 +167,8 @@
     updatePinnedPage: function(card, page) {
       card.title = page.title && page.title !== 'about:blank' ? page.title : page.url;
       card.dataset.id = page.url;
-      card.style.order = -Math.round(page.pinTime / 1000);
+      const rank = this.pinOrder.indexOf(page.url);
+      card.style.order = rank < 0 ? -Math.round(page.pinTime / 1000) : rank;
       page.meta = page.meta || {};
 
       if (page.screenshot) {
@@ -186,6 +239,7 @@
     },
 
     removeCard: function(card) {
+      this.forgetPinOrder(card.dataset.id);
       if (this.selectedCard === card) {
         this.selectedCard = null;
       }

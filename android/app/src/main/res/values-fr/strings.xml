@@ -1,0 +1,5 @@
+<resources>
+    <string name="sms_channel">Messages reçus</string>
+    <string name="received_mms">Message multimédia</string>
+    <string name="share_messages">Messages Vulpes</string>
+</resources>

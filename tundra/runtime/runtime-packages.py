@@ -11,7 +11,21 @@ import tarfile
 import tempfile
 import urllib.request
 
+MTP_PACKAGES = (
+    ('umtprd-1.6.8-r1.apk', 'https://dl-cdn.alpinelinux.org/alpine/v3.23/community/aarch64',
+     '41981cff3669086bf7336bcd1bdc7d981269b56ff0bc88261e0c7be3f28d75f4'),
+    ('musl-1.2.5-r24.apk', 'https://dl-cdn.alpinelinux.org/alpine/v3.23/main/aarch64',
+     'd7043c549029c98d438e9bc94213b006e5c88540eb58d1f5b0f0d1d56dbf9c98'),
+)
+MTP_PAYLOAD = {
+    'umtprd-1.6.8-r1.apk': ('bin/umtprd', 'usr/bin/umtprd', 'umtprd'),
+    'musl-1.2.5-r24.apk': ('lib/ld-musl-aarch64.so.1', 'usr/lib/vulpes-mtp/ld-musl-aarch64.so.1', 'musl'),
+}
+MTP_FILES = tuple(path for _, dest, name in MTP_PAYLOAD.values()
+                  for path in (dest, 'usr/share/doc/vulpes-mtp/' + name + '.txt'))
+
 PACKAGES = (
+    *MTP_PACKAGES,
     ('wlr-randr_0.4.1-1_arm64.deb', 'w/wlr-randr',
      'bd4897375cc9dd3c45855fb47390a64341dbef2c573fc7ebd4e77b04297b6c68'),
     ('pulseaudio-module-bluetooth_14.2-2+droidian4+git20250504201345.dc4fdb8.next.production_arm64.deb',
@@ -33,11 +47,11 @@ PACKAGES = (
 # Existing libelf 0.194-4 files in the inventoried runtime; reject other replacements.
 REPLACES = {'usr/lib/aarch64-linux-gnu/libelf-0.194.so': 'ade23632ea253cb4ecfe95d5436bfeb3d40ae2003c5fe10bf1ac1c5b30bdf2e2', 'usr/share/doc/libelf1t64/changelog.Debian.gz': 'ffb0ea69fdbf6f32053059985048676931fd7d5c4458f8ca4bc54750cf4b1b31', 'usr/share/doc/libelf1t64/changelog.gz': '2e8e0af5c39ab744ac6934fe07419b5fd5504a50cd2f42110dd04315c548a708', 'usr/share/doc/libelf1t64/copyright': '2409860c86675ab33f8ad22480608faf849cbc2559d6478f708c23c508a1dbf2', 'usr/share/locale/de/LC_MESSAGES/elfutils.mo': 'f72328e130e63f231acb8e1a56ce5f4f3e91d0fc290db95d7ba4e4b2448d4d93', 'usr/share/locale/en@boldquot/LC_MESSAGES/elfutils.mo': '90158a24e3f85aaacc64085ef2644ba19075cb847c754341c9f245aaa69e94c6', 'usr/share/locale/en@quot/LC_MESSAGES/elfutils.mo': '33c6cda39c2145463dfdb2eb849922dbf6ccf51a9e4bfa8fd757744712d9abfa', 'usr/share/locale/es/LC_MESSAGES/elfutils.mo': '1ebff7e5583759b3f08eb5caaf18dd1a6ed6eb5ec71a02502ed8e21b134ad54f', 'usr/share/locale/ja/LC_MESSAGES/elfutils.mo': '764ed859f3aebd861da0b73c69da4d72d0f252952bb3be1c9c66360258a1661c', 'usr/share/locale/pl/LC_MESSAGES/elfutils.mo': '8abb000f43024994a9ec3032b52eb10858e004b81bc61c7ceea96f7467d13fdd', 'usr/share/locale/uk/LC_MESSAGES/elfutils.mo': 'ce0d747f478ee91a1cdef66bfd1e230a3ff1e787358f4c6e1ffb6513df713117'}
 
-def stage(root, cache=None):
+def stage(root, cache=None, packages=PACKAGES):
     cache = cache or Path(__file__).resolve().parents[1]/'downloads/native-packages-20261008'
     cache.mkdir(parents=True, exist_ok=True)
     records = []
-    for name, directory, sha in PACKAGES:
+    for name, directory, sha in packages:
         base = directory if directory.startswith('https://') else 'https://deb.debian.org/debian/pool/main/'+directory
         url = base+'/'+name
         package = cache/name
@@ -49,6 +63,22 @@ def stage(root, cache=None):
             package.write_bytes(data)
         if hashlib.sha256(package.read_bytes()).hexdigest() != sha:
             raise ValueError('Package checksum mismatch: '+name)
+        if name in MTP_PAYLOAD:
+            member, destination, license_name = MTP_PAYLOAD[name]
+            with tarfile.open(package, ignore_zeros=True) as archive:
+                payload = archive.extractfile(member).read()
+            target = root/destination
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.is_symlink() or (target.exists() and target.read_bytes() != payload):
+                raise ValueError('Conflicting package file: '+destination)
+            target.write_bytes(payload)
+            target.chmod(0o755)
+            license_dir = root/'usr/share/doc/vulpes-mtp'
+            license_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(Path(__file__).with_name('licenses')/(license_name+'.txt'),
+                            license_dir/(license_name+'.txt'))
+            records.append({'file': name, 'url': url, 'sha256': sha, 'member': member})
+            continue
         members = subprocess.check_output(['ar', 't', str(package)], text=True).splitlines()
         member = next(m for m in members if m.startswith('data.tar'))
         payload = subprocess.check_output(['ar', 'p', str(package), member])

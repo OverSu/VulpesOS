@@ -582,11 +582,12 @@ var GestureDetector = (function() {
       // the transforms are too jittery even when you try to hold your
       // fingers still.
       if (!d.scaled) {
-        if (abs(distance - d.startDistance) > GD.SCALE_THRESHOLD) {
+        if (abs(distance - d.startDistance) > (d.options.scaleThreshold ?? GD.SCALE_THRESHOLD)) {
           d.scaled = true;
           d.startDistance = d.lastDistance =
-            floor(d.startDistance +
-                  GD.THRESHOLD_SMOOTHING * (distance - d.startDistance));
+            d.options.scaleThreshold == null ?
+              floor(d.startDistance + GD.THRESHOLD_SMOOTHING * (distance - d.startDistance)) :
+              Math.max(1, d.startDistance);
         } else {
           distance = d.startDistance;
         }

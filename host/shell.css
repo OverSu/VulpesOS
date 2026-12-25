@@ -107,3 +107,16 @@
 }
 
 :root[tray-open] #home-bar { background: #333333; color: #ffffff; }
+
+/* Resize the Pixel content and navigation strip in the same layout pass as
+   Wayland's viewport change, including the first frame after rotation. */
+:root[sargo-viewport] { --nav-space: 44px; }
+:root[sargo-viewport]:is([boot-splash], [power-splash], [lock-surface], [recents],
+    [home-active]:not([keyboard-visible], [recents])) { --nav-space: 0px; }
+@media (orientation: portrait) {
+  :root[sargo-viewport] #screen { height: calc(100vh - var(--nav-space)) !important; }
+  :root[sargo-viewport] #home-bar { width: 100vw; }
+}
+@media (orientation: landscape) {
+  :root[sargo-viewport] #screen { width: calc(100vw - var(--nav-space)) !important; }
+}

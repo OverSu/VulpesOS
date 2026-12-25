@@ -135,18 +135,50 @@ export class VulpesChild extends JSWindowActorChild {
         (this.document.elementFromPoint(rect.left+rect.width*x,rect.top+rect.height*y)===frame ? 1 : 0), 0);
       const visible = !this.document.hidden && frame.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) &&
         hits >= 2;
+      let toastBottom = 0;
       let top = Math.max(0,rect.top);
       // Gaia's status bar belongs above all app content, including native web views.
       if (this.document.location.hostname === 'system.localhost') {
+        const toast = this.document.querySelector('#notification-toaster.displayed');
+        if (toast) toastBottom = toast.getBoundingClientRect().bottom + win.mozInnerScreenY;
         const bar=this.document.getElementById('statusbar');
         if (bar?.checkVisibility({checkOpacity:true,checkVisibilityCSS:true})) {
           const r=bar.getBoundingClientRect();
           if (r.width>0 && r.bottom>top && r.top<=top) top=r.bottom;
         }
       }
-      return {visible,left:Math.max(0,rect.left)+win.mozInnerScreenX,
+      return {visible,toastBottom,left:Math.max(0,rect.left)+win.mozInnerScreenX,
         top:top+win.mozInnerScreenY,right:Math.min(win.innerWidth,rect.right)+win.mozInnerScreenX,
         bottom:Math.min(win.innerHeight,rect.bottom)+win.mozInnerScreenY};
+    }
+    if (message.name === 'Vulpes:TrayBackdropTarget') {
+      return !this.browsingContext.parent && this.document.location.origin === 'http://system.localhost:8765' &&
+        Array.from(this.document.querySelectorAll('#screen:not(.locked) .appWindow.active > .browser-container > iframe'))
+          .some(frame => frame.browsingContext?.id === message.data.contextId);
+    }
+    if (message.name === 'Vulpes:TrayBackdrop') {
+      if (this.browsingContext.parent || this.document.location.origin !== 'http://system.localhost:8765') return;
+      const {contextId, blob, left, top, width, height} = message.data;
+      if (this.trayBackdrop?.contextId === contextId) {
+        this.trayBackdrop.image.remove();
+        this.contentWindow.URL.revokeObjectURL(this.trayBackdrop.url);
+        this.trayBackdrop = null;
+      }
+      if (!blob || !this.document.querySelector('#screen:is(.utility-tray,.utility-tray-in-transition):not(.locked)')) return;
+      const frame = Array.from(this.document.querySelectorAll('.appWindow.active > .browser-container > iframe'))
+        .find(node => node.browsingContext?.id === contextId);
+      if (!frame) return;
+      const bounds = frame.parentElement.getBoundingClientRect();
+      const image = this.document.createElement('img');
+      image.className = 'vulpes-tray-backdrop';
+      image.alt = '';
+      Object.assign(image.style,{position:'absolute',pointerEvents:'none',left:(left-bounds.left)+'px',
+        top:(top-bounds.top)+'px',width:width+'px',height:height+'px'});
+      const url = this.contentWindow.URL.createObjectURL(blob);
+      image.src = url;
+      frame.after(image);
+      this.trayBackdrop = {contextId, image, url};
+      return;
     }
     if (message.name === 'Vulpes:CatalogueBackdrop') {
       const frame = this.document.getElementById('catalogue');

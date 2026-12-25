@@ -17,7 +17,7 @@ import shutil
 import subprocess
 import sys
 
-from persistent_state import digest, validate_manifest
+from persistent_state import digest, validate_manifest, SARGO_DATA_MIB
 
 CHUNK = 1024 * 1024
 TOOLS = Path(__file__).resolve().parent
@@ -110,9 +110,10 @@ def unpack(archive, image, package):
         raise
 
 
+
 def prepare(manifest, expected, output, size_mib):
-    if type(size_mib) is not int or not 512 <= size_mib <= 8192:
-        raise ValueError('Choose 512–8192 MiB for fresh data')
+    if type(size_mib) is not int or not 512 <= size_mib <= SARGO_DATA_MIB:
+        raise ValueError(f'Choose 512–{SARGO_DATA_MIB} MiB for fresh data')
     package = checked_manifest(manifest, expected)
     archive = checked_archive(Path(manifest).parent, package)
     output = Path(output).absolute()
@@ -167,7 +168,7 @@ def main():
     parser.add_argument('--manifest-sha256', required=True)
     parser.add_argument('--prepare', type=Path, metavar='NEW_DIRECTORY',
                         help='Expand and check the system; create separate fresh data locally')
-    parser.add_argument('--data-mib', type=int, default=1024)
+    parser.add_argument('--data-mib', type=int, default=SARGO_DATA_MIB)
     args = parser.parse_args()
     os.umask(0o077)
     if args.prepare:

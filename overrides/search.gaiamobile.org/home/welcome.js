@@ -6,6 +6,7 @@
   };
   var language = /^fr(?:-|$)/i.test(navigator.language || '') ? 'fr' : 'en';
   var buttons=document.querySelectorAll('[data-lang]');
+  var preferredLanguage;
   function translate(code) {
     language=code;document.documentElement.lang=code;document.title=copy[code].title;
     var nodes=document.querySelectorAll('[data-i18n]');
@@ -32,14 +33,24 @@
     var value=document.getElementById('query').value.replace(/^\s+|\s+$/g,'');
     if(!value){e.preventDefault();return;}
     if(/^https?:\/\/[^\s]+$/i.test(value)){e.preventDefault();navigate(value);}
+    else if (/^(?:\d{1,3}(?:\.\d{1,3}){3}|\[[a-f\d:]+\])(?::\d+)?(?:[/?#][^\s]*)?$/i.test(value)) {
+      try { navigate(new URL('https://'+value).href); }
+      catch (_) { navigate('https://duckduckgo.com/?q='+encodeURIComponent(value)); }
+    }
     else if(/^(localhost(?::\d+)?|(?:[a-z0-9-]+\.)+[a-z]{2,})(?::\d+)?(?:[/?#][^\s]*)?$/i.test(value)){e.preventDefault();navigate('https://'+value);}
     else navigate('https://duckduckgo.com/?q='+encodeURIComponent(value));
   });
   function network(){document.querySelector('.offline').hidden=navigator.onLine!==false;}
   window.addEventListener('online',network);window.addEventListener('offline',network);
-  window.addEventListener('languagechange',function(){translate(/^fr(?:-|$)/i.test(navigator.language || '')?'fr':'en');});
+  window.addEventListener('languagechange',function(){if (!preferredLanguage) translate(/^fr(?:-|$)/i.test(navigator.language || '')?'fr':'en');});
   window.addEventListener('message',function(event){
-    if(event.source!==parent || event.origin!==location.origin || !event.data || event.data.type!=='vulpes-welcome-language') return;
+    if(event.source!==parent || event.origin!==location.origin || !event.data ) return;
+    if (event.data.type==='vulpes-welcome-theme' && typeof event.data.dark==='boolean') {
+      document.documentElement.dataset.vulpesTheme = event.data.dark ? 'dark' : 'light';
+      return;
+    }
+    if (event.data.type!=='vulpes-welcome-language') return;
+    preferredLanguage = event.data.language;
     translate(/^fr(?:-|$)/i.test(event.data.language || '')?'fr':'en');
   });
   translate(language);network();

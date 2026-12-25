@@ -42,6 +42,22 @@ class MMS(unittest.TestCase):
   m.save(m.ROOT/'queue.json',[{'id':'o','direction':'outgoing','state':'pending'}])
   with patch.object(m,'process',side_effect=ValueError('MMS_TRANSPORT_ERROR')):m.process_once()
   self.assertEqual(m.records()[0]['state'],'failed');self.assertFalse(m.process_once())
+ def test_outgoing_bearer_failure_retries_before_post_only(self):
+  m.save(m.ROOT/'queue.json',[{'id':'o','direction':'outgoing','state':'pending'}])
+  with patch.object(m,'process',side_effect=ValueError('MMS_DATA_UNAVAILABLE')):
+   for attempt in range(1,5):
+    with patch.object(m.time,'time',return_value=attempt*60):
+     self.assertTrue(m.process_once())
+     row=m.records()[0]
+     self.assertEqual(row['state'],'pending' if attempt<4 else 'failed')
+     self.assertFalse(m.process_once())
+ def test_bearer_recovers_on_second_attempt(self):
+  m.save(m.ROOT/'queue.json',[{'id':'o','direction':'outgoing','state':'pending'}])
+  with patch.object(m,'process',side_effect=[ValueError('MMS_DATA_UNAVAILABLE'),{'state':'sent'}]):
+   with patch.object(m.time,'time',return_value=100):m.process_once()
+   with patch.object(m.time,'time',return_value=106):m.process_once()
+  self.assertEqual(m.records()[0]['state'],'sent')
+  self.assertNotIn('error',m.records()[0])
  def test_retrieval_ack_retry_survives_gaia_acknowledgement(self):
   m.save(m.ROOT/'queue.json',[{'id':'i','direction':'incoming','state':'received','ackPending':True,'notification':{},'message':{}}])
   m.request({'version':1,'operation':'ack','ids':['i']})

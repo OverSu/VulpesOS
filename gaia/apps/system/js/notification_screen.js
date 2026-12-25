@@ -644,17 +644,14 @@ var NotificationScreen = {
     if (Service.query('UtilityTray.shown')) {
       return;
     }
-    this.unreadNotifications.push(id);
+    if (!this.unreadNotifications.includes(id)) this.unreadNotifications.push(id);
     if (!skipUpdate) {
       this.updateNotificationIndicator();
     }
   },
 
   removeUnreadNotification: function ns_removeUnreadNotification(id) {
-    var notifIndex = this.unreadNotifications.indexOf(id);
-    if (notifIndex > -1) {
-      this.unreadNotifications.splice(notifIndex, 1);
-    }
+    this.unreadNotifications = this.unreadNotifications.filter(unread => unread !== id);
     this.updateNotificationIndicator();
   },
 

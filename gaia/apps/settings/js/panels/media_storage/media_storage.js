@@ -211,7 +211,7 @@ define(function(require) {
       var element =
         self.rootElement.querySelector('[data-l10n-id="total-space"] + .size');
       StorageHelper.showFormatedSize(element, 'storageSize',
-                                           sizes.sdcard + sizes.free);
+                                           sizes.capacity > 0 ? sizes.capacity : sizes.sdcard + sizes.free);
       element.hidden = false;
     });
   };
@@ -317,8 +317,11 @@ define(function(require) {
         results[type] = e.target.result;
         current--;
         if (current === 0) {
-          storage.freeSpace().onsuccess = function(e) {
+          storage.freeSpace().onsuccess = async function(e) {
             results.free = e.target.result;
+            try {
+              results.capacity = storages.sdcard.volumeCapacity && await storages.sdcard.volumeCapacity();
+            } catch (error) { /* Fall back to the legacy estimate. */ }
             if (callback) {
               callback(results);
             }

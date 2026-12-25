@@ -20,6 +20,14 @@ class Buttons(unittest.TestCase):
    for p in [{'operation':'screen','enabled':True,'level':-1},{'operation':'volume','level':float('nan')},{'operation':'exec','command':'true'}]:
     with self.assertRaises(ValueError):b.control(p)
 
+ def test_dimming_does_not_repeat_logind_calls(self):
+  with tempfile.TemporaryDirectory() as d,patch.object(b,'BACKLIGHT',Path(d)),patch.object(b,'session_idle',None),patch.object(b,'set_session_idle',return_value=True) as idle:
+   (Path(d)/'max_brightness').write_text('1000')
+   for enabled,level in [(True,.5),(True,.4),(False,0),(False,.3),(True,.3)]:
+    b.control({'operation':'screen','enabled':enabled,'level':level})
+   self.assertEqual([call.args for call in idle.call_args_list],[(False,),(True,),(False,)])
+   self.assertEqual((Path(d)/'brightness').read_text(),'300')
+
  def test_display_state_updates_all_logind_sessions(self):
   import subprocess
   rows = [['1',32011,'droidian','','/org/freedesktop/login1/session/_31'],
@@ -59,8 +67,9 @@ class Buttons(unittest.TestCase):
     recovery.arm(10);recovery.advance(11)
     self.assertEqual((Path(d)/'brightness').read_text(),'0')
     b.control({'operation':'screen','enabled':True,'level':.3})
-    recovery.advance(12)
+    self.assertFalse(recovery.advance(12))
     self.assertEqual((Path(d)/'brightness').read_text(),'300')
     b.control({'operation':'screen','enabled':False,'level':.3})
-    recovery.arm(20);recovery.advance(21.6)
+    recovery.arm(20);self.assertTrue(recovery.advance(21.6))
+    self.assertFalse(recovery.advance(22))
     self.assertEqual((Path(d)/'brightness').read_text(),'500')

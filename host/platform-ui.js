@@ -259,7 +259,7 @@
         if (frame && new URL(frame.src).origin === event.origin) notifyPackage(frame, true);
       });
       document.addEventListener('visibilitychange', () => document.querySelectorAll(packages).forEach(f => notifyPackage(f)));
-      let previousBackground;
+      let previousBackground, previousTrayCover;
       let bootComplete = false;
       let returningHome = false;
       let previous, previousSplash, previousTray, previousRecents, previousDark, previousApp, previousLockscreen, previousBoot, previousKeyboard;
@@ -279,6 +279,7 @@
         const lockscreen = !powerMenu && !!document.querySelector('#screen.locked, .lockScreenWindow.active') &&
           !document.querySelector('.attentionWindow.active');
         const powerSplash = !!document.getElementById('poweroff-splash');
+        const trayCover = !!document.querySelector('#screen.utility-tray, #screen.utility-tray-in-transition');
         const trayOpen = !powerMenu && !lockscreen && trayNearOpen();
         const frame = active?.querySelector('iframe');
         const appId = powerMenu ? 'power-menu' : frame?.src.match(/^http:\/\/([a-z0-9-]+)\.localhost(?=[:/])/)?.[1] || '';
@@ -290,11 +291,13 @@
         const dark = document.documentElement.dataset.vulpesTheme === 'dark';
         const keyboardVisible = !!document.querySelector('#vulpes-gaia-keyboard:not([hidden])');
         let background = frame?.dataset.navigationColor || (active?.classList.contains('browser') ? 'transparent' : '#000000');
+        if (active?.matches('.appWindow.private') || active?.querySelector(':scope > .chrome.private') ||
+            frame?.hasAttribute('mozprivatebrowsing')) background = '#392e54';
         if (home || recents || lockscreen) background = 'transparent';
         if (powerMenu) background = '#4d4d4d';
         const ring = home || recents || lockscreen ? '#ffffff' :
           ringColor(background === 'transparent' ? (dark ? '#18232e' : '#f4f4f4') : background);
-        if (background === previousBackground && keyboardVisible === previousKeyboard && bootSplash === previousBoot && lockscreen === previousLockscreen && appId === previousApp && recents === previousRecents && dark === previousDark && home === previous && powerSplash === previousSplash && trayOpen === previousTray) return;
+        if (background === previousBackground && keyboardVisible === previousKeyboard && bootSplash === previousBoot && lockscreen === previousLockscreen && appId === previousApp && recents === previousRecents && dark === previousDark && home === previous && powerSplash === previousSplash && trayOpen === previousTray && trayCover === previousTrayCover) return;
         previousBackground = background;
         previousKeyboard = keyboardVisible;
         previousBoot = bootSplash;
@@ -303,9 +306,10 @@
         previousRecents = recents;
         previousDark = dark;
         previousTray = trayOpen;
+        previousTrayCover = trayCover;
         previous = home;
         previousSplash = powerSplash;
-        call('desktop.navigation', { home, powerSplash, trayOpen, recents, dark, appId, lockscreen, bootSplash, keyboardVisible, background, ring }).catch(console.error);
+        call('desktop.navigation', { home, powerSplash, trayOpen, trayCover, recents, dark, appId, lockscreen, bootSplash, keyboardVisible, background, ring }).catch(console.error);
       };
       document.addEventListener('scroll', event => {
         if (event.target.id === 'utility-tray-motion' && trayNearOpen() !== previousTray) navigation();
@@ -481,6 +485,45 @@
     }
   });
 })();
+
+// Keep the catalogue open while Gaia reports the result of a confirmed install.
+if (location.hostname === 'system.localhost') {
+  const desktopTargets = new Map();
+  let pending = Promise.resolve();
+  addEventListener('vulpes-service-event', ({detail}) => {
+    if (detail.type !== 'marketplace-install') return;
+    const {id, name, stage, appId} = detail.data;
+    const tag = 'marketplace-install-' + id;
+    const fr = /^fr(?:-|$)/i.test(document.documentElement.lang || navigator.language);
+    const title = name || 'Marketplace';
+    const body = stage === 'installed' ? (fr ? 'Application installée. Appuyez pour ouvrir.' : 'App installed. Tap to open.') :
+      stage === 'failed' ? (fr ? 'Échec de l’installation.' : 'Installation failed.') :
+      (fr ? 'Installation en cours…' : 'Installing…');
+    pending = pending.then(async () => {
+      if (['android','tundra'].includes(window.VulpesPlatform)) {
+        const method = window.VulpesPlatform === 'android' ? 'android.notification' : 'platform.notification';
+        await VulpesCompat.call(method,{operation:'show',tag,title,body,silent:stage==='installing',data:{appId}});
+      } else {
+        if (stage === 'installed') desktopTargets.set(tag,appId);
+        const notice = {id:tag,type:'desktop-notification',title,text:body,timestamp:Date.now(),
+          mozbehavior:{nosound:true,novibrate:true,noscreen:true}};
+        dispatchEvent(new CustomEvent('mozChromeNotificationEvent',{detail:notice}));
+      }
+    }).catch(console.warn);
+  });
+  addEventListener('mozContentNotificationEvent',async ({detail}) => {
+    if (!detail.id?.startsWith?.('marketplace-install-')) return;
+    if (detail.type === 'desktop-notification-close') desktopTargets.delete(detail.id);
+    if (detail.type !== 'desktop-notification-click' || !desktopTargets.has(detail.id)) return;
+    const id = desktopTargets.get(detail.id);
+    window.NotificationScreen.removeNotification(detail.id);
+    try {
+      const apps = await VulpesCompat.call('apps.list');
+      const target = apps.find(app => app.id === id);
+      if (target) await VulpesCompat.call('apps.launch',{manifestURL:target.manifestURL});
+    } catch (error) { console.warn(error); }
+  });
+}
 
 // Route the native tray through Gaia's original toast, lockscreen and sound logic.
 if (location.hostname === 'system.localhost' && window.VulpesPlatform === 'tundra') {
@@ -723,6 +766,31 @@ if (location.hostname === 'system.localhost' && window.VulpesPlatform === 'tundr
     const message = row?.querySelector('.system-update-status');
     if (!message) return;
     const state = status.status;
+    if (status.channel) {
+      let select = document.getElementById('vulpes-ota-channel');
+      if (!select) {
+        const item = document.createElement('li');
+        const label = document.createElement('p');
+        label.id = 'vulpes-ota-channel-label';
+        label.textContent = document.documentElement.lang.startsWith('fr') ? 'Canal de mise à jour' : 'Update channel';
+        const field = document.createElement('span');
+        field.className = 'button icon icon-dialog';
+        select = document.createElement('select');
+        select.id = 'vulpes-ota-channel';
+        for (const [value, name] of [['stable','Stable'], ['preview','Preview'], ['arctic','Arctic']])
+          select.add(new Option(name, value));
+        select.setAttribute('aria-labelledby', label.id);
+        field.append(select);
+        item.append(label, field);
+        button.closest('li').before(item);
+        select.addEventListener('change', () => {
+          select.disabled = true;
+          render('channel-' + select.value);
+        });
+      }
+      select.value = status.channel;
+      select.disabled = ['checking','downloading','installing','validating','pending','wallpaper-ready'].includes(state);
+    }
     const next = ({'wallpaper-failed':'apply-wallpaper',available:'download', interrupted:'download','download-failed':'download','download-space':'download',
       'invalid-image':'download', downloading:'cancel',downloaded:'install','battery-low':'install',
       'install-space':'install','install-failed':'install', pending:'reboot'})[state] || 'check';

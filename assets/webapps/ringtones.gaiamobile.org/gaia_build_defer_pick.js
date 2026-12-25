@@ -460,8 +460,133 @@ tone.id);}
 var newItem=this.makeItem(tone);this._toneMap[tone.id]={tone:tone,element:newItem};this.element.hidden=false;this._ul.appendChild(newItem);},_insertSorted:function(tone){if(tone.id in this._toneMap){throw new Error('A tone with this ID is already in the list: '+
 tone.id);}
 var newItem=this.makeItem(tone);this._toneMap[tone.id]={tone:tone,element:newItem};this.element.hidden=false;var items=this._ul.querySelectorAll('li');for(var i=0;i<items.length;i++){var currTone=this._toneMap[items[i].dataset.id].tone;if(toneCompare(tone,currTone)<0){this._ul.insertBefore(newItem,items[i]);return;}}
-this._ul.appendChild(newItem);}};return ToneList;})();;'use strict';navigator.mozSetMessageHandler('activity',function(activity){var tonePlayer=new TonePlayer();var toneTypes=activity.source.data.type;var allowNone=activity.source.data.allowNone;var currentToneID=activity.source.data.currentToneID;var allToneTypes=window.builtInRingtones.toneTypes;if(!Array.isArray(toneTypes)){toneTypes=[toneTypes];}
-toneTypes=toneTypes.filter(function(x){return allToneTypes.indexOf(x)!==-1;});var otherToneTypes=allToneTypes.filter(function(x){return toneTypes.indexOf(x)===-1;});document.getElementById('header').addEventListener('action',function(){tonePlayer.stop();activity.postError('cancelled');});document.getElementById('set').addEventListener('click',function(){tonePlayer.stop();tonePlayer.isValid(function(valid){if(!valid){activity.postError('cancelled');}
-var selectedTone=tonePlayer.currentTone;selectedTone.getBlob().then(function(blob){activity.postResult({name:selectedTone.name,l10nID:selectedTone.l10nID,id:selectedTone.id,blob:blob});});});});function PickerToneList(...args){ToneList.apply(this,args);}
-PickerToneList.prototype=Object.create(ToneList.prototype);PickerToneList.prototype.constructor=PickerToneList;PickerToneList.prototype.makeItem=function(tone){var item=ToneList.prototype.makeItem.call(this,tone);var input=item.querySelector('gaia-radio');input.checked=(tone.id===currentToneID);input.addEventListener('click',function(){tonePlayer.setTone(tone);document.getElementById('set').disabled=false;});return item;};navigator.mozL10n.once(function(){var promises=[];var listParent=document.getElementById('list-parent');function addToneLists(toneType,includeNone){var builtInList=new PickerToneList('section-title-builtin-'+toneType,listParent);promises.push(window.builtInRingtones.list(toneType).then(function(tones){builtInList.add(tones);if(includeNone){builtInList.add(new NullRingtone());}}));var customList=new PickerToneList('section-title-custom-'+toneType,listParent);promises.push(window.customRingtones.list(toneType).then(function(tones){customList.add(tones);}));promises.push(window.sdCardRingtones.list(toneType).then(function(tones){customList.add(tones);}));}
-toneTypes.forEach(function(toneType,i){addToneLists(toneType,i===0&&allowNone);});otherToneTypes.forEach(function(toneType){addToneLists(toneType);});Promise.all(promises).then(function(listsData){document.querySelector('body').dataset.ready=true;});});});
+this._ul.appendChild(newItem);}};return ToneList;})();;
+/* global NullRingtone, Promise, ToneList, TonePlayer */
+'use strict';
+
+let closePicker;
+navigator.mozSetMessageHandler('activity', function(activity) {
+  if (closePicker) closePicker();
+  const controller = new AbortController();
+  const {signal} = controller;
+  var tonePlayer = new TonePlayer();
+  closePicker = () => { controller.abort(); tonePlayer.stop(); };
+  document.getElementById('list-parent').replaceChildren();
+  document.getElementById('set').disabled = true;
+  delete document.body.dataset.ready;
+
+  var toneTypes = activity.source.data.type;
+  var allowNone = activity.source.data.allowNone;
+  var currentToneID = activity.source.data.currentToneID;
+
+  var allToneTypes = window.builtInRingtones.toneTypes;
+  if (!Array.isArray(toneTypes)) {
+    toneTypes = [toneTypes];
+  }
+  toneTypes = toneTypes.filter(function(x) {
+    return allToneTypes.indexOf(x) !== -1;
+  });
+
+  // Put any unasked-for types in another array so we can list them at the end.
+  var otherToneTypes = allToneTypes.filter(function(x) {
+    return toneTypes.indexOf(x) === -1;
+  });
+
+  document.getElementById('header').addEventListener('action', function() {
+    tonePlayer.stop();
+    activity.postError('cancelled');
+  }, {signal});
+
+  document.getElementById('set').addEventListener('click', function() {
+    tonePlayer.stop();
+    tonePlayer.isValid(function(valid) {
+      if (signal.aborted) return;
+      if (!valid) {
+        // The tone couldn't be played. Just act like the user canceled.
+        activity.postError('cancelled');
+        return;
+      }
+
+      var selectedTone = tonePlayer.currentTone;
+      selectedTone.getBlob().then(function(blob) {
+        if (signal.aborted) return;
+        activity.postResult({
+          name: selectedTone.name,
+          l10nID: selectedTone.l10nID,
+          id: selectedTone.id,
+          blob: blob
+        });
+      });
+    });
+  }, {signal});
+
+  function PickerToneList(...args) {
+    ToneList.apply(this, args);
+  }
+  PickerToneList.prototype = Object.create(ToneList.prototype);
+  PickerToneList.prototype.constructor = PickerToneList;
+  PickerToneList.prototype.makeItem = function(tone) {
+    var item = ToneList.prototype.makeItem.call(this, tone);
+
+    var input = item.querySelector('gaia-radio');
+    input.checked = (tone.id === currentToneID);
+    input.addEventListener('click', function() {
+      tonePlayer.setTone(tone);
+      document.getElementById('set').disabled = false;
+    });
+
+    return item;
+  };
+
+  navigator.mozL10n.once(function() {
+    if (signal.aborted) return;
+    var promises = [];
+    var listParent = document.getElementById('list-parent');
+
+    function addToneLists(toneType, includeNone) {
+      var builtInList = new PickerToneList(
+        'section-title-builtin-' + toneType, listParent
+      );
+      promises.push(window.builtInRingtones.list(toneType)
+                          .then(function(tones) {
+        builtInList.add(tones);
+
+        // Add the empty ringtone to the first list if it's allowed. This is a
+        // bit strange, since the empty ringtone doesn't *really* belong in any
+        // of our categories, so as a compromise, we just put it first. In
+        // practice, this works out ok, since consumers generally set allowNone
+        // to true when they want an alert tone, and the empty ringtone is
+        // sort of an alert tone.
+        if (includeNone) {
+          builtInList.add(new NullRingtone());
+        }
+      }));
+
+      var customList = new PickerToneList(
+        'section-title-custom-' + toneType, listParent
+      );
+      promises.push(window.customRingtones.list(toneType).then(function(tones) {
+        customList.add(tones);
+      }));
+      promises.push(window.sdCardRingtones.list(toneType).then(function(tones) {
+        customList.add(tones);
+      }));
+    }
+
+    // Add the asked-for built-in tones.
+    toneTypes.forEach(function(toneType, i) {
+      addToneLists(toneType, i === 0 && allowNone);
+    });
+
+    // Add the unasked-for built-in tones.
+    otherToneTypes.forEach(function(toneType) {
+      addToneLists(toneType);
+    });
+
+    Promise.all(promises).then(function(listsData) {
+      // This just notifies the tests that we're finished building our lists.
+      if (signal.aborted) return;
+      document.querySelector('body').dataset.ready = true;
+    });
+  });
+});

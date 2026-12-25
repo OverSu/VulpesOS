@@ -117,7 +117,7 @@ const WIFI_SCAN_CACHE_MS = 5000;
 
 export async function tundraWifi(params) {
   if (Services.env.get('VULPES_TUNDRA_WIFI') !== '1') throw Error('NOT_SUPPORTED');
-  if (!['scan', 'connect', 'connectHidden', 'disconnect', 'status', 'setEnabled', 'known', 'forget','hotspotStatus','hotspotSave','hotspotPower'].includes(params.operation))
+  if (!['scan', 'connect', 'connectHidden', 'disconnect', 'status', 'setEnabled', 'known', 'forget','hotspotStatus','hotspotSave','hotspotPower','usbStatus','usbPower','mtpStatus','mtpPower'].includes(params.operation))
     throw Error('WIFI_INVALID_REQUEST');
   if (params.operation !== 'scan') {
     try { return await wifiCommand(params); }
